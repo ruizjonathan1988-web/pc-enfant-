@@ -663,6 +663,22 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.fill('#rev-reponse', d.r); await page.keyboard.press('Enter'); await page.waitForSelector('.rev-carte .astuce.ok');
     await clic('[data-a="revArreter"]'); await clic('[data-a="fermerVue"]');
   });
+  await etape('Dessiner au quadrillage : modèle quadrillé, une case à la fois, impression, photo à côté du modèle', async () => {
+    await rubrique('Je crée'); await tuile('Dessiner au quadrillage');
+    await page.waitForSelector('#qd-accueil [data-a="qdSource"]');
+    await clic('[data-a="qdSource"][data-s="decors"]'); await clic('[data-a="qdChoisir"] >> nth=0'); await page.waitForSelector('#qd-apercu');
+    await clic('[data-a="qdNiveau"][data-n="facile"]');
+    assert.strictEqual(await page.evaluate(() => Math.max(qdDims().cols, qdDims().rows)), 4, '4 cases sur le grand côté');
+    await clic('[data-a="qdCase"][data-i="0"]'); await page.waitForSelector('#qd-zoom');
+    await page.keyboard.press('ArrowRight'); assert.strictEqual(await page.evaluate(() => S.vue.qdCase), 1, 'case suivante au clavier');
+    await clic('[data-a="qdFinCase"]'); await clic('[data-a="qdNb"]'); await clic('[data-a="qdImprimer"]'); await pause(3000);
+    assert.ok(creationsAvec(/^Quadrillage .*\.pdf$/).length, 'modèle et grille en PDF');
+    await clic('[data-a="qdCam"]'); await page.waitForFunction(() => { const v = document.getElementById('qd-video'); return v && v.readyState >= 2; }, null, { timeout: 15000 });
+    await clic('[data-a="qdClic"]'); await page.waitForSelector('.qd-compare', { timeout: 15000 });
+    assert.ok(creationsAvec(/^Modèle et mon dessin .*\.jpg$/).length, 'le modèle et le dessin côte à côte dans la galerie');
+    await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
+    assert.ok(await page.evaluate(() => !S.vue), 'retour au bureau');
+  });
   await etape('L’école de l’ordinateur : clic, double-clic, glisser, clic droit, accents, Ctrl+Z', async () => {
     await rubrique('Mes outils'); assert.strictEqual(await page.locator('[data-a="tuile"]', { hasText: 'L’école de l’ordi' }).count(), 1, 'tuile de l’école');
     await page.evaluate(() => ouvrirVue('ecole'));
