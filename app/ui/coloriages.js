@@ -87,7 +87,7 @@ function hasardC(graine) { let a = graine >>> 0; return () => { a = (a + 0x6D2B7
 
 // ---------- Mandalas ----------
 function mandala(graine, sym, anneaux) {
-  const h = hasardC(graine); const R = 300, c = 310; const zones = [];
+  const h = hasardC(graine); const R = 300, c = 310; const zones = []; let n = 0;
   const pt = (r, a) => [(c + r * Math.cos(a)).toFixed(1), (c + r * Math.sin(a)).toFixed(1)];
   const ajout = (d) => zones.push(`<path id="z${n++}" d="${d}"/>`);
   const bords = [0.14]; for (let i = 0; i < anneaux; i++) bords.push(0.14 + (0.86 * (i + 1)) / anneaux);

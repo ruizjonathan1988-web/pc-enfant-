@@ -505,6 +505,30 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(creationsAvec(/^Mon coloriage .*\.png$/).length, 'mon coloriage dans la galerie');
     await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
   });
+  await etape('Mes pixels et mes perles : dessin au pot et au miroir, animation, plan de perles à l’échelle', async () => {
+    await rubrique('Je crée'); await tuile('Coloriages');
+    await clic('[data-a="colMode"][data-m="mespixels"]'); await clic('[data-a="pxNouveau"][data-n="16"]');
+    await page.waitForSelector('#px-toile');
+    const b = await page.locator('#px-toile').boundingBox(); const t = b.width / 16;
+    await clic('[data-a="pxCouleur"][data-i="11"]'); await clic('[data-a="pxOutil"][data-o="pot"]'); await page.mouse.click(b.x + 3, b.y + 3);
+    assert.ok(await page.evaluate(() => /^l+$/.test(pxCourant().images[0])), 'le pot remplit tout le dessin');
+    if (!(await page.evaluate(() => outilsPlus('pixels')))) await clic('[data-a="outilsPlus"][data-k="pixels"]');
+    await clic('[data-a="pxMiroir"]'); await clic('[data-a="pxOutil"][data-o="crayon"]'); await clic('[data-a="pxCouleur"][data-i="4"]');
+    await page.mouse.click(b.x + 1.5 * t, b.y + 4.5 * t);
+    assert.deepStrictEqual(await page.evaluate(() => { const s = pxCourant().images[0]; return [s[4 * 16 + 1], s[4 * 16 + 14]]; }), ['e', 'e'], 'le miroir dessine des deux côtés');
+    await clic('[data-a="pxAjoutImage"]'); await clic('[data-a="pxAnnuler"]');
+    assert.strictEqual(await page.evaluate(() => pxCourant().images.length), 2, 'deux images pour l’animation');
+    await clic('[data-a="pxVideo"]'); await pause(1500);
+    const anime = creationsAvec(/^Mon héros animé\.png$/);
+    assert.ok(anime.length, 'animation (PNG animé) dans la galerie');
+    assert.ok(fs.readFileSync(path.join(docs('Mes créations'), anime[0])).includes(Buffer.from('acTL')), 'le PNG est bien animé');
+    await clic('[data-a="pxPerles"]'); await pause(3000);
+    assert.ok(creationsAvec(/^Plan de perles Mon héros\.pdf$/).length, 'plan de perles en PDF');
+    await clic('[data-a="fermerVue"]'); await page.waitForSelector('[data-a="pxOuvrir"]');
+    await clic('[data-a="fermerVue"]'); await clic('[data-a="colMode"][data-m="pixel"]'); await clic('[data-a="pxPerlesSprite"]'); await pause(3000);
+    assert.ok(creationsAvec(/^Plan de perles /).length >= 2, 'plan de perles d’un dessin de Flocon');
+    await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
+  });
   await etape('Atelier 3D : des cubes, le plan de montage et le fichier pour l’imprimante 3D', async () => {
     await page.evaluate(() => ouvrirVue('cubes'));
     await page.fill('[data-in="cNouveau"]', 'Ma tour'); await clic('[data-a="cCreer"]');
