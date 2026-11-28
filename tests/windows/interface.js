@@ -587,6 +587,29 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await clic('[data-a="filmContinuer"]'); await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
   });
   // ---------- Apprendre à se servir de l'ordinateur ----------
+  await etape('Studio : mon décor fixe, fantômes avant/après, durée d’une image', async () => {
+    await rubrique('Je crée'); await tuile('Mon film');
+    await page.fill('[data-in="filmTitre"]', 'Le vol'); await clic('[data-a="filmNouveau"]');
+    await clic('[data-a="filmDessiner"]'); await page.evaluate(() => { DES.pot = false; DES.gomme = false; }); await clic('#film-dessin [data-d="modeDecor"]');
+    let b = await page.locator('#fd-trait').boundingBox();
+    await clic('#film-dessin [data-d="couleur"][data-v="#43A047"]'); await clic('#film-dessin [data-d="taille"][data-v="14"]');
+    for (let y = 0; y < 5; y++) { await page.mouse.move(b.x + 10, b.y + b.height - 20 - y * 8); await page.mouse.down(); await page.mouse.move(b.x + b.width - 10, b.y + b.height - 20 - y * 8, { steps: 6 }); await page.mouse.up(); }
+    await clic('#film-dessin [data-d="garderDecor"]'); await page.waitForFunction(() => FILM.p.decorDessin && DES.fond === 'decor' && !DES.modeDecor, null, { timeout: 10000 });
+    assert.ok(creationsAvec(/^Décor Le vol( \(\d+\))?\.jpg$/).length, 'décor réutilisable dans Mes créations');
+    for (let i = 0; i < 2; i++) { b = await page.locator('#fd-trait').boundingBox(); await clic('#film-dessin [data-d="couleur"][data-v="#E53935"]'); await page.mouse.move(b.x + 100 + i * 40, b.y + 100); await page.mouse.down(); await page.mouse.move(b.x + 160 + i * 40, b.y + 180, { steps: 6 }); await page.mouse.up(); await clic('#film-dessin [data-d="ajouter"]'); await pause(800); }
+    const sol = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 960; c.height = 720; const x = c.getContext('2d'); x.drawImage(FILM.imgs[FILM.p.images[1]].bmp, 0, 0); return Array.from(x.getImageData(480, 690, 1, 1).data); });
+    assert.ok(sol[1] > 120 && sol[0] < 120, 'le décor est sous le personnage : ' + sol);
+    await clic('#film-dessin [data-d="fermer"]');
+    await clic('[data-a="filmChoisir"][data-i="0"]'); await clic('[data-a="filmDessiner"]');
+    assert.ok(await page.locator('#film-dessin [data-d="fantApres"]').count(), 'fantôme de l’image d’après entre deux images');
+    await clic('#film-dessin [data-d="fermer"]');
+    if (!(await page.evaluate(() => FILM.sel === 0))) await clic('[data-a="filmChoisir"][data-i="0"]');
+    const avant = await page.evaluate(() => segments(FILM.p).duree);
+    await clic('[data-a="filmDuree"][data-k="3"]');
+    assert.ok(Math.abs(await page.evaluate(() => segments(FILM.p).duree) - avant - 2 / FILM.p.fps) < 0.001, 'image ×3 : deux temps de plus');
+    assert.strictEqual(await page.locator('.film-duree-badge').count(), 1, 'badge ×3 sur la vignette');
+    await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
+  });
   await etape('Retours de Papa : photo automatique qu’on arrête, idée qui ouvre ses outils, planches vides préparées page par page', async () => {
     await rubrique('Je crée'); await tuile('Mon film');
     await page.fill('[data-in="filmTitre"]', 'Le chrono'); await clic('[data-a="filmNouveau"]');
