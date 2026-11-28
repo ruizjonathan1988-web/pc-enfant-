@@ -552,6 +552,36 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(creationsAvec(/^Plan de montage Mon mur\.pdf$/).length, 'le plan en briques est dans Mes créations');
     await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
   });
+  await etape('Atelier 3D : formes toutes faites, symétrie sur deux axes, ma boîte de Lego et plan solide', async () => {
+    await page.evaluate(() => ouvrirVue('cubes'));
+    await page.fill('[data-in="cNouveau"]', 'Mon donjon'); await clic('[data-a="cCreer"]');
+    await page.waitForFunction(() => window.C3 && window.C3.rendu, null, { timeout: 15000 });
+    await plusOutils('cubes');
+    await clic('[data-a="cMode"][data-m="forme"]'); await clic('[data-a="cForme"][data-f="pyramide"]'); await clic('[data-a="cTaille"][data-d="1"]');
+    const z = await page.locator('#cubes-zone').boundingBox(); const cx = z.x + z.width / 2, cy = z.y + z.height / 2;
+    await page.mouse.click(cx, cy + 40); await pause(400);
+    assert.strictEqual(await page.evaluate(() => C3.cubes.size), 35, 'pyramide de taille 5 : 25 + 9 + 1 cubes');
+    await page.keyboard.press('Control+z'); await pause(250);
+    assert.strictEqual(await page.evaluate(() => C3.cubes.size), 0, 'Annuler enlève toute la forme');
+    await clic('[data-a="cMiroir"]'); await clic('[data-a="cMiroirZ"]');
+    assert.deepStrictEqual(await page.evaluate(() => avecSymetrie([[1, 0, 2]]).map((p) => p.join(','))), ['1,0,2', '18,0,2', '1,0,17', '18,0,17'], 'symétrie sur deux axes');
+    await clic('[data-a="cMiroir"]'); await clic('[data-a="cMiroirZ"]');
+    const alignes = await page.evaluate(() => { const rang = []; for (let x = 0; x < 8; x++) rang.push([x + ',0', 10]); let d = null, n = 0; for (let y = 0; y < 4; y++) { const br = briquesEtagePlan(rang, d, null); n += noteSolidite(br, d).alignes; d = br; } return n; });
+    assert.strictEqual(alignes, 0, 'joints décalés d’un étage à l’autre');
+    await clic('[data-a="cBoite"]'); await page.waitForSelector('.boite-lego');
+    await clic('[data-a="cBoiteCi"][data-i="10"]'); for (let i = 0; i < 2; i++) await clic('[data-a="cBoiteN"][data-t="1×2"][data-d="1"]');
+    assert.strictEqual(await page.evaluate(() => S.profil.boiteLego['1×2|10']), 2, 'boîte enregistrée dans son profil');
+    await clic('.boite-lego [data-a="cBoite"]');
+    await page.evaluate(() => { const c = (S.docs.cubes || []).find((x) => x.fichier === S.vue.fichier); const l = []; for (let x = 2; x < 10; x++) l.push([x, 0, 2, 10]); l.push([15, 5, 15, 13]); c.cubes = l; C3.charge = null; render(); });
+    await pause(500);
+    const plan = await page.evaluate(() => planDeMontage((S.docs.cubes || []).find((x) => x.fichier === S.vue.fichier), null));
+    assert.ok(/Il te manque/.test(plan), 'ce qui manque dans sa boîte est listé');
+    assert.ok(/ne touche rien dessous ni dessus/.test(plan), 'la brique en l’air est signalée');
+    await clic('[data-a="cPlan"]'); await pause(3000);
+    assert.ok(creationsAvec(/^Plan de montage Mon donjon\.pdf$/).length, 'plan imprimé');
+    await page.evaluate(() => { S.profil.boiteLego = {}; sauverProfil(); });
+    await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
+  });
   await etape('Studio : dessiner un dessin animé image par image', async () => {
     await rubrique('Je crée'); await tuile('Mon film');
     await page.fill('[data-in="filmTitre"]', 'Le bonhomme'); await clic('[data-a="filmNouveau"]');
