@@ -201,6 +201,25 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('text=C’était la dernière');
     await clic('[data-a="fermerVue"]');
   });
+  await etape('Aujourd’hui : une idée, la dernière création et les cartes à revoir, en haut de la première rubrique', async () => {
+    await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 120; c.height = 90; c.getContext('2d').fillRect(0, 0, 60, 45); const b = await new Promise((ok) => c.toBlob(ok)); await F.creationPhoto('Mon carré', new Uint8Array(await b.arrayBuffer()), 'png'); });
+    await page.evaluate(() => { S.vue = null; S.rubrique = ordreRubriques()[0].id; S.auj = null; render(); });
+    await page.waitForSelector('#aujourdhui [data-a="aujGalerie"]', { timeout: 10000 });
+    assert.ok(await page.locator('#aujourdhui [data-a="aujIdee"]').count(), 'une idée proposée');
+    assert.ok(await page.locator('#aujourdhui [data-a="aujGalerie"] img').count(), 'miniature de sa dernière création');
+    assert.strictEqual(await page.locator('#aujourdhui .auj-el').count() <= 3, true, 'trois éléments au plus');
+    const z = await page.locator('#aujourdhui').boundingBox(); assert.ok(z.height < 80, 'une seule ligne compacte (' + z.height + ' px)');
+    await clic('#aujourdhui [data-a="aujIdee"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'idee'); await clic('[data-a="fermerVue"]');
+    await page.evaluate(() => { S.rubrique = ordreRubriques()[0].id; render(); });
+    await clic('#aujourdhui [data-a="aujGalerie"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'galerie'); await clic('[data-a="fermerVue"]');
+    await page.evaluate(() => { const r = ordreRubriques(); S.rubrique = r[1].id; render(); });
+    assert.strictEqual(await page.locator('#aujourdhui').count(), 0, 'seulement sur la première rubrique');
+    // Une carte due aujourd'hui : « Des cartes à revoir »
+    await page.evaluate(async () => { await revCharger(); const p = revProfil(); const pq = revTousLesPaquets().find((x) => x.id === 'tables'); p.actifs.tables = true; p.cartes[revCle(pq, pq.cartes[0])] = { b: 2, due: revAujourdhui() }; p.jour = {}; S.vue = null; S.rubrique = ordreRubriques()[0].id; S.auj = null; render(); });
+    await page.waitForSelector('#aujourdhui [data-a="aujReviser"]', { timeout: 10000 });
+    await clic('#aujourdhui [data-a="aujReviser"]'); await page.waitForSelector('.revisions');
+    await clic('[data-a="fermerVue"]');
+  });
   await etape('Logiciel absent : premiers pas puis message clair', async () => {
     await tuile('Dessin');
     await page.waitForSelector('text=Premiers pas avec');

@@ -197,9 +197,9 @@ function grilleThemes() {
   return `<div class="grille" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${FONDS.THEMES.map((t) => `<button class="choix ${S.profil.theme === t.id && !S.profil.photoFond ? 'on' : ''}" data-a="choisirTheme" data-id="${t.id}"><span class="apercu" style="background:${FONDS.apercu(t)}"></span><span class="nom">${esc(t.nom)}</span></button>`).join('')}</div>`;
 }
 
-const COULEURS = ['#1E2A4A', '#E0457B', '#FF7A45', '#F2B33D', '#2FA36B', '#13A39F', '#2B7BD6', '#7C5CFA', '#8B5A2B', '#F3C6A5', '#FFFFFF'];
+const COULEURS = ['var(--encre)', '#E0457B', '#FF7A45', '#F2B33D', 'var(--vert)', '#13A39F', '#2B7BD6', '#7C5CFA', '#8B5A2B', '#F3C6A5', '#FFFFFF'];
 function paletteHtml() {
-  S.crayon = S.crayon || { couleur: '#1E2A4A', taille: 8 };
+  S.crayon = S.crayon || { couleur: 'var(--encre)', taille: 8 };
   return `<div class="couleurs" style="flex-wrap:wrap;max-width:240px">${COULEURS.map((c) => `<button style="background:${c}" class="${S.crayon.couleur === c ? 'on' : ''}" data-a="couleur" data-c="${c}" aria-label="couleur"></button>`).join('')}</div><div class="rang">${[4, 8, 16].map((t) => `<button class="puce ${S.crayon.taille === t ? 'on' : ''}" data-a="taille" data-t="${t}">${t === 4 ? 'Fin' : t === 8 ? 'Moyen' : 'Gros'}</button>`).join('')}</div>`;
 }
 
@@ -287,7 +287,7 @@ function piedHtml() {
   const reste = resteMinutes(); const total = S.seance ? S.seance.prevu : 1;
   const pc = reste === null ? 100 : Math.max(0, Math.min(100, Math.round(reste / total * 100)));
   const texte = S.seance && S.seance.aDeux ? 'Séance à deux' : reste === null ? '' : 'Il te reste ' + reste + ' min';
-  return `<div class="temps">${ic('M12 8v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', '#1E2A4A', 22)}<span>${texte}</span><div class="jauge ${reste !== null && reste <= 5 ? 'bas' : ''}"><i style="width:${pc}%"></i></div><span class="muet">${jetonsRestants()} jeton${jetonsRestants() > 1 ? 's' : ''} dans la tirelire</span></div>
+  return `<div class="temps">${ic('M12 8v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'var(--encre)', 22)}<span>${texte}</span><div class="jauge ${reste !== null && reste <= 5 ? 'bas' : ''}"><i style="width:${pc}%"></i></div><span class="muet">${jetonsRestants()} jeton${jetonsRestants() > 1 ? 's' : ''} dans la tirelire</span></div>
     <button class="btn doux petit" data-a="basculerFlocon">${S.profil.floconVisible ? 'Cacher ' : 'Appeler '}${esc(nomCompa())}</button>
     <button class="btn petit btn-fini" data-a="jaiFini">J’ai fini</button>`;
 }
@@ -338,7 +338,7 @@ function vueBadges() {
 function tuilesRubrique(r) {
   if (r.id === 'jeux') {
     const jeux = (S.config.jeux || []).map((j) => ({ type: 'jeu', ref: j.id, nom: j.nom, sous: 'Choisi avec un adulte', icone: D.catalogue.ICONES.manette, couleur: '#5B3FD6' }));
-    return [{ type: 'logiciel', ref: 'minecraft', nom: 'Minecraft', sous: 'Édition Java, en solo', icone: D.catalogue.ICONES.cube, couleur: '#2FA36B' }].concat(jeux);
+    return [{ type: 'logiciel', ref: 'minecraft', nom: 'Minecraft', sous: 'Édition Java, en solo', icone: D.catalogue.ICONES.cube, couleur: 'var(--vert)' }].concat(jeux);
   }
   return r.tuiles.filter((t) => (!t.niveau || t.niveau <= niveau()) && !(t.type === 'logiciel' && (D.absents || []).includes(t.ref)));
 }
@@ -348,7 +348,39 @@ function vueRubrique(r) {
   const t = tuilesRubrique(r);
   S.tuilesAffichees = t;
   const note = r.id === 'jeux' && !(S.config.jeux || []).length ? '<p class="muet">Tes autres jeux seront choisis avec un adulte, dans l’espace parent.</p>' : '';
-  return `<div class="section">${note}<div class="tuiles">${t.map(tuileHtml).join('')}</div></div>`;
+  const ouverture = r.id === ordreRubriques()[0].id;
+  if (ouverture) chargerAujourdhui();
+  return `<div class="section">${ouverture ? `<div id="aujourdhui">${aujourdhuiHtml()}</div>` : ''}${note}<div class="tuiles">${t.map(tuileHtml).join('')}</div></div>`;
+}
+
+// ---------- Aujourd'hui : une bande sobre en haut de la première rubrique ----------
+// Au plus trois choses utiles : une idée, sa dernière création, ce qui l'attend (des cartes à revoir,
+// une dictée de l'adulte). Pas de compteur ni de points : rien qui pousse à rester sur l'écran.
+function aujourdhuiHtml() {
+  const a = S.auj || {};
+  const el = [`<button class="auj-el" data-a="aujIdee"><span class="auj-ic">💡</span><span><b>Une idée ?</b><br><span class="muet">Si tu ne sais pas quoi faire</span></span></button>`];
+  if (a.creation) el.push(`<button class="auj-el" data-a="aujGalerie">${a.creation.type === 'image' ? `<img src="${esc(a.creation.url)}" alt="">` : `<span class="auj-ic">${a.creation.type === 'video' ? '🎬' : '🎵'}</span>`}<span><b>Ta dernière création</b><br><span class="muet">${esc(a.creation.nom)}</span></span></button>`);
+  if (a.revoir) el.push(`<button class="auj-el" data-a="aujReviser"><span class="auj-ic">🗂</span><span><b>${a.revoir === 'dictee' ? 'Ta dictée t’attend' : 'Des cartes à revoir'}</b><br><span class="muet">Dans « Je révise »</span></span></button>`);
+  return `<div class="aujourdhui"><span class="auj-titre">Aujourd’hui</span>${el.join('')}</div>`;
+}
+async function chargerAujourdhui() {
+  if (S.auj && Date.now() - S.auj.le < 60000) return;
+  S.auj = Object.assign({}, S.auj, { le: Date.now() });
+  const n = { le: S.auj.le, creation: null, revoir: null };
+  try { const l = await F.creations(); n.creation = (l || []).find((f) => f.type === 'image' || f.type === 'video') || null; } catch (e) { /* rien */ }
+  try {
+    if (typeof revCharger === 'function' && typeof revTousLesPaquets === 'function') {
+      await revCharger();
+      const p = revProfil();
+      if (!(p.jour && p.jour.date === revAujourdhui() && p.jour.fini)) {
+        const actifs = revTousLesPaquets().filter(revActif);
+        if (actifs.some((pq) => pq.parAdulte && pq.cartes.some((c) => !p.cartes[revCle(pq, c)]))) n.revoir = 'dictee';
+        else if (actifs.some((pq) => revDues(pq).length)) n.revoir = 'cartes';
+      }
+    }
+  } catch (e) { /* rien */ }
+  S.auj = n;
+  const z = document.getElementById('aujourdhui'); if (z) z.innerHTML = aujourdhuiHtml();
 }
 
 function vueStyle() {
@@ -482,7 +514,7 @@ function vueExposes() {
       <div class="etapes-expose">${D.catalogue.EXPOSE_ETAPES.map((e, k) => `<button class="${k === i ? 'on' : (x.etapes[k] && x.etapes[k].fait ? 'fait' : '')}" data-a="etapeExpose" data-i="${k}">${x.etapes[k] && x.etapes[k].fait ? '✓ ' : ''}${k + 1}<b>${esc(e.nom)}</b></button>`).join('')}</div>
       <div class="panneau"><h3>${esc(et.titre)}</h3><p style="margin:0;line-height:1.5">${esc(et.consigne)}</p><div class="astuce"><b>Astuce</b><span>${esc(et.astuce)}</span></div>
       <textarea class="champ" data-in="noteExpose" rows="7" placeholder="Écris ici…">${esc(st.notes || '')}</textarea>
-      <div class="rang">${outils}<button class="btn petit" style="background:#1F5FA8" data-a="documentWord">Mon document Word</button><button class="btn doux petit" data-a="dossierExposes">Mon dossier d’exposés</button><span style="flex:1"></span><button class="btn petit" style="background:${st.fait ? '#2FA36B' : '#1E2A4A'}" data-a="etapeFaite">${st.fait ? '✓ Étape faite' : 'J’ai fini cette étape'}</button></div></div></div>`;
+      <div class="rang">${outils}<button class="btn petit" style="background:var(--bleu)" data-a="documentWord">Mon document Word</button><button class="btn doux petit" data-a="dossierExposes">Mon dossier d’exposés</button><span style="flex:1"></span><button class="btn petit" style="background:${st.fait ? 'var(--vert)' : 'var(--encre)'}" data-a="etapeFaite">${st.fait ? '✓ Étape faite' : 'J’ai fini cette étape'}</button></div></div></div>`;
   }
   return `<div class="section">${entete('Mes exposés')}
     <div class="panneau"><h3>Un nouvel exposé</h3><div class="rang"><input class="champ" style="flex:2" data-in="nouveauSujet" placeholder="Le sujet, par exemple : les loups" value="${esc(v.sujet || '')}"><input class="champ" style="flex:1" data-in="nouveauQuand" placeholder="Pour quand ?" value="${esc(v.quand || '')}"><button class="btn" data-a="creerExpose">Commencer</button></div></div>
@@ -492,18 +524,18 @@ function vueExposes() {
 function vuePermis() {
   const n = niveau(); const P = D.catalogue.PERMIS; const suivant = P.find((x) => x.n === n + 1);
   const m = S.profil.missions || {};
-  const niveaux = P.map((x) => `<div class="ligne" style="${x.n === n ? 'box-shadow:0 0 0 3px #1F5FA8' : ''}${x.n > n ? ';opacity:.6' : ''}"><span class="etiquette" style="${x.n <= n ? 'background:#1F5FA8;color:#fff' : ''}">Niveau ${x.n}</span><span class="grow"><b>${esc(x.nom)}</b><br><span class="muet">${esc(x.ouvre)}</span></span>${x.n < n ? '<b style="color:#2FA36B">✓</b>' : x.n === n ? '<b style="color:#1F5FA8">Tu es ici</b>' : ''}</div>`).join('');
+  const niveaux = P.map((x) => `<div class="ligne" style="${x.n === n ? 'box-shadow:0 0 0 3px var(--bleu)' : ''}${x.n > n ? ';opacity:.6' : ''}"><span class="etiquette" style="${x.n <= n ? 'background:var(--bleu);color:#fff' : ''}">Niveau ${x.n}</span><span class="grow"><b>${esc(x.nom)}</b><br><span class="muet">${esc(x.ouvre)}</span></span>${x.n < n ? '<b style="color:var(--vert)">✓</b>' : x.n === n ? '<b style="color:var(--bleu)">Tu es ici</b>' : ''}</div>`).join('');
   let missions = '';
   if (suivant) {
     const faites = suivant.missions.filter((_, i) => m[suivant.n + '-' + i]).length;
     missions = `<div class="panneau"><h3>Pour passer au niveau ${suivant.n} : ${esc(suivant.nom)}</h3><p class="muet" style="margin:0">Coche ce que tu sais faire, puis montre-le à un adulte. C’est lui qui valide le passage avec son code.</p>
       <div class="section" style="gap:8px">${suivant.missions.map((t, i) => { const k = suivant.n + '-' + i; const g = (suivant.guides || [])[i]; const ouvert = S.vue && S.vue.guide === k;
         return `<div class="mission-ligne"><button class="coche grow ${m[k] ? 'on' : ''}" data-a="mission" data-k="${k}"><span class="case">${m[k] ? '✓' : ''}</span>${esc(t)}</button>${g ? `<button class="btn doux petit" data-a="guideMission" data-k="${k}">${ouvert ? 'Fermer' : '👀 Montre-moi'}</button>` : ''}</div>
-        ${g && ouvert ? `<div class="guide-mission"><ol class="etapes-pause">${g.etapes.map((e, j) => `<li class="on"><span class="num">${j + 1}</span><span>${esc(e)}</span></li>`).join('')}</ol><p class="pouce">💡 ${esc(g.astuce)}</p>${g.entrainement ? '<div class="rang"><button class="btn" style="background:#2FA36B" data-a="entrainement">📂 Ouvrir mon dossier d’entraînement</button><span class="muet">Tu peux tout y essayer : rien de grave ne peut arriver.</span></div>' : ''}</div>` : ''}`; }).join('')}</div>
+        ${g && ouvert ? `<div class="guide-mission"><ol class="etapes-pause">${g.etapes.map((e, j) => `<li class="on"><span class="num">${j + 1}</span><span>${esc(e)}</span></li>`).join('')}</ol><p class="pouce">💡 ${esc(g.astuce)}</p>${g.entrainement ? '<div class="rang"><button class="btn" style="background:var(--vert)" data-a="entrainement">📂 Ouvrir mon dossier d’entraînement</button><span class="muet">Tu peux tout y essayer : rien de grave ne peut arriver.</span></div>' : ''}</div>` : ''}`; }).join('')}</div>
       <div class="rang entre"><span class="etiquette">${faites} sur ${suivant.missions.length}</span><button class="btn" data-a="passerNiveau" ${faites === suivant.missions.length ? '' : 'disabled'}>Je le montre à un adulte</button></div></div>`;
   } else missions = '<div class="panneau"><b>Tu as ton permis complet.</b><span class="muet">Bravo : tu sais te servir d’un ordinateur, et t’arrêter quand tu as fini.</span></div>';
   const ne = typeof nbEcole === 'function' ? nbEcole() : 0; const te = typeof ECOLE !== 'undefined' ? ECOLE.length : 10;
-  const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits. Bravo !' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:#2FA36B" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
+  const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits. Bravo !' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
   return `<div class="section">${entete('Mon permis')}${n === 1 || ne < te ? ecole : ''}<div class="liste">${niveaux}</div>${missions}${n > 1 && ne === te ? ecole : ''}${vueBadges()}</div>`;
 }
 
@@ -521,7 +553,7 @@ function vueSemaine() {
   const jetons = j.filter((x) => !x.aDeux).reduce((a, x) => a + (x.pris || 0) - (x.rendus || 0), 0);
   const fini = j.filter((x) => x.raison === 'fini').length;
   const fiertes = ['J’ai créé quelque chose', 'J’ai appris un truc', 'J’ai avancé mon exposé', 'J’ai joué', 'J’ai lu'];
-  const barres = parJour.map((mn, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><div style="height:110px;width:100%;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.round(mn / maxJ * 100)}%;min-height:${mn ? 4 : 0}px;background:#2FA36B;border-radius:8px 8px 4px 4px"></div></div><span class="muet" style="font-size:12px">${JOURS[i].slice(0, 3)}</span><b style="font-size:12px">${mn ? mn + ' min' : ''}</b></div>`).join('');
+  const barres = parJour.map((mn, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><div style="height:110px;width:100%;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.round(mn / maxJ * 100)}%;min-height:${mn ? 4 : 0}px;background:var(--vert);border-radius:var(--r-s) var(--r-s) 4px 4px"></div></div><span class="muet" style="font-size:12px">${JOURS[i].slice(0, 3)}</span><b style="font-size:12px">${mn ? mn + ' min' : ''}</b></div>`).join('');
   const sv = idSemaine(new Date(lundiDe(auj).getTime() + 7 * 86400000));
   const plan = S.vue.plan || ((S.profil.plan && S.profil.plan.semaine === sv) ? S.profil.plan.jours.slice() : [1, 1, 1, 1, 1, 2, 1]);
   S.vue.plan = plan; const somme = plan.reduce((a, b) => a + b, 0); const dispo = S.config.jetonsSemaine;
@@ -532,17 +564,17 @@ function vueSemaine() {
     <div class="astuce"><b>À se demander ensemble</b><span>Qu’est-ce que tu as préféré ? Est-ce que le temps t’a semblé long ou court ? Qu’est-ce que tu aurais fait sans écran ?</span></div>
     <div class="panneau"><h3>Ma semaine prochaine</h3><p class="muet" style="margin:0">Répartis tes ${dispo} jetons. C’est un plan, pas une obligation : on le regardera dimanche prochain.</p>
       <div style="display:flex;gap:6px">${plan.map((v, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><span class="muet" style="font-size:12px">${JOURS[i].slice(0, 3)}</span><button class="rond" style="width:36px;height:36px;font-size:18px" data-a="planPlus" data-i="${i}">+</button><b class="titre" style="font-size:22px">${v}</b><button class="rond" style="width:36px;height:36px;font-size:18px" data-a="planMoins" data-i="${i}">−</button></div>`).join('')}</div>
-      <div class="rang entre"><span class="etiquette" style="${somme > dispo ? 'background:#FDE2E1;color:#B42318' : ''}">${somme} jeton${somme > 1 ? 's' : ''} sur ${dispo}</span><button class="btn" data-a="garderPlan" ${somme > dispo ? 'disabled' : ''}>Garder mon plan</button></div></div></div>`;
+      <div class="rang entre"><span class="etiquette" style="${somme > dispo ? 'background:var(--rouge-pale);color:var(--rouge)' : ''}">${somme} jeton${somme > 1 ? 's' : ''} sur ${dispo}</span><button class="btn" data-a="garderPlan" ${somme > dispo ? 'disabled' : ''}>Garder mon plan</button></div></div></div>`;
 }
 
-const TYPES_EV = { École: '#1F5FA8', Anniversaire: '#E0457B', Sport: '#2FA36B', Sortie: '#E8892A', Autre: '#7C5CFA' };
+const TYPES_EV = { École: '#1F5FA8', Anniversaire: '#E0457B', Sport: 'var(--vert)', Sortie: '#E8892A', Autre: '#7C5CFA' };
 function vueAgenda() {
   const ag = S.docs.agenda || { evenements: [] }; const v = S.vue;
   const mois = v.mois ? new Date(v.mois + '-01T12:00') : new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12);
   const debut = lundiDe(new Date(mois.getFullYear(), mois.getMonth(), 1));
   const auj = isoJour(new Date());
   const cases = Array.from({ length: 42 }, (_, i) => { const d = new Date(debut.getTime() + i * 86400000); const iso = isoJour(d); const evs = ag.evenements.filter((e) => e.date === iso);
-    return `<button data-a="choisirJour" data-d="${iso}" style="min-height:62px;border-radius:10px;padding:4px;text-align:left;background:${iso === v.date ? '#E6EEFF' : '#fff'};box-shadow:${iso === auj ? 'inset 0 0 0 2px #1F5FA8' : 'inset 0 0 0 1px rgba(20,24,60,.08)'};opacity:${d.getMonth() === mois.getMonth() ? 1 : .4};display:flex;flex-direction:column;gap:2px"><b style="font-size:12px">${d.getDate()}</b>${evs.slice(0, 2).map((e) => `<span style="font-size:10px;font-weight:800;color:#fff;background:${TYPES_EV[e.type] || '#7C5CFA'};border-radius:5px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(e.titre)}</span>`).join('')}</button>`; }).join('');
+    return `<button data-a="choisirJour" data-d="${iso}" style="min-height:62px;border-radius:10px;padding:4px;text-align:left;background:${iso === v.date ? 'var(--bleu-pale)' : 'var(--surface-pleine)'};box-shadow:${iso === auj ? 'inset 0 0 0 2px #1F5FA8' : 'inset 0 0 0 1px rgba(20,24,60,.08)'};opacity:${d.getMonth() === mois.getMonth() ? 1 : .4};display:flex;flex-direction:column;gap:2px"><b style="font-size:12px">${d.getDate()}</b>${evs.slice(0, 2).map((e) => `<span style="font-size:10px;font-weight:800;color:#fff;background:${TYPES_EV[e.type] || '#7C5CFA'};border-radius:5px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(e.titre)}</span>`).join('')}</button>`; }).join('');
   const avenir = ag.evenements.filter((e) => e.date >= auj).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
   const titreMois = mois.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   return `<div class="section">${entete('Mon agenda')}
@@ -662,7 +694,7 @@ function vueMinuteur() {
 
 function vueDossiers() {
   const d = [['creations', 'Mes créations'], ['exposes', 'Mes exposés'], ['carnets', 'Mes carnets'], ['photos', 'Mes photos'], ['musique', 'Ma musique'], ['livresAudio', 'Mes livres audio'], ['films', 'Mes films']];
-  return `<div class="section">${entete('Mes dossiers')}<p class="muet" style="margin:0">C’est le vrai explorateur de Windows : tu peux y ranger, renommer et créer des dossiers.</p><div class="tuiles">${d.map(([id, n]) => `<button class="tuile" data-a="ouvrirDossier" data-d="${id}"><span class="ic" style="background:#F2B33D">${ic(D.catalogue.ICONES.dossier)}</span><span class="n">${n}</span></button>`).join('')}</div></div>`;
+  return `<div class="section">${entete('Mes dossiers')}<p class="muet" style="margin:0">C’est le vrai explorateur de Windows : tu peux y ranger, renommer et créer des dossiers.</p><div class="tuiles">${d.map(([id, n]) => `<button class="tuile" data-a="ouvrirDossier" data-d="${id}"><span class="ic" style="background:var(--jaune)">${ic(D.catalogue.ICONES.dossier)}</span><span class="n">${n}</span></button>`).join('')}</div></div>`;
 }
 
 // ---------- FIN ----------
@@ -681,7 +713,7 @@ function vueVoile() {
   const v = S.voile;
   if (v.type === 'pin') {
     const cases = Array.from({ length: 4 }, (_, i) => `<span>${v.saisie[i] ? '•' : ''}</span>`).join('');
-    return `<div class="voile"><div class="carte verre" style="width:380px;align-items:center"><h2 style="text-align:center">${esc(v.titre)}</h2><div class="code">${cases}</div>${v.erreur ? '<p style="color:#C0392B;margin:0">Ce n’est pas le bon code.</p>' : ''}<div class="pave">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button data-a="pin" data-k="${k}">${k}</button>`).join('')}<button data-a="pinAnnuler" style="font-size:14px">Annuler</button><button data-a="pin" data-k="0">0</button><button data-a="pinEffacer">⌫</button></div>${v.oubli ? '<button class="btn doux petit" data-a="codeJournalOublie">J’ai oublié mon code</button>' : ''}</div></div>`;
+    return `<div class="voile"><div class="carte verre" style="width:380px;align-items:center"><h2 style="text-align:center">${esc(v.titre)}</h2><div class="code">${cases}</div>${v.erreur ? '<p style="color:var(--rouge);margin:0">Ce n’est pas le bon code.</p>' : ''}<div class="pave">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button data-a="pin" data-k="${k}">${k}</button>`).join('')}<button data-a="pinAnnuler" style="font-size:14px">Annuler</button><button data-a="pin" data-k="0">0</button><button data-a="pinEffacer">⌫</button></div>${v.oubli ? '<button class="btn doux petit" data-a="codeJournalOublie">J’ai oublié mon code</button>' : ''}</div></div>`;
   }
   if (v.type === 'premiersPas') {
     const pas = D.catalogue.PREMIERS_PAS[v.t.ref] || [];
@@ -772,7 +804,7 @@ function apresRendu() {
     c.onpointermove = (e) => { if (dessine) trait(e); };
     c.onpointerup = () => { dessine = false; sauverToile(id); };
     function trait(e) {
-      const p = pos(e); ctx.strokeStyle = id === 'toile-avatar' ? S.crayon.couleur : '#1E2A4A'; ctx.lineWidth = id === 'toile-avatar' ? S.crayon.taille : 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const p = pos(e); ctx.strokeStyle = id === 'toile-avatar' ? S.crayon.couleur : 'var(--encre)'; ctx.lineWidth = id === 'toile-avatar' ? S.crayon.taille : 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(dernier[0], dernier[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); dernier = p;
     }
   });
@@ -987,6 +1019,9 @@ const A = {
   pasOuvrir: async () => { const t = S.voile.t; S.profil.vus = Object.assign({}, S.profil.vus, { [t.ref]: true }); await sauverProfil(); S.voile = null; render(); lancer(t, true); },
   pasDebrouille: async () => { const t = S.voile.t; S.profil.vus = Object.assign({}, S.profil.vus, { [t.ref]: true }); await sauverProfil(); S.voile = null; render(); dire('D’accord ! Si tu bloques, clique sur moi.'); lancer(t, true); },
   autreIdee: () => { if (!S.seance) S.seance = { id: 'x', debut: Date.now(), prevu: 30 }; S.seance.tirages = (S.seance.tirages || 0) + 1; if (S.seance.tirages <= 3) S.idee = tirerIdee(); render(); },
+  aujIdee: () => { const t = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles).find((x) => x.type === 'interne' && x.ref === 'idee'); if (t) lancer(t); },
+  aujGalerie: () => { const t = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles).find((x) => x.type === 'interne' && x.ref === 'galerie'); if (t) lancer(t); },
+  aujReviser: () => { S.auj = null; if (A.ouvrirRevisions) A.ouvrirRevisions(); },
   prendreIdee: () => { S.ideeOutils = { idee: S.idee, l: outilsPourIdee(S.idee || '') }; render(); const p = document.querySelector('.idee-outils'); if (p) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   ideeOutil: (d) => { const t = S.ideeOutils && S.ideeOutils.l[Number(d.k)]; if (t) { dire('Ton idée : « ' + S.idee + ' »'); lancer(t); } },
   premiere: async () => { if (!(S.docs.creations || []).length) return; S.premiere = { i: 0 }; await F.mode(true); dessinerPremiere(); },
