@@ -33,9 +33,9 @@ function vueEcole() {
   }
   const i = ECOLE.indexOf(m); const suivant = ECOLE[i + 1];
   return `<div class="section ecole">${entete(m.e + ' ' + m.titre, `<span class="etiquette">${i + 1} sur ${ECOLE.length}</span>`)}
-    <div class="consigne-ecole"><span class="givre">❄️</span><div><p class="texte-defi" style="font-size:19px">${esc(m.intro)}</p><p class="muet" style="margin:6px 0 0">💡 ${esc(m.astuce)}</p></div></div>
+    <div class="consigne-ecole"><span class="givre">❄️</span><div><p class="texte-defi" style="font-size:var(--t-l)">${esc(m.intro)}</p><p class="muet" style="margin:6px 0 0">💡 ${esc(m.astuce)}</p></div></div>
     <div class="aire-ecole" id="ecole-aire" data-jeu="${m.id}">${aireHtml(m.id)}</div>
-    <div class="rang entre"><span class="muet" id="ecole-score"></span><span class="rang">${v.reussi ? `${suivant ? `<button class="btn" style="background:#2FA36B" data-a="ecoleJeu" data-id="${suivant.id}">Jeu suivant : ${esc(suivant.titre)} →</button>` : '<button class="btn" style="background:#2FA36B" data-a="ecoleListe">Voir mes étoiles 🎓</button>'}` : '<button class="btn doux" data-a="ecoleRejouer">Recommencer</button>'}</span></div></div>`;
+    <div class="rang entre"><span class="muet" id="ecole-score"></span><span class="rang">${v.reussi ? `${suivant ? `<button class="btn" data-a="ecoleJeu" data-id="${suivant.id}">Jeu suivant : ${esc(suivant.titre)} →</button>` : '<button class="btn" data-a="ecoleListe">Voir mes étoiles 🎓</button>'}` : '<button class="btn doux" data-a="ecoleRejouer">Recommencer</button>'}</span></div></div>`;
 }
 function aireHtml(id) {
   const v = S.vue;
@@ -52,7 +52,7 @@ function aireHtml(id) {
   if (id === 'prenom') return `<div class="champ-ecole"><input class="champ grand-champ" id="eco-saisie" autocomplete="off" spellcheck="false" placeholder="Ton prénom"><p class="muet" id="eco-aide">${prenom() ? '' : 'Écris le prénom que tu as choisi pour Flocon.'}</p></div>${clavierHtml(['Maj'])}`;
   if (id === 'accents') { const mots = ['été', 'très', 'garçon', 'là']; const k = v.mot || 0; return `<div class="champ-ecole"><p class="mot-modele">Écris : <b>${mots[k]}</b> <span class="muet">(${k + 1} sur 4)</span></p><input class="champ grand-champ" id="eco-saisie" autocomplete="off" spellcheck="false"><p class="muet" id="eco-aide"></p></div>${clavierHtml(['é', 'è', 'ç', 'à'])}`; }
   if (id === 'corriger') return `<div class="champ-ecole"><p class="mot-modele">La bonne phrase : <b>Le chat dort sur le canapé.</b></p><input class="champ grand-champ" id="eco-saisie" value="Le chatt dort sur le canapé." autocomplete="off" spellcheck="false"><p class="muet" id="eco-aide">Quand c’est corrigé, appuie sur Entrée ↵.</p></div>`;
-  if (id === 'annuler') return `<div class="champ-ecole"><input class="champ grand-champ" id="eco-saisie" autocomplete="off" spellcheck="false" placeholder="Écris un mot, par exemple flocon"><div class="rang"><button class="btn" style="background:#E53935" id="eco-oups" type="button">Oups ! (tout effacer)</button></div><p class="muet" id="eco-aide"></p></div>`;
+  if (id === 'annuler') return `<div class="champ-ecole"><input class="champ grand-champ" id="eco-saisie" autocomplete="off" spellcheck="false" placeholder="Écris un mot, par exemple flocon"><div class="rang"><button class="btn danger" id="eco-oups" type="button">Oups ! (tout effacer)</button></div><p class="muet" id="eco-aide"></p></div>`;
   if (id === 'fenetres') return `<ol class="etapes-pause etapes-ecole"><li class="on"><span class="num">1</span><span>Clique ici pour ouvrir la calculatrice : <button class="btn petit" data-a="ecoleCalculatrice">Ouvrir la calculatrice</button></span></li><li><span class="num">2</span><span>Dans la calculatrice, calcule <b>12 + 30</b>.</span></li><li><span class="num">3</span><span>Reviens dans Flocon : clique sur l’icône de Flocon dans la barre en bas de l’écran (ou sur le trait — en haut de la calculatrice pour la réduire).</span></li><li><span class="num">4</span><span>Écris le résultat ici et appuie sur Entrée : <input class="champ" id="eco-saisie" inputmode="numeric" style="width:120px"></span></li></ol><p class="muet" id="eco-aide"></p>`;
   return '';
 }
