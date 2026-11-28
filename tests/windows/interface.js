@@ -629,6 +629,40 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.strictEqual(await page.evaluate(() => [CLAV.pos, CLAV.erreurs].join()), '1,0', 'ê accepté');
     await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
   });
+  await etape('Je révise : boîtes, faute d’accent, fin du jour, erreur de fiche, dictée de l’adulte', async () => {
+    await rubrique('J’apprends'); await tuile('Mes fiches');
+    await clic('[data-a="ouvrirRevisions"]'); await page.waitForSelector('.revisions');
+    await clic('[data-a="revBasculer"][data-id="tables"]'); await clic('[data-a="revBasculer"][data-id="capitales"]'); await clic('[data-a="revBasculer"][data-id="homophones"]');
+    await clic('[data-a="revCommencer"]'); await page.waitForSelector('.rev-carte');
+    assert.strictEqual(await page.evaluate(() => REV.session.file.length), 8, '8 nouvelles cartes au plus');
+    for (let k = 0; await page.evaluate(() => REV.session.i < REV.session.file.length); k++) {
+      const c = await page.evaluate(() => { const c = REV.session.file[REV.session.i].c; return { r: c.r, choix: !!c.choix }; });
+      if (c.choix) await clic(`[data-a="revChoix"][data-v="${c.r}"]`);
+      else { await page.fill('#rev-reponse', k === 0 ? 'faux' : c.r.toUpperCase() + '  '); await page.keyboard.press('Enter'); }
+      await page.waitForSelector('.rev-carte .astuce'); await page.keyboard.press('Enter'); await pause(150);
+    }
+    const p = await page.evaluate(() => S.profil.revisions);
+    assert.ok(Object.values(p.cartes).some((e) => e.b === 1), 'une carte ratée revient demain, boîte 1');
+    assert.ok(p.jour.fini, 'fini pour aujourd’hui');
+    await clic('[data-a="revRetour"]'); assert.ok(await page.locator('text=C’est fini pour aujourd’hui').count(), 'message de fin');
+    assert.strictEqual(await page.evaluate(() => [revSansAccents('Athenes') === revSansAccents('Athènes'), revNormal('Athenes') === revNormal('Athènes')].join()), 'true,false', 'les accents comptent');
+    await clic('[data-a="fermerVue"]'); await tuile('Mes fiches');
+    await clic('[data-a="ouvrirFiche"] >> nth=0'); await clic('[data-a="quizCommencer"]');
+    const mauvaise = await page.evaluate(() => { const q = lecon(D.catalogue.FICHES, S.vue.id).questions[0]; return q.choix.findIndex((_, i) => i !== q.bonne); });
+    await clic(`[data-a="quizRepondre"][data-i="${mauvaise}"]`);
+    assert.strictEqual(await page.evaluate(() => S.profil.revisions.erreurs.length), 1, 'erreur de fiche gardée');
+    await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
+    await page.evaluate(() => { S.voile = { type: 'parent', pin: '0000', steam: [], jeux: [], jetonsSemaine: S.config.jetonsSemaine, maxParSeance: S.config.maxParSeance, niveau: niveau(), ajouter: 0, sites: '', interdits: '' }; render(); });
+    await page.locator('[data-in="revPTitre"]').scrollIntoViewIfNeeded();
+    await page.fill('[data-in="revPTitre"]', 'Dictée du lundi'); await page.fill('[data-in="revPTexte"]', 'aujourd’hui\nla forêt\nun éléphant');
+    await clic('[data-a="revPCreer"]'); await pause(800);
+    assert.ok(fs.existsSync(path.join(docs('Mes carnets'), 'revisions-paquets.json')), 'paquet de l’adulte enregistré');
+    await page.evaluate(() => { S.voile = null; S.profil.revisions.jour = {}; A.ouvrirRevisions(); });
+    await clic('[data-a="revCommencer"]'); await page.waitForSelector('.rev-carte');
+    const d = await page.evaluate(() => REV.session.file[0].c); assert.ok(d.dicte, 'la dictée de l’adulte arrive en premier');
+    await page.fill('#rev-reponse', d.r); await page.keyboard.press('Enter'); await page.waitForSelector('.rev-carte .astuce.ok');
+    await clic('[data-a="revArreter"]'); await clic('[data-a="fermerVue"]');
+  });
   await etape('L’école de l’ordinateur : clic, double-clic, glisser, clic droit, accents, Ctrl+Z', async () => {
     await rubrique('Mes outils'); assert.strictEqual(await page.locator('[data-a="tuile"]', { hasText: 'L’école de l’ordi' }).count(), 1, 'tuile de l’école');
     await page.evaluate(() => ouvrirVue('ecole'));
