@@ -221,7 +221,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await clic('[data-a="fermerVue"]');
   });
   await etape('Logiciel absent : premiers pas puis message clair', async () => {
-    await tuile('Dessin');
+    await rubrique('Je crée'); await tuile('Dessin');
     await page.waitForSelector('text=Premiers pas avec');
     await clic('[data-a="pasOuvrir"]');
     await page.waitForSelector('text=pas encore installé');
