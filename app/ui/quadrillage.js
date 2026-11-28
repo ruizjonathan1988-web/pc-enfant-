@@ -119,7 +119,7 @@ function vueQdAccueil() {
     <div class="panneau qd-intro"><div><h3>La technique des grands dessinateurs</h3>
       <p class="muet" style="margin:4px 0 0">On pose une grille sur un modèle, la même sur ta feuille, et on reproduit case par case. C’est toi qui dessines : Flocon prépare juste les grilles.</p></div>${qdMethodeHtml()}</div>
     <div class="panneau"><h3>1. Choisis ton modèle</h3>
-      ${s ? `<div class="rang wrap">${groupes.map(([k, nom, l]) => `<button class="puce ${k === onglet ? 'on' : ''}" data-a="qdSource" data-s="${k}">${esc(nom)} (${l.length})</button>`).join('')}</div>
+      ${s ? `<div class="onglets-outil">${groupes.map(([k, nom, l]) => `<button class="${k === onglet ? 'on' : ''}" data-a="qdSource" data-s="${k}">${esc(nom)} (${l.length})</button>`).join('')}</div>
       <div class="choix-photos qd-choix">${liste.map((f) => `<button data-a="qdChoisir" data-c="${esc(f.chemin || '')}" data-u="${esc(f.url)}" data-n="${esc(f.nom || '')}" title="${esc(f.nom || '')}"><img src="${esc(f.url)}" alt="" loading="lazy"></button>`).join('') || '<p class="muet">Rien ici pour l’instant.</p>'}</div>` : '<p class="muet">Je cherche tes images…</p>'}
     </div></div>`;
 }
@@ -128,7 +128,7 @@ function vueQdReglages() {
   return `<div class="section qd">${entete('Dessiner au quadrillage', `<button class="btn doux petit" data-a="qdAutre">Changer de modèle</button>`)}
     <div class="qd-grand">
       <div class="panneau qd-apercu"><canvas id="qd-apercu" title="Touche une case pour la voir en grand"></canvas>
-        <p class="muet" style="margin:6px 0 0;font-size:13px">${cols} × ${rows} cases, de A1 à ${qdLettre(cols - 1)}${rows}. Touche une case pour la voir en grand.</p></div>
+        <p class="muet" style="margin:6px 0 0;font-size:var(--t-s)">${cols} × ${rows} cases, de A1 à ${qdLettre(cols - 1)}${rows}. Touche une case pour la voir en grand.</p></div>
       <div class="panneau qd-reglages">
         <b>Combien de cases ?</b>
         <div class="rang wrap">${QD_NIVEAUX.map(([k, nom, n]) => `<button class="puce ${(v.niveau || 'moyen') === k ? 'on' : ''}" data-a="qdNiveau" data-n="${k}">${nom} · ${n}</button>`).join('')}</div>
@@ -137,8 +137,8 @@ function vueQdReglages() {
         <div class="rang wrap"><button class="puce ${!v.grand ? 'on' : ''}" data-a="qdGrand" data-g="0">Même taille que le modèle</button><button class="puce ${v.grand ? 'on' : ''}" data-a="qdGrand" data-g="1">Plus grand (× 1,5)</button></div>
         <b>Où je dessine ?</b>
         <div class="rang wrap">${Object.entries(QD_TAILLES).map(([k, x]) => `<button class="puce ${(v.taille || 'feuille') === k ? 'on' : ''}" data-a="qdTaille" data-t="${k}">${esc(x.nom)}</button>`).join('')}</div>
-        <p class="muet" style="margin:0;font-size:13px">${v.taille && v.taille !== 'feuille' ? `La grille vide tiendra pile dans une case de tes planches de BD imprimées (${String(t.L).replace('.', ',')} × ${String(t.H).replace('.', ',')} mm).` : 'Page 1 : le modèle quadrillé. Page 2 : la grille vide, au trait léger pour la gommer après.'}</p>
-        <div class="rang wrap"><button class="btn" style="background:#3E6FD8" data-a="qdImprimer">🖨 Imprimer le modèle et la grille</button><button class="btn doux" data-a="qdCase" data-i="0">🔍 Une case à la fois</button></div>
+        <p class="muet" style="margin:0;font-size:var(--t-s)">${v.taille && v.taille !== 'feuille' ? `La grille vide tiendra pile dans une case de tes planches de BD imprimées (${String(t.L).replace('.', ',')} × ${String(t.H).replace('.', ',')} mm).` : 'Page 1 : le modèle quadrillé. Page 2 : la grille vide, au trait léger pour la gommer après.'}</p>
+        <div class="rang wrap"><button class="btn" data-a="qdImprimer">🖨 Imprimer le modèle et la grille</button><button class="btn doux" data-a="qdCase" data-i="0">🔍 Une case à la fois</button></div>
         <button class="btn doux" data-a="qdCam">📷 J’ai fini : je prends mon dessin en photo</button>
         <details class="qd-rappel"><summary>La méthode</summary>${qdMethodeHtml()}</details>
       </div></div></div>`;
@@ -151,22 +151,22 @@ function vueQdCase() {
       <div class="panneau qd-zoom"><div class="qd-nomcase">Case ${nom}</div><canvas id="qd-zoom"></canvas>
         <p class="muet" style="margin:6px 0 0">Dessine seulement ce que tu vois ici : où le trait entre, où il sort, s’il coupe le milieu.</p></div>
       <div class="panneau qd-reglages"><canvas id="qd-carte" title="Touche une autre case"></canvas>
-        <div class="rang"><button class="btn doux" data-a="qdCase" data-i="${i - 1}" ${i === 0 ? 'disabled' : ''}>‹ Case précédente</button><button class="btn" style="background:#3E6FD8" data-a="qdCase" data-i="${i + 1}" ${i === cols * rows - 1 ? 'disabled' : ''}>Case suivante ›</button></div>
-        <p class="muet" style="margin:0;font-size:13px">Les flèches du clavier marchent aussi. Case ${i + 1} sur ${cols * rows}.</p>
+        <div class="rang"><button class="btn doux" data-a="qdCase" data-i="${i - 1}" ${i === 0 ? 'disabled' : ''}>‹ Case précédente</button><button class="btn" data-a="qdCase" data-i="${i + 1}" ${i === cols * rows - 1 ? 'disabled' : ''}>Case suivante ›</button></div>
+        <p class="muet" style="margin:0;font-size:var(--t-s)">Les flèches du clavier marchent aussi. Case ${i + 1} sur ${cols * rows}.</p>
         <button class="btn doux" data-a="qdFinCase">Revoir tout le modèle</button></div></div></div>`;
 }
 function vueQdCamera() {
   return `<div class="section qd">${entete('Mon dessin en photo')}
     <div class="panneau" style="align-items:center;text-align:center"><p class="muet" style="margin:0 0 8px">Pose ton dessin bien à plat, sous la lumière, et remplis le cadre avec ta feuille.</p>
       <div class="qd-camera"><video id="qd-video" muted playsinline></video><div class="qd-compte" id="qd-compte"></div></div>
-      <div class="rang" style="justify-content:center;margin-top:10px"><button class="btn" style="background:#3E6FD8" data-a="qdClic">📷 Prendre la photo</button><button class="btn doux" data-a="qdCamFermer">Annuler</button></div></div></div>`;
+      <div class="rang" style="justify-content:center;margin-top:10px"><button class="btn" data-a="qdClic">📷 Prendre la photo</button><button class="btn doux" data-a="qdCamFermer">Annuler</button></div></div></div>`;
 }
 function vueQdComparaison() {
   return `<div class="section qd">${entete('Le modèle et mon dessin')}
     <div class="panneau" style="align-items:center;text-align:center"><img class="qd-compare" src="${QD.comparaison.url}" alt="Le modèle à gauche, mon dessin à droite">
       <p style="margin:10px 0 0"><b>Les voilà côte à côte, dans ta galerie.</b></p>
       <p class="muet" style="margin:4px 0 0">Qu’est-ce qui te plaît le plus dans ton dessin ? Ce que tu as changé, c’est ta patte à toi.</p>
-      <div class="rang" style="justify-content:center;margin-top:10px"><button class="btn doux" data-a="qdApresPhoto">Revenir au modèle</button><button class="btn" style="background:#3E6FD8" data-a="qdAutre">Un autre modèle</button></div></div></div>`;
+      <div class="rang" style="justify-content:center;margin-top:10px"><button class="btn doux" data-a="qdApresPhoto">Revenir au modèle</button><button class="btn" data-a="qdAutre">Un autre modèle</button></div></div></div>`;
 }
 
 // ---------- Dessins sur les toiles (après chaque rendu) ----------
@@ -338,20 +338,20 @@ A.fermerVue = (d) => {
 };
 
 (() => { const st = document.createElement('style'); st.textContent = `
-.qd .qd-intro{display:grid;grid-template-columns:1fr 1.4fr;gap:16px;align-items:start}
-.qd-methode{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.qd-methode li{background:#F1F5FF;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px}
-.qd-methode li b{color:#3E6FD8;font-size:14px}
+.qd .qd-intro{display:grid;grid-template-columns:1fr 1.4fr;gap:var(--e-4);align-items:start}
+.qd-methode{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:var(--e-2)}
+.qd-methode li{background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-2) var(--e-3);display:flex;flex-direction:column;gap:2px;font-size:var(--t-s)}
+.qd-methode li b{color:var(--accent);font-size:var(--t-m)}
 .qd-choix{max-height:340px}
-.qd-grand{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,1fr);gap:16px;align-items:start}
-.qd-apercu canvas,.qd-reglages canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:pointer;background:#fff}
-.qd-reglages{display:flex;flex-direction:column;gap:10px}
+.qd-grand{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,1fr);gap:var(--e-4);align-items:start}
+.qd-apercu canvas,.qd-reglages canvas{width:100%;height:auto;display:block;border-radius:var(--r-s);cursor:pointer;background:var(--surface-pleine)}
+.qd-reglages{display:flex;flex-direction:column;gap:var(--e-3)}
 .qd-zoom{align-items:center;text-align:center}
-.qd-zoom canvas{width:min(100%,460px);height:auto;max-height:44vh;object-fit:contain;display:block;margin:0 auto;border-radius:6px;background:#fff}
-.qd-nomcase{font:800 30px Outfit,sans-serif;color:#3E6FD8;margin-bottom:6px}
-.qd-rappel summary{cursor:pointer;font-weight:700}.qd-rappel .qd-methode{margin-top:8px}
-.qd-camera{position:relative;width:min(100%,640px);aspect-ratio:4/3;background:#111;border-radius:12px;overflow:hidden}
+.qd-zoom canvas{width:min(100%,460px);height:auto;max-height:44vh;object-fit:contain;display:block;margin:0 auto;border-radius:var(--r-s);background:var(--surface-pleine)}
+.qd-nomcase{font:800 30px Outfit,sans-serif;color:var(--accent);margin-bottom:var(--e-2)}
+.qd-rappel summary{cursor:pointer;font-weight:700}.qd-rappel .qd-methode{margin-top:var(--e-2)}
+.qd-camera{position:relative;width:min(100%,640px);aspect-ratio:4/3;background:#111;border-radius:var(--r-m);overflow:hidden}
 .qd-camera video{width:100%;height:100%;object-fit:cover}
 .qd-compte{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 120px Outfit,sans-serif;color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.5);pointer-events:none}
-.qd-compare{max-width:100%;max-height:56vh;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.qd-compare{max-width:100%;max-height:56vh;border-radius:var(--r-m);box-shadow:var(--ombre-l)}
 @media (max-width:900px){.qd-grand,.qd .qd-intro{grid-template-columns:1fr}}`; document.head.appendChild(st); })();

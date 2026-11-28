@@ -171,7 +171,7 @@ function vueColoriages() {
   const graine = v.graine || (v.graine = Math.floor(Math.random() * 1e9));
   if (mode === 'mandala') {
     const sym = v.sym || 8, an = v.anneaux || 4; const m = mandala(graine, sym, an);
-    return `<div class="section coloriages">${entete('Mandala', '<button class="btn petit" style="background:#F28C28" data-a="colImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
+    return `<div class="section coloriages">${entete('Mandala', '<button class="btn petit" data-a="colImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
       <div class="atelier-coloriage"><div class="feuille-coloriage" id="col-feuille"><svg viewBox="0 0 620 620" class="mandala" id="col-svg">${m.zones.join('')}</svg></div>
       <div class="panneau outils-coloriage">
         <div class="reglage"><b>Symétrie</b><span class="rang">${[6, 8, 12].map((x) => `<button class="puce ${sym === x ? 'on' : ''}" data-a="colSym" data-s="${x}">${x}</button>`).join('')}</span></div>
@@ -187,7 +187,7 @@ function vueColoriages() {
   const prep = magique ? preparerMagie(sprite, type, graine) : { g: grille(sprite), r: regions(grille(sprite)) };
   const legende = magique ? chars.map((ch, i) => `<button class="leg ${COL.pinceau === i ? 'on' : ''}" data-a="colPinceau" data-i="${i}"><span class="pastille" style="background:${sprite.couleurs[ch]}"></span><b>${esc(String(prep.valeurs[ch]))}</b></button>`).join('')
     : chars.map((ch, i) => `<button class="leg ${COL.pinceau === i ? 'on' : ''}" data-a="colPinceau" data-i="${i}"><span class="pastille" style="background:${sprite.couleurs[ch]}"></span><b>${i + 1}</b></button>`).join('');
-  return `<div class="section coloriages">${entete(magique ? 'Coloriage magique' : 'Pixel art à numéros', (magique ? '' : '<button class="btn petit doux" data-a="pxPerlesSprite">🟡 Plan de perles</button>') + '<button class="btn petit" style="background:#F28C28" data-a="colImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
+  return `<div class="section coloriages">${entete(magique ? 'Coloriage magique' : 'Pixel art à numéros', (magique ? '' : '<button class="btn petit doux" data-a="pxPerlesSprite">🟡 Plan de perles</button>') + '<button class="btn petit" data-a="colImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
     <div class="atelier-coloriage"><div class="feuille-coloriage" id="col-feuille">${grillePixelSvg(prep, sprite, magique)}</div>
     <div class="panneau outils-coloriage">
       ${magique ? `<div class="reglage"><b>Le défi</b><span class="rang wrap">${Object.entries(MAGIE).map(([k, x]) => `<button class="puce ${type === k ? 'on' : ''}" data-a="colMagie" data-t="${k}">${esc(x.nom)}</button>`).join('')}</span></div>` : ''}
@@ -305,14 +305,14 @@ A.fermerVue = async (d) => {
 const COLD = { cam: null, picker: null, source: null, sensib: 3, toile: null, traits: null, histo: [] };
 function vueDessinColoriage() {
   const camera = COLD.cam ? `<div class="panneau cold-cam"><div class="ecran-photo"><video id="cold-video" autoplay muted playsinline></video><div class="compte" id="cold-compte"></div></div>
-      <div class="rang"><button class="btn grand" style="background:#F28C28" data-a="coldClic">Clic !</button><button class="btn doux" data-a="coldCamFermer">Annuler</button></div></div>` : '';
+      <div class="rang"><button class="btn grand" data-a="coldClic">Clic !</button><button class="btn doux" data-a="coldCamFermer">Annuler</button></div></div>` : '';
   if (!COLD.source) {
     return `<div class="section coloriages">${entete('Mon dessin en coloriage')}
       ${camera || `<div class="panneau cold-accueil"><div class="cold-etapes"><div><i>1</i><p>Dessine sur une feuille blanche, <b>au feutre noir</b>, avec des formes bien fermées.</p></div><div><i>2</i><p>Photographie-le, ou choisis une image de ta galerie.</p></div><div><i>3</i><p>Flocon garde les traits : imprime-le ou colorie-le ici !</p></div></div>
-        <div class="rang"><button class="btn grand" style="background:#F28C28" data-a="coldCam">📷 Photographier mon dessin</button><button class="btn doux grand" data-a="coldImages">${COLD.picker ? 'Fermer' : '🖼 Choisir une image'}</button></div>
+        <div class="rang"><button class="btn grand" data-a="coldCam">📷 Photographier mon dessin</button><button class="btn doux grand" data-a="coldImages">${COLD.picker ? 'Fermer' : '🖼 Choisir une image'}</button></div>
         ${COLD.picker ? `<div class="choix-photos">${COLD.picker.map((f) => f.interne ? `<button data-a="coldChoisirPerso" data-u="${esc(f.url)}" title="${esc(f.nom)}"><img src="${esc(f.url)}" alt="${esc(f.nom)}" loading="lazy"></button>` : `<button data-a="coldChoisir" data-c="${esc(f.chemin)}"><img src="${esc(f.url)}" alt="" loading="lazy"></button>`).join('') || '<p class="muet">Pas encore d’image.</p>'}</div>` : ''}</div>`}</div>`;
   }
-  return `<div class="section coloriages">${entete(COLD.nomPerso ? 'Colorie ' + COLD.nomPerso : 'Mon dessin en coloriage', '<button class="btn petit" style="background:#F28C28" data-a="coldImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
+  return `<div class="section coloriages">${entete(COLD.nomPerso ? 'Colorie ' + COLD.nomPerso : 'Mon dessin en coloriage', '<button class="btn petit" data-a="coldImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
     <div class="atelier-coloriage"><div class="feuille-coloriage cold-feuille" id="cold-place"></div>
     <div class="panneau outils-coloriage">
       <div class="reglage"><b>Les traits</b><span class="rang">${[[1, 'Moins'], [3, 'Normal'], [5, 'Plus']].map(([x, nom]) => `<button class="puce ${COLD.sensib === x ? 'on' : ''}" data-a="coldSensib" data-s="${x}">${nom}</button>`).join('')}</span>
@@ -461,14 +461,14 @@ A.colGarder = async (d) => {
   toast(r && r.ok ? 'Ton coloriage est dans ta galerie !' : 'Je n’ai pas pu le garder.');
 };
 (() => { const st = document.createElement('style'); st.textContent = `
-.cold-accueil{display:flex;flex-direction:column;gap:16px}
-.cold-etapes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.cold-etapes>div{background:#FFF4E6;border-radius:16px;padding:14px;display:flex;gap:10px;align-items:flex-start;line-height:1.4}
+.cold-accueil{display:flex;flex-direction:column;gap:var(--e-4)}
+.cold-etapes{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--e-3)}
+.cold-etapes>div{background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-3) var(--e-4);display:flex;gap:var(--e-2);align-items:flex-start;line-height:1.4;font-size:var(--t-m)}
 .cold-etapes p{margin:0}
-.cold-etapes i{font-style:normal;flex:0 0 30px;height:30px;border-radius:50%;background:#F28C28;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
-.cold-cam{display:flex;flex-direction:column;gap:12px;align-items:center}
+.cold-etapes i{font-style:normal;flex:0 0 30px;height:30px;border-radius:var(--r-rond);background:var(--accent);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.cold-cam{display:flex;flex-direction:column;gap:var(--e-3);align-items:center}
 .cold-feuille{display:flex;align-items:center;justify-content:center}
-.cold-toile{max-width:100%;max-height:calc(100vh - 230px);background:#fff;cursor:crosshair;touch-action:none;border-radius:6px}`; document.head.appendChild(st); })();
+.cold-toile{max-width:100%;max-height:calc(100vh - 230px);background:var(--surface-pleine);cursor:crosshair;touch-action:none;border-radius:var(--r-s)}`; document.head.appendChild(st); })();
 
 // ======================================================================
 // MES PIXELS ET MES PERLES (inspiré de Pixelorama) : elle invente ses dessins
@@ -510,13 +510,13 @@ function pxVue() {
     const l = pxDessins().slice().sort((a, b) => String(b.modifie || '').localeCompare(String(a.modifie || '')));
     return `<div class="section coloriages">${entete('Mes pixels et mes perles')}
       <div class="panneau px-nouveau"><div class="grow"><h3>Un nouveau dessin en pixels</h3><p class="muet" style="margin:4px 0 0">Chaque case est un pixel… et une perle à repasser. 29 × 29, c’est la taille d’une grande plaque carrée.</p></div>
-        <div class="rang">${PX_TAILLES.map((n) => `<button class="btn" style="background:#F28C28" data-a="pxNouveau" data-n="${n}">${n} × ${n}</button>`).join('')}</div></div>
+        <div class="rang">${PX_TAILLES.map((n) => `<button class="btn" data-a="pxNouveau" data-n="${n}">${n} × ${n}</button>`).join('')}</div></div>
       ${l.length ? `<div class="px-liste">${l.map((x) => `<button class="px-carte" data-a="pxOuvrir" data-id="${esc(x.id)}"><img src="${pxMiniature(x)}" alt=""><b>${esc(x.nom)}</b><span class="muet">${x.taille} × ${x.taille}${x.images.length > 1 ? ' · ' + x.images.length + ' images' : ''}</span></button>`).join('')}</div>`
         : '<p class="muet" style="text-align:center">Tes dessins en pixels apparaîtront ici. Tu peux aussi faire un plan de perles avec les dessins du « Pixel art à numéros ».</p>'}</div>`;
   }
   const n = d.images.length; const plus = outilsPlus('pixels');
   const outil = (o, ic, nom) => `<button class="puce ${PX.outil === o ? 'on' : ''}" data-a="pxOutil" data-o="${o}" title="${nom}">${ic} ${nom}</button>`;
-  return `<div class="section coloriages">${entete(d.nom, `<button class="btn petit" style="background:#F28C28" data-a="pxPerles">🟡 Imprimer mon plan de perles</button>`)}
+  return `<div class="section coloriages">${entete(d.nom, `<button class="btn petit" data-a="pxPerles">🟡 Imprimer mon plan de perles</button>`)}
     <div class="atelier-coloriage px-atelier"><div class="feuille-coloriage px-feuille"><canvas id="px-toile" width="464" height="464"></canvas></div>
     <div class="panneau outils-coloriage">
       <div class="rang wrap">${outil('crayon', '✏️', 'Crayon')}${outil('gomme', '🧽', 'Gomme')}${outil('pot', '🪣', 'Pot')}${plus ? outil('pipette', '💧', 'Pipette') : ''}<button class="puce" data-a="pxAnnuler">↶ Annuler</button></div>
@@ -696,17 +696,17 @@ A.fermerVue = async (d) => {
 // Après chaque rendu : dessiner la grille si l'éditeur est à l'écran.
 new MutationObserver(() => { const c = document.getElementById('px-toile'); if (c && !c.dataset.pret) { c.dataset.pret = '1'; pxDessiner(); } }).observe(document.documentElement, { childList: true, subtree: true });
 (() => { const st = document.createElement('style'); st.textContent = `
-.px-nouveau{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.px-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.px-carte{background:#fff;border-radius:16px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 6px 18px rgba(20,24,60,.08)}
-.px-carte img{width:96px;height:96px;image-rendering:pixelated;border-radius:8px;border:1px solid #eee}
+.px-nouveau{display:flex;gap:var(--e-4);align-items:center;flex-wrap:wrap}
+.px-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--e-3)}
+.px-carte{background:var(--surface-pleine);border-radius:var(--r-l);padding:var(--e-3);display:flex;flex-direction:column;align-items:center;gap:var(--e-1);box-shadow:var(--ombre-m)}
+.px-carte img{width:96px;height:96px;image-rendering:pixelated;border-radius:var(--r-s);box-shadow:inset 0 0 0 1px var(--trait)}
 .px-feuille{display:flex;align-items:center;justify-content:center}
-#px-toile{width:min(464px,calc(100vh - 250px));height:auto;aspect-ratio:1;image-rendering:pixelated;touch-action:none;cursor:crosshair;border-radius:6px;box-shadow:0 6px 18px rgba(20,24,60,.12);background:#fff}
+#px-toile{width:min(464px,calc(100vh - 250px));height:auto;aspect-ratio:1;image-rendering:pixelated;touch-action:none;cursor:crosshair;border-radius:var(--r-s);box-shadow:var(--ombre-m);background:var(--surface-pleine)}
 .px-palette{display:grid;grid-template-columns:repeat(11,1fr);gap:5px}
 .px-palette button{aspect-ratio:1;border-radius:50%;border:2px solid rgba(0,0,0,.18);min-width:0;padding:0}
-.px-palette button.on{outline:3px solid #1b1b3a;outline-offset:2px}
-.px-images{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
-.px-images button{background:#fff;border-radius:8px;padding:3px;display:flex;flex-direction:column;align-items:center;font-size:11px;border:2px solid transparent}
-.px-images button.on{border-color:#F28C28}
+.px-palette button.on{outline:3px solid var(--encre);outline-offset:2px}
+.px-images{display:flex;gap:var(--e-2);flex-wrap:wrap;margin-bottom:var(--e-2)}
+.px-images button{background:var(--surface-pleine);border-radius:var(--r-s);padding:3px;display:flex;flex-direction:column;align-items:center;font-size:var(--t-xs);border:2px solid transparent;box-shadow:var(--ombre-s)}
+.px-images button.on{border-color:var(--accent)}
 .px-images img{width:44px;height:44px;image-rendering:pixelated}
-.px-images .px-ajout{border:2px dashed #F28C28;color:#F28C28;font-weight:700;padding:6px 10px;justify-content:center}`; document.head.appendChild(st); })();
+.px-images .px-ajout{border:2px dashed var(--accent);color:var(--accent);font-weight:700;padding:6px 10px;justify-content:center;box-shadow:none}`; document.head.appendChild(st); })();
