@@ -805,7 +805,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await clic('[data-a="fermerVue"]');
   });
   await etape('Dessiner au quadrillage : modèle quadrillé, une case à la fois, impression, photo à côté du modèle', async () => {
-    await rubrique('Je crée'); await tuile('Dessiner au quadrillage');
+    await rubrique('Je crée'); await tuile('Au quadrillage');
     await page.waitForSelector('#qd-accueil [data-a="qdSource"]');
     await clic('[data-a="qdSource"][data-s="decors"]'); await clic('[data-a="qdChoisir"] >> nth=0'); await page.waitForSelector('#qd-apercu');
     await clic('[data-a="qdNiveau"][data-n="facile"]');
