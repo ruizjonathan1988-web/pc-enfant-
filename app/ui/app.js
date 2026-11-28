@@ -1111,6 +1111,7 @@ const A = {
     const cat = new Set(Object.values(D.catalogue.SITES).flatMap((s) => s.domaines));
     const sitesActuels = (S.config.sites || []).map((d) => String(d).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '')).filter((d) => d && !cat.has(d));
     S.voile = { type: 'parent', pin, steam: Array.isArray(steam) ? steam : [], jeux: (S.config.jeux || []).slice(), jetonsSemaine: S.config.jetonsSemaine, maxParSeance: S.config.maxParSeance, niveau: niveau(), ajouter: 0, sites: sitesActuels.join('\n'), interdits: (S.config.interdits || []).join('\n'), nouveauPin: '', plages: S.config.plages ? JSON.parse(JSON.stringify(S.config.plages)) : null };
+    { const v = S.voile; const sitesL = String(v.sites).split(/\s+/).map((x) => x.trim()).filter(Boolean); v.depart = { niveau: Number(v.niveau), jetonsSemaine: Number(v.jetonsSemaine), maxParSeance: Number(v.maxParSeance), jeux: v.jeux.slice(), sites: sitesL, interdits: (S.config.interdits || []).slice(), plages: v.plages ? JSON.parse(JSON.stringify(v.plages)) : null }; }
     F.adresseParent().then((r) => { if (S.voile && S.voile.type === 'parent') { S.voile.adresses = r.adresses; render(); } }).catch(() => {});
     render();
   }),
@@ -1148,7 +1149,14 @@ const A = {
     if (v.plages && ['semaine', 'mercredi', 'weekend'].some((j) => v.plages[j] && !(v.plages[j].de < v.plages[j].a))) { toast('Plages horaires : l’heure de fin doit être après l’heure de début.', 6000); return; }
     if (Number(v.ajouter) > 0) ch.ajouterJetons = Number(v.ajouter);
     if (v.nouveauPin && String(v.nouveauPin).length >= 4) ch.nouveauPin = String(v.nouveauPin);
+    // N'envoyer que ce qui a changé : si le panneau a été rouvert avant que le gardien ait appliqué
+    // un premier enregistrement, des valeurs encore anciennes ne doivent pas l'annuler.
+    const depart = v.depart || {};
+    ['niveau', 'jetonsSemaine', 'maxParSeance', 'jeux', 'sites', 'interdits', 'plages'].forEach((k) => { if (k in depart && JSON.stringify(depart[k]) === JSON.stringify(ch[k])) delete ch[k]; });
     await F.parent({ pin: v.pin, changements: ch });
+    // En attendant le gardien, l'interface montre déjà les nouvelles valeurs.
+    ['niveau', 'jetonsSemaine', 'maxParSeance', 'jeux', 'interdits', 'plages'].forEach((k) => { if (k in ch) S.config[k] = ch[k]; });
+    if ('sites' in ch) S.config.sites = Array.from(new Set((S.config.sites || []).filter((d) => D.catalogue && Object.values(D.catalogue.SITES).some((x) => x.domaines.includes(d))).concat(ch.sites)));
     S.voile = null; render(); toast('C’est noté : les réglages s’appliquent dans la minute.', 6000);
   }
 };
