@@ -236,3 +236,6 @@ console.log('grâce après fin du temps : ok');
   assert.deepStrictEqual(verifierDefis(), []);
   console.log('pause bricolage et ' + DEFIS.length + ' défis : ok');
 }
+
+// Plages horaires (fichier à part).
+require('./plages.test');

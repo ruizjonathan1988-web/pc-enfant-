@@ -158,7 +158,7 @@ function unEnfant(config, enfant, sessions, maintenant) {
   if (reqParent) {
     const r = T.appliquerParent(v, etat, reqParent);
     try { fs.unlinkSync(p.parent); } catch (e) { /* rien */ }
-    if (r.ok) { config = E.integrer(config, enfant.compte, r.config); v = E.vue(config, enfant); etat = r.etat; ecrireJson(C.config, config); log(enfant.compte + ' : réglages parent appliqués'); }
+    if (r.ok) { config = E.integrer(config, enfant.compte, r.config); v = E.vue(config, E.trouver(config, enfant.compte)); etat = r.etat; ecrireJson(C.config, config); log(enfant.compte + ' : réglages parent appliqués'); }
     else log(enfant.compte + ' : code parent refusé');
     if (etat) etat.retourParent = { ok: r.ok, le: maintenant.toISOString() };
   }

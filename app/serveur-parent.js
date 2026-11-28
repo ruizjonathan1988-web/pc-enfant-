@@ -35,6 +35,7 @@ function etatEnfant(c, e) {
     compte: e.compte, prenom: e.prenom, niveau: e.niveau || 1, jetonsSemaine: e.jetonsSemaine, maxParSeance: e.maxParSeance,
     jetonsRestants: st.jetonsRestants, minutesSemaine, seancesSemaine: semaine.length + (s ? 1 : 0),
     seance: s ? { minutes: s.minutes || 0, pris: s.pris || 0, aDeux: !!s.aDeux, debut: s.debut, resteMinutes: st.resteMinutes } : null,
+    plages: T.normaliserPlages(e.plages), plage: T.etatPlage(e.plages, new Date()),
     dernieres: (st.journal || []).slice(-5).reverse().map((j) => ({ debut: j.debut, minutes: j.minutes, aDeux: !!j.aDeux, raison: j.raison }))
   };
 }
@@ -61,7 +62,9 @@ const ACTIONS = {
   ajouter: (v) => ({ ajouterJetons: Math.max(1, Math.min(8, Math.floor(Number(v) || 1))) }),
   niveau: (v) => ({ niveau: Math.max(1, Math.min(4, Math.floor(Number(v) || 1))) }),
   jetonsSemaine: (v) => ({ jetonsSemaine: Math.max(0, Math.min(40, Math.floor(Number(v) || 0))) }),
-  terminer: () => ({ terminer: true })
+  terminer: () => ({ terminer: true }),
+  // Plages horaires : l'objet complet (null pour les retirer), nettoyé ici puis revérifié par le gardien.
+  plages: (v) => ({ plages: T.normaliserPlages(v) })
 };
 
 async function traiter(req, res) {

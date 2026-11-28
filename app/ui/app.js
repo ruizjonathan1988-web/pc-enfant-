@@ -116,7 +116,12 @@ async function sonder() {
     S.etat = r.etat; S.config = r.config;
     // Le parent a changé le niveau ou les jeux : on redessine (bouton de fermeture, tuile Internet, Mes jeux).
     if (S.ecran === 'bureau' && !S.voile && (niveau() !== ancien || JSON.stringify(S.config.jeux || []) !== anciensJeux)) render();
+    // Plage horaire qui ouvre ou ferme pendant qu'elle est sur l'accueil.
+    if (S.ecran === 'accueil' && !S.voile && S.accueil.etape === 'tirelire' && JSON.stringify(S.config.plage && S.config.plage.ouverte) !== S.plageVue) { S.plageVue = JSON.stringify(S.config.plage && S.config.plage.ouverte); render(); }
     if (S.ecran === 'bureau') {
+      const pl = S.config.plage;
+      if (pl && pl.finDans !== null && pl.finDans <= 10 && pl.finDans > 2 && S.seance && !S.seance.aDeux && !S.avertiPlage) { S.avertiPlage = true; toast('Dans ' + pl.finDans + ' minutes (à ' + heureFermeture(pl.finDans) + '), l’ordinateur se met en pause pour aujourd’hui. Pense à enregistrer ton travail.', 10000); }
+      if (S.etat && S.etat.dernierMessage && S.seance && S.etat.dernierMessage.session === S.seance.id && S.etat.dernierMessage.code === 'hors-plage') { allerFin(true); return; }
       const reste = resteMinutes();
       if (reste !== null && reste <= (niveau() >= 3 ? 5 : 2) && reste > 0 && !S.averti2) { S.averti2 = true; toast('Plus que ' + reste + ' minute' + (reste > 1 ? 's' : '') + ' : pense à enregistrer ton travail.', 9000); }
       if (reste === 0 && !(S.seance && S.seance.aDeux && !S.etat)) { allerFin(true); return; }
@@ -216,6 +221,14 @@ function rappelsAccueil() {
   return out.length ? `<div class="astuce" style="flex-direction:column;gap:4px">${out.map((t) => `<span>${t}</span>`).join('')}</div>` : '';
 }
 
+// Plages horaires : « demain à 8 h », « samedi à 9 h 30 »…
+function quandRouvre(iso) {
+  if (!iso) return 'plus tard';
+  const d = new Date(iso); const auj = new Date(); const h = d.getHours() + ' h' + (d.getMinutes() ? ' ' + String(d.getMinutes()).padStart(2, '0') : '');
+  const jours = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(auj.getFullYear(), auj.getMonth(), auj.getDate())) / 86400000);
+  return (jours === 0 ? 'aujourd’hui' : jours === 1 ? 'demain' : d.toLocaleDateString('fr-FR', { weekday: 'long' })) + ' à ' + h;
+}
+function heureFermeture(finDans) { const d = new Date(Date.now() + finDans * 60000); return d.getHours() + ' h' + (d.getMinutes() ? ' ' + String(d.getMinutes()).padStart(2, '0') : ''); }
 function vueAccueil() {
   const a = S.accueil; const restants = jetonsRestants(); const max = Math.max(0, Math.min(S.config.maxParSeance, restants));
   const portrait = S.profil.avatar ? `<img src="${S.profil.avatar}" alt="">` : `<img src="${imgCompa(restants === 0 ? 'attend' : 'portrait', null, 'salut')}" alt="">`;
@@ -227,12 +240,22 @@ function vueAccueil() {
     if (a.jetons < 1 && max >= 1) a.jetons = 1;
     const pieces = Array.from({ length: restants }, (_, i) => `<span class="jeton ${i < a.jetons && !a.aDeuxPin ? 'pris' : ''}">15</span>`).join('');
     const vide = restants === 0;
+    const pl = S.config.plage;
+    if (pl && !pl.ouverte) {
+      corps = `<h1>Bonjour ${esc(prenom())} !</h1>
+      <p class="chapo">Ce n’est pas l’heure de l’ordinateur. Il se réveille <b>${esc(quandRouvre(pl.rouvre))}</b>.</p>
+      <p class="muet" style="margin:0">En attendant : un livre, des feutres, une construction, un jeu dehors… ou une séance avec un adulte.</p>
+      <div class="rang">${pieces || ''}</div>
+      <div class="rang entre"><button class="btn doux" data-a="aDeux">À deux avec un adulte</button><button class="btn" data-a="eteindre">Éteindre</button></div>`;
+    } else {
     corps = `<h1>Bonjour ${esc(prenom())} !</h1>
       <p class="chapo">Il reste <b>${restants} jeton${restants > 1 ? 's' : ''}</b> dans ta tirelire cette semaine.</p>
       <div class="rang">${pieces || '<span class="muet">Ta tirelire est vide jusqu’à lundi.</span>'}</div>
       ${rappels}
       ${vide ? '' : `<div class="rang entre"><div class="compteur"><button class="rond" data-a="jetonsMoins" aria-label="un de moins">−</button><span class="val">${a.jetons}</span><button class="rond" data-a="jetonsPlus" aria-label="un de plus">+</button></div><span class="titre" style="font-size:22px">${a.jetons * 15} minutes</span></div><p class="muet" style="margin:0">Au maximum ${S.config.maxParSeance} jetons par séance. Ceux que tu ne commences pas reviennent dans ta tirelire.</p>`}
+      ${pl && pl.finDans !== null && pl.finDans < a.jetons * 15 && !vide ? `<p class="muet" style="margin:0">L’ordinateur se met en pause à ${esc(heureFermeture(pl.finDans))} : il te reste ${pl.finDans} minutes.</p>` : ''}
       <div class="rang entre"><button class="btn doux" data-a="aDeux">À deux avec un adulte (gratuit)</button>${vide ? '<button class="btn" data-a="eteindre">Éteindre</button>' : '<button class="btn grand" data-a="versIntention">Suivant</button>'}</div>`;
+    }
   } else {
     corps = `<h1>Aujourd’hui, je viens pour…</h1><p class="chapo">${a.aDeuxPin ? 'Séance à deux : profitez-en !' : a.jetons * 15 + ' minutes à toi.'} Choisis ce que tu veux faire, ça t’aidera à ne pas te perdre.</p>
       <div class="rang">${D.catalogue.INTENTIONS.map((x) => `<button class="puce ${a.intention === x.id ? 'on' : ''}" data-a="intention" data-id="${x.id}">${esc(x.texte)}</button>`).join('')}</div>
@@ -670,6 +693,7 @@ function vueVoile() {
     const sites = v.sites;
     return `<div class="voile"><div class="carte verre" style="width:min(760px,94vw)"><div class="entete"><h2>Espace parent</h2><button class="btn doux petit" data-a="fermerVoile">Fermer</button></div>
       <div class="panneau"><h3>Tirelire</h3><div class="rang"><label>Jetons par semaine <input class="champ" style="width:90px" type="number" min="0" max="40" data-in="pJetons" value="${v.jetonsSemaine}"></label><label>Maximum par séance <input class="champ" style="width:90px" type="number" min="1" max="8" data-in="pMax" value="${v.maxParSeance}"></label><label>Ajouter tout de suite <input class="champ" style="width:90px" type="number" min="0" max="20" data-in="pAjout" value="${v.ajouter || 0}"></label></div><p class="muet" style="margin:0">Il reste ${jetonsRestants()} jetons cette semaine. Un jeton = 15 minutes.</p></div>
+      ${panneauPlages(v)}
       <div class="panneau"><h3>Ses jeux</h3>${steam.length ? `<div class="rang">${steam.map((j) => `<button class="puce ${jeuxOn.has(j.id) ? 'on' : ''}" data-a="pJeu" data-id="${esc(j.id)}" data-nom="${esc(j.nom)}">${esc(j.nom)}</button>`).join('')}</div>` : '<p class="muet" style="margin:0">Aucun jeu Steam trouvé sur cet ordinateur. Installez-les depuis Steam (Steam Families), puis revenez ici.</p>'}</div>
       <div class="panneau"><h3>Sites en plus</h3><p class="muet" style="margin:0">Les sites des tuiles de Flocon sont toujours permis. Ajoutez ici d’autres sites, un domaine par ligne (par exemple « monecole.fr »). Rien d’autre ne s’ouvre, et les autres navigateurs sont bloqués sur sa session.</p><textarea class="champ" data-in="pSites" rows="4" placeholder="monecole.fr">${esc(sites)}</textarea></div>
       <div class="panneau"><h3>Permis</h3><div class="rang">${D.catalogue.PERMIS.map((x) => `<button class="puce ${Number(v.niveau) === x.n ? 'on' : ''}" data-a="pNiveau" data-n="${x.n}">${x.n}. ${esc(x.nom)}</button>`).join('')}</div><p class="muet" style="margin:0">Au niveau 3, Edge s’ouvre sur sa session, limité aux sites autorisés. Au niveau 4, elle peut fermer Flocon et la fin de séance laisse cinq minutes.</p></div>
@@ -681,6 +705,17 @@ function vueVoile() {
       <div class="rang entre"><span class="muet">Les changements sont appliqués dans la minute.</span><button class="btn" data-a="pEnregistrer">Enregistrer</button></div></div></div>`;
   }
   return '';
+}
+
+// Plages horaires (espace parent) : par défaut aucune ; « Activer » propose un modèle à ajuster.
+const JOURS_PARENT = [['semaine', 'Lundi, mardi, jeudi, vendredi'], ['mercredi', 'Mercredi'], ['weekend', 'Samedi et dimanche']];
+const PLAGES_MODELE = { semaine: { de: '08:00', a: '19:30' }, mercredi: { de: '09:00', a: '19:30' }, weekend: { de: '09:00', a: '20:00' }, vacances: false };
+function panneauPlages(v) {
+  const p = v.plages;
+  if (!p) return `<div class="panneau"><h3>Plages horaires</h3><div class="rang entre"><span class="muet">Aucune : l’ordinateur s’ouvre à toute heure, dans la limite des jetons.</span><button class="btn doux petit" data-a="pPlagesOn">Fixer des horaires</button></div></div>`;
+  return `<div class="panneau"><h3>Plages horaires</h3><p class="muet" style="margin:0">En dehors de ces heures, pas de séance (sauf « à deux » avec votre code). Une séance en cours est prévenue 10 minutes avant, puis se termine ; les jetons non commencés reviennent dans la tirelire.</p>
+    ${JOURS_PARENT.map(([j, nom]) => { const x = p[j]; return `<div class="rang plage-jour" style="gap:6px 10px"><b style="flex-basis:100%;margin-top:4px">${nom}</b>${x ? `<label>de <input class="champ" style="width:140px" type="time" data-in="pPlage" data-j="${j}" data-k="de" value="${esc(x.de)}"></label><label>à <input class="champ" style="width:140px" type="time" data-in="pPlage" data-j="${j}" data-k="a" value="${esc(x.a)}"></label><button class="btn doux petit" data-a="pPlageLibre" data-j="${j}">Sans limite ce jour-là</button>` : `<span class="muet">Sans limite</span><button class="btn doux petit" data-a="pPlageLibre" data-j="${j}">Fixer des heures</button>`}</div>`; }).join('')}
+    <div class="rang entre"><button class="puce ${p.vacances ? 'on' : ''}" data-a="pVacances">🏖 Vacances scolaires : tous les jours comme le week-end</button><button class="btn doux petit" data-a="pPlagesOff">Retirer les horaires</button></div></div>`;
 }
 
 // ---------- compagnon ----------
@@ -859,7 +894,7 @@ async function commencer() {
   const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const prevu = a.aDeuxPin ? (S.config.aDeuxMaxMinutes || 120) : a.jetons * 15;
   S.seance = { id, debut: Date.now(), jetons: a.aDeuxPin ? 0 : a.jetons, aDeux: !!a.aDeuxPin, prevu, intention: a.intention, libre: a.libre, humeur: a.humeur || null };
-  S.averti2 = false;
+  S.averti2 = false; S.avertiPlage = false;
   F.seance(id);
   await F.demande({ sessionId: id, jetons: a.aDeuxPin ? 0 : a.jetons, aDeuxPin: a.aDeuxPin || null, fini: false, intention: a.intention, libre: a.libre });
   const vers = { creer: ['creer'], expose: ['apprendre', 'exposes'], devoirs: ['apprendre'], question: ['apprendre', 'pourquoi'], jouer: ['jeux'], ecouter: ['medias', 'musique'] }[a.intention] || [ordreRubriques()[0].id];
@@ -932,7 +967,7 @@ const A = {
   jetonsMoins: () => { S.accueil.jetons = Math.max(1, S.accueil.jetons - 1); render(); },
   jetonsPlus: () => { S.accueil.jetons = Math.min(Math.min(S.config.maxParSeance, jetonsRestants()), S.accueil.jetons + 1); render(); },
   aDeux: () => demanderPin('À deux : code de l’adulte', (pin) => { S.accueil.aDeuxPin = pin; S.accueil.etape = 'intention'; render(); }),
-  versIntention: () => { S.accueil.aDeuxPin = null; S.accueil.etape = 'intention'; render(); },
+  versIntention: () => { if (S.config.plage && !S.config.plage.ouverte) { render(); return; } S.accueil.aDeuxPin = null; S.accueil.etape = 'intention'; render(); },
   versTirelire: () => { S.accueil.etape = 'tirelire'; render(); },
   intention: (d) => { S.accueil.intention = S.accueil.intention === d.id ? null : d.id; render(); },
   commencer: () => commencer(),
@@ -1075,7 +1110,7 @@ const A = {
     // Le panneau ne montre que les sites ajoutés : ceux de Flocon sont toujours permis.
     const cat = new Set(Object.values(D.catalogue.SITES).flatMap((s) => s.domaines));
     const sitesActuels = (S.config.sites || []).map((d) => String(d).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '')).filter((d) => d && !cat.has(d));
-    S.voile = { type: 'parent', pin, steam: Array.isArray(steam) ? steam : [], jeux: (S.config.jeux || []).slice(), jetonsSemaine: S.config.jetonsSemaine, maxParSeance: S.config.maxParSeance, niveau: niveau(), ajouter: 0, sites: sitesActuels.join('\n'), interdits: (S.config.interdits || []).join('\n'), nouveauPin: '' };
+    S.voile = { type: 'parent', pin, steam: Array.isArray(steam) ? steam : [], jeux: (S.config.jeux || []).slice(), jetonsSemaine: S.config.jetonsSemaine, maxParSeance: S.config.maxParSeance, niveau: niveau(), ajouter: 0, sites: sitesActuels.join('\n'), interdits: (S.config.interdits || []).join('\n'), nouveauPin: '', plages: S.config.plages ? JSON.parse(JSON.stringify(S.config.plages)) : null };
     F.adresseParent().then((r) => { if (S.voile && S.voile.type === 'parent') { S.voile.adresses = r.adresses; render(); } }).catch(() => {});
     render();
   }),
@@ -1086,6 +1121,10 @@ const A = {
     await F.mode(true); render();
   },
   pNiveau: (d) => { S.voile.niveau = Number(d.n); render(); },
+  pPlagesOn: () => { S.voile.plages = JSON.parse(JSON.stringify(PLAGES_MODELE)); render(); },
+  pPlagesOff: () => { S.voile.plages = null; render(); },
+  pPlageLibre: (d) => { const p = S.voile.plages; p[d.j] = p[d.j] ? null : Object.assign({}, PLAGES_MODELE[d.j]); render(); },
+  pVacances: () => { S.voile.plages.vacances = !S.voile.plages.vacances; render(); },
   humeur: (d) => { S.accueil.humeur = S.accueil.humeur === d.h ? null : d.h; render(); },
   fermerFlocon: () => F.fermer(),
   mission: async (d) => { S.profil.missions = Object.assign({}, S.profil.missions, { [d.k]: !(S.profil.missions || {})[d.k] }); await sauverProfil(); render(); },
@@ -1105,6 +1144,8 @@ const A = {
   pEnregistrer: async () => {
     const v = S.voile;
     const ch = { niveau: Number(v.niveau), jetonsSemaine: Number(v.jetonsSemaine), maxParSeance: Number(v.maxParSeance), jeux: v.jeux, sites: String(v.sites).split(/\s+/).map((x) => x.trim()).filter(Boolean), interdits: String(v.interdits || '').split(/\r?\n/).map((x) => x.trim().replace(/^.*[\\/]/, '')).filter((x) => /\.exe$/i.test(x)) };
+    ch.plages = v.plages || null;
+    if (v.plages && ['semaine', 'mercredi', 'weekend'].some((j) => v.plages[j] && !(v.plages[j].de < v.plages[j].a))) { toast('Plages horaires : l’heure de fin doit être après l’heure de début.', 6000); return; }
     if (Number(v.ajouter) > 0) ch.ajouterJetons = Number(v.ajouter);
     if (v.nouveauPin && String(v.nouveauPin).length >= 4) ch.nouveauPin = String(v.nouveauPin);
     await F.parent({ pin: v.pin, changements: ch });
@@ -1128,6 +1169,7 @@ const SAISIES = {
   livreTitre: (v) => { S.vue.n = Object.assign({}, S.vue.n, { titre: v }); }, livreAuteur: (v) => { S.vue.n = Object.assign({}, S.vue.n, { auteur: v }); }, livreAvis: (v) => { S.vue.n = Object.assign({}, S.vue.n, { avis: v }); },
   pageJournal: (v) => { S.vue.texte = v; },
   fierteTexte: (v) => { S.fin.texte = v; },
+  pPlage: (v, el) => { const p = S.voile.plages; if (p && p[el.dataset.j]) p[el.dataset.j][el.dataset.k] = v; },
   pJetons: (v) => { S.voile.jetonsSemaine = v; }, pMax: (v) => { S.voile.maxParSeance = v; }, pAjout: (v) => { S.voile.ajouter = v; }, pSites: (v) => { S.voile.sites = v; }, pInterdits: (v) => { S.voile.interdits = v; }, evDate: (v) => { S.vue.date = v; }, evTitre: (v) => { S.vue.titre = v; }, pNouveauPin: (v) => { S.voile.nouveauPin = v.replace(/\D/g, ''); }
 };
 function majBouton(ok) { const b = document.querySelector('[data-a="atelierSuiv"],[data-a="commencer"]'); if (b) b.disabled = !ok; }

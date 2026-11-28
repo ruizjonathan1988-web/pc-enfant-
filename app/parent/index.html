@@ -32,6 +32,11 @@
   .toast{position:fixed;left:16px;right:16px;bottom:20px;background:var(--encre);color:#fff;padding:12px 16px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none}
   .toast.on{opacity:1}
   ul{margin:6px 0 0;padding-left:18px}
+  .horaires{margin-top:10px;padding:10px 12px;background:var(--fond);border-radius:12px}
+  .horaires .jour{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}
+  .horaires .jour b{min-width:100%;font-size:14px}
+  .horaires input[type=time]{font:inherit;padding:7px;border-radius:10px;border:1px solid var(--trait)}
+  .pause{border-left:4px solid var(--bleu);padding:8px 12px;background:#EEF3FB;border-radius:10px;margin:8px 0}
 </style>
 </head>
 <body>
@@ -44,6 +49,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let jeton = sessionStorage.getItem('flocon-jeton') || '';
 let saisie = ''; let erreur = ''; let donnees = null; let minuterie = null;
+const edition = {}; // compte → plages en cours de réglage (le rafraîchissement attend qu'on ait fini)
 
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3500); }
 async function api(chemin, corps) {
@@ -73,6 +79,37 @@ async function touche(k) {
   vueCode();
 }
 
+const JOURS = [['semaine', 'Lun, mar, jeu, ven'], ['mercredi', 'Mercredi'], ['weekend', 'Samedi, dimanche']];
+const MODELE = { semaine: { de: '08:00', a: '19:30' }, mercredi: { de: '09:00', a: '19:30' }, weekend: { de: '09:00', a: '20:00' }, vacances: false };
+const h = (x) => x.replace(/^0/, '').replace(':00', ' h').replace(':', ' h ');
+function resumePlages(p) {
+  if (!p) return 'Pas d’horaires : à toute heure, dans la limite des jetons.';
+  return JOURS.map(([j, n]) => `${n} : ${p[j] ? h(p[j].de) + '–' + h(p[j].a) : 'sans limite'}`).join(' · ') + (p.vacances ? ' · 🏖 vacances (tous les jours comme le week-end)' : '');
+}
+function vueHoraires(e) {
+  const p = edition[e.compte];
+  const pause = e.plage && !e.plage.ouverte ? `<div class="pause">⏸ Ordinateur en pause${e.plage.rouvre ? ' jusqu’à ' + esc(new Date(e.plage.rouvre).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' })) : ''}.</div>` : '';
+  if (!p) return `${pause}<p class="muet">🕗 ${esc(resumePlages(e.plages))}</p><div class="actions"><button class="doux" data-h="ouvrir" data-c="${esc(e.compte)}">Régler les horaires</button></div>`;
+  return `${pause}<div class="horaires"><b>Horaires de ${esc(e.prenom || e.compte)}</b>
+    ${JOURS.map(([j, n]) => `<div class="jour"><b>${n}</b>${p[j] ? `de <input type="time" data-t="${j}" data-k="de" data-c="${esc(e.compte)}" value="${esc(p[j].de)}"> à <input type="time" data-t="${j}" data-k="a" data-c="${esc(e.compte)}" value="${esc(p[j].a)}"> <button class="doux" data-h="libre" data-j="${j}" data-c="${esc(e.compte)}">Sans limite</button>` : `<span class="muet">Sans limite</span> <button class="doux" data-h="libre" data-j="${j}" data-c="${esc(e.compte)}">Fixer</button>`}</div>`).join('')}
+    <label class="jour" style="flex-wrap:nowrap"><input type="checkbox" data-h="vacances" data-c="${esc(e.compte)}" ${p.vacances ? 'checked' : ''}> 🏖 Vacances scolaires : tous les jours comme le week-end</label>
+    <div class="actions"><button data-h="garder" data-c="${esc(e.compte)}">Enregistrer</button><button class="doux" data-h="annuler" data-c="${esc(e.compte)}">Annuler</button>${e.plages ? `<button class="danger" data-h="retirer" data-c="${esc(e.compte)}">Retirer les horaires</button>` : ''}</div></div>`;
+}
+async function horaires(b) {
+  const c = b.dataset.c; const e = donnees.enfants.find((x) => x.compte === c); const act = b.dataset.h;
+  if (act === 'ouvrir') edition[c] = JSON.parse(JSON.stringify(e.plages || MODELE));
+  else if (act === 'annuler') delete edition[c];
+  else if (act === 'libre') { const p = edition[c]; p[b.dataset.j] = p[b.dataset.j] ? null : Object.assign({}, MODELE[b.dataset.j]); }
+  else if (act === 'vacances') edition[c].vacances = b.checked;
+  else if (act === 'garder' || act === 'retirer') {
+    const p = act === 'retirer' ? null : edition[c];
+    if (p && JOURS.some(([j]) => p[j] && !(p[j].de < p[j].a))) return toast('L’heure de fin doit être après l’heure de début.');
+    const r = await api('/api/action', { action: 'plages', compte: c, valeur: p });
+    toast(r.ok ? 'C’est noté : appliqué dans la minute.' : 'Ça n’a pas marché.');
+    if (r.ok) { delete edition[c]; e.plages = p ? JSON.parse(JSON.stringify(p)) : null; }
+  }
+  vueTableau();
+}
 const duree = (m) => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
 function vueTableau() {
   const d = donnees;
@@ -84,6 +121,7 @@ function vueTableau() {
     return `<section class="carte"><h2>${esc(e.prenom || e.compte)}</h2><span class="muet">Permis niveau ${e.niveau}</span>
       <div class="chiffres"><div><b>${e.jetonsRestants ?? '—'}</b><span class="muet">jetons restants</span></div><div><b>${duree(e.minutesSemaine)}</b><span class="muet">cette semaine</span></div><div><b>${e.seancesSemaine}</b><span class="muet">séance${e.seancesSemaine > 1 ? 's' : ''}</span></div></div>
       ${seance}${histo}
+      ${vueHoraires(e)}
       <div class="actions">
         <button data-a="ajouter" data-c="${esc(e.compte)}" data-v="1">+1 jeton</button>
         <button data-a="ajouter" data-c="${esc(e.compte)}" data-v="2" class="doux">+2 jetons</button>
@@ -93,6 +131,8 @@ function vueTableau() {
   }).join('') + '<p class="muet">Les changements arrivent sur l’ordinateur dans la minute.</p>';
   document.querySelectorAll('button[data-a]').forEach((b) => b.onclick = () => agir(b.dataset.a, b.dataset.c, b.dataset.v));
   document.querySelectorAll('select[data-a]').forEach((s) => s.onchange = () => agir('niveau', s.dataset.c, s.value));
+  document.querySelectorAll('[data-h]').forEach((b) => { if (b.type === 'checkbox') b.onchange = () => horaires(b); else b.onclick = () => horaires(b); });
+  document.querySelectorAll('input[type=time][data-t]').forEach((i) => i.oninput = () => { const p = edition[i.dataset.c]; if (p && p[i.dataset.t]) p[i.dataset.t][i.dataset.k] = i.value; });
 }
 async function agir(action, compte, valeur) {
   if (action === 'terminer' && !confirm('Terminer la séance maintenant ? Les jetons non commencés lui seront rendus.')) return;
@@ -101,7 +141,7 @@ async function agir(action, compte, valeur) {
 }
 async function charger() {
   try { const r = await api('/api/etat'); if (r.enfants) { donnees = r; vueTableau(); } } catch (e) { return; }
-  clearInterval(minuterie); minuterie = setInterval(() => api('/api/etat').then((r) => { if (r.enfants) { donnees = r; vueTableau(); } }).catch(() => {}), 20000);
+  clearInterval(minuterie); minuterie = setInterval(() => api('/api/etat').then((r) => { if (r.enfants && !Object.keys(edition).length) { donnees = r; vueTableau(); } }).catch(() => {}), 20000);
 }
 if (jeton) charger(); else vueCode();
 </script>
