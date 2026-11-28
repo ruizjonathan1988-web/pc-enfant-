@@ -447,8 +447,8 @@ async function ouvrirDessin() {
     : `<div class="rang entre"><h3>✏️ Dessine ton image</h3><span class="rang"><button class="puce ${DES.fond === 'papier' ? 'on' : ''}" data-d="fond" data-v="papier">Feuille blanche</button>${dec ? `<button class="puce ${DES.fond === 'decor' ? 'on' : ''}" data-d="fond" data-v="decor">🏞 Sur mon décor</button>` : ''}<button class="puce ${DES.fond === 'photo' ? 'on' : ''}" data-d="fond" data-v="photo">Sur la dernière image</button><button class="puce film-btn-decor" data-d="modeDecor">🖌 ${dec ? 'Retoucher' : 'Dessiner'} mon décor</button></span></div>`;
   const fantomes = md ? '' : `<span class="rang film-fantomes"><span class="muet">Fantômes :</span><button class="puce ${DES.fantAvant ? 'on' : ''}" data-d="fantAvant" title="L’image d’avant, en rouge pâle"><span class="film-fant rouge"></span>Avant</button>${suivante ? `<button class="puce ${DES.fantApres ? 'on' : ''}" data-d="fantApres" title="L’image d’après, en bleu pâle"><span class="film-fant bleu"></span>Après</button>` : ''}</span>`;
   const bas = md
-    ? `<div class="rang entre"><span class="muet">Un ciel, un sol, une maison… Ton personnage, tu le dessineras après, image par image.</span><span class="rang">${dec ? '<button class="btn doux" data-d="enleverDecor">Enlever mon décor</button>' : ''}<button class="btn doux" data-d="quitterDecor">Annuler</button><button class="btn" style="background:#2FA36B" data-d="garderDecor">Garder mon décor ✓</button></span></div>`
-    : `<div class="rang entre"><span class="muet">${suivante ? 'Tu dessines entre deux images : l’image d’avant est en rouge pâle, celle d’après en bleu pâle.' : 'L’image d’avant apparaît en fantôme : décale ton dessin un tout petit peu.'}</span><span class="rang"><button class="btn doux" data-d="fermer">Fermer</button><button class="btn" style="background:#E0457B" data-d="ajouter">Ajouter à la frise ✓</button></span></div>`;
+    ? `<div class="rang entre"><span class="muet">Un ciel, un sol, une maison… Ton personnage, tu le dessineras après, image par image.</span><span class="rang">${dec ? '<button class="btn doux" data-d="enleverDecor">Enlever mon décor</button>' : ''}<button class="btn doux" data-d="quitterDecor">Annuler</button><button class="btn" style="background:var(--vert)" data-d="garderDecor">Garder mon décor ✓</button></span></div>`
+    : `<div class="rang entre"><span class="muet">${suivante ? 'Tu dessines entre deux images : l’image d’avant est en rouge pâle, celle d’après en bleu pâle.' : 'L’image d’avant apparaît en fantôme : décale ton dessin un tout petit peu.'}</span><span class="rang"><button class="btn doux" data-d="fermer">Fermer</button><button class="btn" data-d="ajouter">Ajouter à la frise ✓</button></span></div>`;
   document.body.insertAdjacentHTML('beforeend', `<div class="film-dessin ${md ? 'mode-decor' : ''}" id="film-dessin"><div class="panneau cadre-dessin">
     ${entete}
     <div class="feuille-dessin"><canvas id="fd-fond" width="${FW}" height="${FH}"></canvas><canvas id="fd-trait" width="${FW}" height="${FH}"></canvas><canvas id="fd-apercu" width="${FW}" height="${FH}" hidden></canvas></div>
@@ -653,7 +653,7 @@ function vueAnimation() {
     const l = S.docs.animations || [];
     return `<div class="section studio-liste">${entete('Mon studio de films')}
       <div class="panneau affiche-studio"><div class="clap" aria-hidden="true">🎬</div><div class="grow"><h3>Un nouveau film</h3><p class="muet" style="margin:4px 0 10px">Des Lego, de la pâte à modeler, tes dessins… tout peut devenir un film.</p>
-      <div class="rang"><input class="champ" data-in="filmTitre" maxlength="60" placeholder="Le titre, par exemple : La grande évasion" value="${esc(v.titre || '')}"><button class="btn" style="background:#E0457B" data-a="filmNouveau">Action !</button></div></div></div>
+      <div class="rang"><input class="champ" data-in="filmTitre" maxlength="60" placeholder="Le titre, par exemple : La grande évasion" value="${esc(v.titre || '')}"><button class="btn" data-a="filmNouveau">Action !</button></div></div></div>
       ${l.length ? `<div class="films-grille">${l.map((f) => `<div class="film-carte"><button class="film-ouvrir" data-a="filmOuvrir" data-id="${esc(f.id)}">${f.vignette ? `<img src="${esc(f.vignette)}" alt="">` : '<span class="vide">🎬</span>'}<b>${esc(f.titre || 'Sans titre')}</b><span class="muet">${f.n} image${f.n > 1 ? 's' : ''}</span></button><button class="film-jeter" data-a="filmSupprimer" data-id="${esc(f.id)}" aria-label="Supprimer">${FILM.aSupprimer === f.id ? 'Sûr ?' : '🗑'}</button></div>`).join('')}</div>` : '<p class="muet">Tes films apparaîtront ici. Tu pourras toujours les reprendre plus tard.</p>'}</div>`;
   }
   const p = FILM.p; if (!p) return entete('Mon film');
@@ -693,7 +693,7 @@ function vueAnimation() {
 function autoHtml() { const s = FILM.auto ? FILM.auto.sec : 0; return [0, 2, 4].map((r) => `<button class="puce ${s === r ? 'on' : ''}" data-a="filmAuto" data-s="${r}">${r ? r + ' s' : 'Non'}</button>`).join(''); }
 function basHtml() {
   const p = FILM.p; if (!p) return '';
-  if (FILM.fini) return `<div class="panneau bravo-film">${pluieDeFlocons(36)}<div class="clap" aria-hidden="true">🏆</div><h3>Ton film « ${esc(p.titre)} » est prêt !</h3><p class="muet" style="margin:0">Il t’attend dans ta galerie. Tu peux le montrer à toute la famille.</p><div class="rang"><button class="btn" style="background:#E0457B" data-a="filmGalerie">Le regarder</button><button class="btn doux" data-a="filmContinuer">Continuer mon film</button></div></div>`;
+  if (FILM.fini) return `<div class="panneau bravo-film">${pluieDeFlocons(36)}<div class="clap" aria-hidden="true">🏆</div><h3>Ton film « ${esc(p.titre)} » est prêt !</h3><p class="muet" style="margin:0">Il t’attend dans ta galerie. Tu peux le montrer à toute la famille.</p><div class="rang"><button class="btn" data-a="filmGalerie">Le regarder</button><button class="btn doux" data-a="filmContinuer">Continuer mon film</button></div></div>`;
   if (FILM.export) return `<div class="panneau"><h3>🎞️ Je fabrique ton film…</h3><div class="barre-progres"><span id="anim-progres" style="width:${Math.round(FILM.export.progres * 100)}%"></span></div><p class="muet" style="margin:0">Ça prend le temps du film. Ne ferme pas !</p></div>`;
   if (FILM.photos) {
     const g = FILM.photos;
@@ -721,7 +721,7 @@ function basHtml() {
   else if (FILM.onglet === 'voix') {
     const etat = FILM.voix && FILM.voix.etat;
     corps = `<p style="margin:0">Raconte ton histoire ou fais les voix des personnages : ton film défile pendant que tu parles.</p>
-      <div class="rang"><button class="btn" style="background:#D93A3A" data-a="filmVoix" ${etat || !n ? 'disabled' : ''}>${etat === 'enregistre' ? '● J’enregistre…' : etat ? 'Prépare-toi…' : p.voix ? '🎤 Recommencer ma voix' : '🎤 Enregistrer ma voix'}</button>${p.voix && !etat ? '<button class="btn doux" data-a="filmVoixJeter">Enlever ma voix</button><span class="etiquette">✓ Voix enregistrée</span>' : ''}</div>`;
+      <div class="rang"><button class="btn danger" data-a="filmVoix" ${etat || !n ? 'disabled' : ''}>${etat === 'enregistre' ? '● J’enregistre…' : etat ? 'Prépare-toi…' : p.voix ? '🎤 Recommencer ma voix' : '🎤 Enregistrer ma voix'}</button>${p.voix && !etat ? '<button class="btn doux" data-a="filmVoixJeter">Enlever ma voix</button><span class="etiquette">✓ Voix enregistrée</span>' : ''}</div>`;
   } else corps = `<div class="rang"><button class="puce ${p.generique ? 'on' : ''}" data-a="filmCarte" data-c="generique">Titre au début</button><button class="puce ${p.fin ? 'on' : ''}" data-a="filmCarte" data-c="fin">« Fin » à la fin</button></div>
       <div class="reglage-ligne"><b>Titre</b><input class="champ" data-in="filmRenommer" maxlength="60" value="${esc(p.titre)}"></div>
       <div class="rang"><b>Couleur</b>${COULEURS_FILM.map((c) => `<button class="pastille gros ${p.couleur === c ? 'on' : ''}" style="background:${c}" data-a="filmCouleur" data-c="${c}" aria-label="Couleur"></button>`).join('')}</div>`;
@@ -797,9 +797,9 @@ document.addEventListener('pointerup', () => {
 (() => { const st = document.createElement('style'); st.textContent = `
   #anim-frise{position:relative}
   #anim-frise .vignette{touch-action:pan-y}#anim-frise .vignette img{-webkit-user-drag:none;user-select:none;pointer-events:none}#anim-frise .vignette.glisse{opacity:.35}
-  .film-fantome-glisse{position:fixed;width:104px;aspect-ratio:4/3;border-radius:8px;overflow:hidden;pointer-events:none;z-index:999;box-shadow:0 10px 24px rgba(0,0,0,.35);transform:rotate(-4deg)}
+  .film-fantome-glisse{position:fixed;width:104px;aspect-ratio:4/3;border-radius:var(--r-s);overflow:hidden;pointer-events:none;z-index:999;box-shadow:var(--ombre-l);transform:rotate(-4deg)}
   .film-fantome-glisse img{width:100%;height:100%;object-fit:cover}.film-fantome-glisse span{display:none}
-  .film-marque-insertion{position:absolute;top:4px;bottom:10px;width:5px;border-radius:3px;background:#E0457B;pointer-events:none}
+  .film-marque-insertion{position:absolute;top:4px;bottom:10px;width:5px;border-radius:3px;background:var(--rose);pointer-events:none}
   #fd-apercu{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}`; document.head.appendChild(st); })();
 
 // ---------- Ouvrir, créer ----------
@@ -909,23 +909,23 @@ document.addEventListener('keydown', (e) => {
 // Échap arrête la photo automatique.
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && FILM.auto) { e.preventDefault(); lancerAuto(0); } });
 (() => { const st = document.createElement('style'); st.textContent = `
-  .bandeau-auto{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:rgba(224,69,123,.95);color:#fff;font-weight:700;padding:8px 10px 8px 16px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.3);z-index:5;white-space:nowrap}
+  .bandeau-auto{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:var(--rose);color:#fff;font-weight:700;padding:var(--e-2) 10px var(--e-2) var(--e-4);border-radius:var(--r-rond);box-shadow:var(--ombre-l);z-index:5;white-space:nowrap}
   .bandeau-auto[hidden]{display:none}
-  .bandeau-auto .btn{background:#fff;color:#C2185B}
-  .declencheur.arret-auto span{border-radius:10px;transform:scale(.6)}`; document.head.appendChild(st); })();
+  .bandeau-auto .btn{background:var(--surface-pleine);color:var(--rose)}
+  .declencheur.arret-auto span{border-radius:var(--r-s);transform:scale(.6)}`; document.head.appendChild(st); })();
 
 // Durée des images, décor fixe et fantômes : leur style.
 (() => { const st = document.createElement('style'); st.textContent = `
   #anim-frise .vignette{position:relative}
-  .film-duree-badge{position:absolute;right:4px;top:4px;font-style:normal;font-weight:800;font-size:12px;line-height:1;padding:3px 6px;border-radius:999px;background:#E0457B;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-  .film-durees{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(224,69,123,.08)}
-  .film-durees b{font-size:13px;margin-right:2px}.film-durees .puce{padding:4px 9px;min-width:0}
+  .film-duree-badge{position:absolute;right:4px;top:4px;font-style:normal;font-weight:800;font-size:var(--t-xs);line-height:1;padding:3px 6px;border-radius:var(--r-rond);background:var(--rose);color:#fff;box-shadow:var(--ombre-s)}
+  .film-durees{display:inline-flex;align-items:center;gap:var(--e-1);padding:2px var(--e-2);border-radius:var(--r-rond);background:var(--rose-pale)}
+  .film-durees b{font-size:var(--t-s);margin-right:2px}.film-durees .puce{padding:4px 9px;min-width:0}
   .film-fantomes{gap:6px;align-items:center}
   .film-fant{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
   .film-fant.rouge{background:#EB5A5A}.film-fant.bleu{background:#5082EB}
-  .film-btn-decor{border:2px dashed #2FA36B !important}
+  .film-btn-decor{border:2px dashed var(--vert) !important}
   .cadre-dessin{max-height:calc(100vh - 24px);overflow-y:auto}
   .feuille-dessin{width:min(100%,calc((100vh - 300px) * 4 / 3))}
   .cadre-dessin > .rang.entre:first-child h3{white-space:nowrap}
-  .cadre-dessin > .rang.entre:first-child .puce{padding:6px 10px;font-size:13px}
-  .film-dessin.mode-decor .cadre-dessin{outline:4px solid #2FA36B;outline-offset:-4px}`; document.head.appendChild(st); })();
+  .cadre-dessin > .rang.entre:first-child .puce{padding:6px 10px;font-size:var(--t-s)}
+  .film-dessin.mode-decor .cadre-dessin{outline:4px solid var(--vert);outline-offset:-4px}`; document.head.appendChild(st); })();
