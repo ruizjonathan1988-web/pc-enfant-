@@ -162,6 +162,7 @@ function vueColoriages() {
         <button class="carte-coloriage" data-a="colMode" data-m="mandala"><span class="e">🌸</span><b>Mandala</b><span class="muet">Un nouveau à chaque fois, aussi compliqué que tu veux.</span></button>
         <button class="carte-coloriage" data-a="colMode" data-m="pixel"><span class="e">👾</span><b>Pixel art à numéros</b><span class="muet">Case par case, un dessin apparaît.</span></button>
         <button class="carte-coloriage" data-a="colMode" data-m="dessin"><span class="e">✍️</span><b>Mon dessin en coloriage</b><span class="muet">Dessine au feutre noir, Flocon en fait un coloriage.</span></button>
+        <button class="carte-coloriage" data-a="colPersos"><span class="e">🦊</span><b>Les personnages à colorier</b><span class="muet">Lila, Tom, Boulon, Plume… à colorier ici ou à imprimer.</span></button>
         <button class="carte-coloriage" data-a="colMode" data-m="mespixels"><span class="e">🟡</span><b>Mes pixels et mes perles</b><span class="muet">Invente ton dessin en pixels, anime-le, puis fais-le en perles à repasser.</span></button>
       </div></div>`;
   }
@@ -309,9 +310,9 @@ function vueDessinColoriage() {
     return `<div class="section coloriages">${entete('Mon dessin en coloriage')}
       ${camera || `<div class="panneau cold-accueil"><div class="cold-etapes"><div><i>1</i><p>Dessine sur une feuille blanche, <b>au feutre noir</b>, avec des formes bien fermées.</p></div><div><i>2</i><p>Photographie-le, ou choisis une image de ta galerie.</p></div><div><i>3</i><p>Flocon garde les traits : imprime-le ou colorie-le ici !</p></div></div>
         <div class="rang"><button class="btn grand" style="background:#F28C28" data-a="coldCam">📷 Photographier mon dessin</button><button class="btn doux grand" data-a="coldImages">${COLD.picker ? 'Fermer' : '🖼 Choisir une image'}</button></div>
-        ${COLD.picker ? `<div class="choix-photos">${COLD.picker.map((f) => `<button data-a="coldChoisir" data-c="${esc(f.chemin)}"><img src="${esc(f.url)}" alt="" loading="lazy"></button>`).join('') || '<p class="muet">Pas encore d’image.</p>'}</div>` : ''}</div>`}</div>`;
+        ${COLD.picker ? `<div class="choix-photos">${COLD.picker.map((f) => f.interne ? `<button data-a="coldChoisirPerso" data-u="${esc(f.url)}" title="${esc(f.nom)}"><img src="${esc(f.url)}" alt="${esc(f.nom)}" loading="lazy"></button>` : `<button data-a="coldChoisir" data-c="${esc(f.chemin)}"><img src="${esc(f.url)}" alt="" loading="lazy"></button>`).join('') || '<p class="muet">Pas encore d’image.</p>'}</div>` : ''}</div>`}</div>`;
   }
-  return `<div class="section coloriages">${entete('Mon dessin en coloriage', '<button class="btn petit" style="background:#F28C28" data-a="coldImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
+  return `<div class="section coloriages">${entete(COLD.nomPerso ? 'Colorie ' + COLD.nomPerso : 'Mon dessin en coloriage', '<button class="btn petit" style="background:#F28C28" data-a="coldImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
     <div class="atelier-coloriage"><div class="feuille-coloriage cold-feuille" id="cold-place"></div>
     <div class="panneau outils-coloriage">
       <div class="reglage"><b>Les traits</b><span class="rang">${[[1, 'Moins'], [3, 'Normal'], [5, 'Plus']].map(([x, nom]) => `<button class="puce ${COLD.sensib === x ? 'on' : ''}" data-a="coldSensib" data-s="${x}">${nom}</button>`).join('')}</span>
@@ -409,7 +410,7 @@ function coldTraitsSeuls() { // les traits seuls, sur fond blanc, pour l'impress
 }
 const colModeAvantDessin = A.colMode;
 Object.assign(A, {
-  colMode: (d) => { if (d.m === 'dessin') { COLD.source = null; COLD.toile = null; COLD.picker = null; } colModeAvantDessin(d); },
+  colMode: (d) => { if (d.m === 'dessin') { COLD.source = null; COLD.toile = null; COLD.picker = null; COLD.nomPerso = null; } colModeAvantDessin(d); },
   coldCam: () => { COLD.cam = {}; COLD.picker = null; render(); },
   coldCamFermer: () => { coldCouperCam(); render(); },
   coldClic: async () => {
@@ -424,8 +425,20 @@ Object.assign(A, {
     COLD.picker = (cr || []).filter((f) => f.type === 'image').concat(ph || []); render();
   },
   coldChoisir: async (d) => {
+    COLD.nomPerso = null;
     const r = await F.lireOctets(d.c); if (!r || r.erreur) { toast('Je n’arrive pas à ouvrir cette image.'); return; }
     try { await coldCharger(await createImageBitmap(new Blob([r instanceof Uint8Array ? r : new Uint8Array(r)]))); } catch (e) { toast('Je n’arrive pas à ouvrir cette image.'); }
+  },
+  // Les personnages de Flocon, en version contour (img/personnages/index.json, champ « contour »).
+  colPersos: async () => {
+    A.colMode({ m: 'dessin' });
+    let l = []; try { const r = await fetch('img/personnages/index.json'); l = r.ok ? await r.json() : []; } catch (e) { l = []; }
+    COLD.picker = (Array.isArray(l) ? l : []).flatMap((p) => (p.poses || []).filter((x) => x.contour).map((x) => ({ interne: true, url: 'img/personnages/' + x.contour, nom: p.nom + ' · ' + x.nom })));
+    render();
+  },
+  coldChoisirPerso: async (d) => {
+    const f = (COLD.picker || []).find((x) => x.url === d.u); COLD.nomPerso = f ? f.nom.split(' · ')[0] : null;
+    try { const r = await fetch(d.u); await coldCharger(await createImageBitmap(await r.blob())); } catch (e) { toast('Je n’arrive pas à ouvrir cette image.'); }
   },
   coldSensib: (d) => { COLD.sensib = Number(d.s); coldConstruire(); render(); },
   coldEffacer: () => { coldConstruire(); render(); },

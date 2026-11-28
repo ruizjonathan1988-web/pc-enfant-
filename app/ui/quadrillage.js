@@ -226,7 +226,7 @@ async function qdPersonnages() { // facultatif : img/personnages/index.json, [{ 
   try {
     const r = await fetch('img/personnages/index.json'); if (!r.ok) return [];
     const l = await r.json(); if (!Array.isArray(l)) return [];
-    return l.flatMap((p) => (p.poses || []).map((x) => ({ url: 'img/personnages/' + x.fichier, nom: (p.nom || '') + (x.nom ? ' · ' + x.nom : ''), interne: true })));
+    return l.flatMap((p) => (p.poses || []).flatMap((x) => (x.contour ? [x, Object.assign({}, x, { fichier: x.contour, nom: (x.nom || '') + ' (contour)' })] : [x])).map((x) => ({ url: 'img/personnages/' + x.fichier, nom: (p.nom || '') + (x.nom ? ' · ' + x.nom : ''), interne: true })));
   } catch (e) { return []; }
 }
 async function qdChargerSources() {

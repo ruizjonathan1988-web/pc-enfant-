@@ -1,1 +1,710 @@
-[]
+[
+ {
+  "id": "lila",
+  "nom": "Lila",
+  "poses": [
+   {
+    "fichier": "lila-01.png",
+    "contour": "lila-01-contour.png",
+    "nom": "Debout"
+   },
+   {
+    "fichier": "lila-02.png",
+    "contour": "lila-02-contour.png",
+    "nom": "Pose 2"
+   },
+   {
+    "fichier": "lila-03.png",
+    "contour": "lila-03-contour.png",
+    "nom": "Pose 3"
+   },
+   {
+    "fichier": "lila-04.png",
+    "contour": "lila-04-contour.png",
+    "nom": "Pose 4"
+   },
+   {
+    "fichier": "lila-05.png",
+    "contour": "lila-05-contour.png",
+    "nom": "Pose 5"
+   },
+   {
+    "fichier": "lila-06.png",
+    "contour": "lila-06-contour.png",
+    "nom": "Pose 6"
+   },
+   {
+    "fichier": "lila-07.png",
+    "contour": "lila-07-contour.png",
+    "nom": "Pose 7"
+   },
+   {
+    "fichier": "lila-08.png",
+    "contour": "lila-08-contour.png",
+    "nom": "Visage 1"
+   },
+   {
+    "fichier": "lila-09.png",
+    "contour": "lila-09-contour.png",
+    "nom": "Visage 2"
+   },
+   {
+    "fichier": "lila-10.png",
+    "contour": "lila-10-contour.png",
+    "nom": "Visage 3"
+   },
+   {
+    "fichier": "lila-11.png",
+    "contour": "lila-11-contour.png",
+    "nom": "Visage 4"
+   },
+   {
+    "fichier": "lila-12.png",
+    "contour": "lila-12-contour.png",
+    "nom": "Visage 5"
+   },
+   {
+    "fichier": "lila-13.png",
+    "contour": "lila-13-contour.png",
+    "nom": "Visage 6"
+   },
+   {
+    "fichier": "lila-14.png",
+    "contour": "lila-14-contour.png",
+    "nom": "Pose 14"
+   },
+   {
+    "fichier": "lila-15.png",
+    "contour": "lila-15-contour.png",
+    "nom": "Pose 15"
+   },
+   {
+    "fichier": "lila-16.png",
+    "contour": "lila-16-contour.png",
+    "nom": "Pose 16"
+   },
+   {
+    "fichier": "lila-17.png",
+    "contour": "lila-17-contour.png",
+    "nom": "Pose 17"
+   },
+   {
+    "fichier": "lila-18.png",
+    "contour": "lila-18-contour.png",
+    "nom": "Pose 18"
+   },
+   {
+    "fichier": "lila-19.png",
+    "contour": "lila-19-contour.png",
+    "nom": "Pose 19"
+   }
+  ]
+ },
+ {
+  "id": "tom",
+  "nom": "Tom",
+  "poses": [
+   {
+    "fichier": "tom-01.png",
+    "contour": "tom-01-contour.png",
+    "nom": "Debout"
+   },
+   {
+    "fichier": "tom-02.png",
+    "contour": "tom-02-contour.png",
+    "nom": "Pose 2"
+   },
+   {
+    "fichier": "tom-03.png",
+    "contour": "tom-03-contour.png",
+    "nom": "Pose 3"
+   },
+   {
+    "fichier": "tom-04.png",
+    "contour": "tom-04-contour.png",
+    "nom": "Pose 4"
+   },
+   {
+    "fichier": "tom-05.png",
+    "contour": "tom-05-contour.png",
+    "nom": "Pose 5"
+   },
+   {
+    "fichier": "tom-06.png",
+    "contour": "tom-06-contour.png",
+    "nom": "Pose 6"
+   },
+   {
+    "fichier": "tom-07.png",
+    "contour": "tom-07-contour.png",
+    "nom": "Pose 7"
+   },
+   {
+    "fichier": "tom-08.png",
+    "contour": "tom-08-contour.png",
+    "nom": "Pose 8"
+   },
+   {
+    "fichier": "tom-09.png",
+    "contour": "tom-09-contour.png",
+    "nom": "Pose 9"
+   },
+   {
+    "fichier": "tom-10.png",
+    "contour": "tom-10-contour.png",
+    "nom": "Pose 10"
+   },
+   {
+    "fichier": "tom-11.png",
+    "contour": "tom-11-contour.png",
+    "nom": "Pose 11"
+   },
+   {
+    "fichier": "tom-12.png",
+    "contour": "tom-12-contour.png",
+    "nom": "Pose 12"
+   },
+   {
+    "fichier": "tom-13.png",
+    "contour": "tom-13-contour.png",
+    "nom": "Pose 13"
+   },
+   {
+    "fichier": "tom-14.png",
+    "contour": "tom-14-contour.png",
+    "nom": "Pose 14"
+   },
+   {
+    "fichier": "tom-15.png",
+    "contour": "tom-15-contour.png",
+    "nom": "Pose 15"
+   },
+   {
+    "fichier": "tom-16.png",
+    "contour": "tom-16-contour.png",
+    "nom": "Pose 16"
+   },
+   {
+    "fichier": "tom-17.png",
+    "contour": "tom-17-contour.png",
+    "nom": "Pose 17"
+   },
+   {
+    "fichier": "tom-18.png",
+    "contour": "tom-18-contour.png",
+    "nom": "Pose 18"
+   },
+   {
+    "fichier": "tom-19.png",
+    "contour": "tom-19-contour.png",
+    "nom": "Pose 19"
+   }
+  ]
+ },
+ {
+  "id": "mamie-rose",
+  "nom": "Mamie Rose",
+  "poses": [
+   {
+    "fichier": "mamie-rose-01.png",
+    "contour": "mamie-rose-01-contour.png",
+    "nom": "Debout"
+   },
+   {
+    "fichier": "mamie-rose-02.png",
+    "contour": "mamie-rose-02-contour.png",
+    "nom": "Pose 2"
+   },
+   {
+    "fichier": "mamie-rose-03.png",
+    "contour": "mamie-rose-03-contour.png",
+    "nom": "Pose 3"
+   },
+   {
+    "fichier": "mamie-rose-04.png",
+    "contour": "mamie-rose-04-contour.png",
+    "nom": "Pose 4"
+   },
+   {
+    "fichier": "mamie-rose-05.png",
+    "contour": "mamie-rose-05-contour.png",
+    "nom": "Pose 5"
+   },
+   {
+    "fichier": "mamie-rose-06.png",
+    "contour": "mamie-rose-06-contour.png",
+    "nom": "Pose 6"
+   },
+   {
+    "fichier": "mamie-rose-07.png",
+    "contour": "mamie-rose-07-contour.png",
+    "nom": "Pose 7"
+   },
+   {
+    "fichier": "mamie-rose-08.png",
+    "contour": "mamie-rose-08-contour.png",
+    "nom": "Pose 8"
+   },
+   {
+    "fichier": "mamie-rose-09.png",
+    "contour": "mamie-rose-09-contour.png",
+    "nom": "Pose 9"
+   },
+   {
+    "fichier": "mamie-rose-10.png",
+    "contour": "mamie-rose-10-contour.png",
+    "nom": "Pose 10"
+   },
+   {
+    "fichier": "mamie-rose-11.png",
+    "contour": "mamie-rose-11-contour.png",
+    "nom": "Pose 11"
+   },
+   {
+    "fichier": "mamie-rose-12.png",
+    "contour": "mamie-rose-12-contour.png",
+    "nom": "Pose 12"
+   },
+   {
+    "fichier": "mamie-rose-13.png",
+    "contour": "mamie-rose-13-contour.png",
+    "nom": "Pose 13"
+   }
+  ]
+ },
+ {
+  "id": "boulon",
+  "nom": "Boulon",
+  "poses": [
+   {
+    "fichier": "boulon-01.png",
+    "contour": "boulon-01-contour.png",
+    "nom": "Debout"
+   },
+   {
+    "fichier": "boulon-02.png",
+    "contour": "boulon-02-contour.png",
+    "nom": "Pose 2"
+   },
+   {
+    "fichier": "boulon-03.png",
+    "contour": "boulon-03-contour.png",
+    "nom": "Pose 3"
+   },
+   {
+    "fichier": "boulon-04.png",
+    "contour": "boulon-04-contour.png",
+    "nom": "Pose 4"
+   },
+   {
+    "fichier": "boulon-05.png",
+    "contour": "boulon-05-contour.png",
+    "nom": "Pose 5"
+   },
+   {
+    "fichier": "boulon-06.png",
+    "contour": "boulon-06-contour.png",
+    "nom": "Pose 6"
+   },
+   {
+    "fichier": "boulon-07.png",
+    "contour": "boulon-07-contour.png",
+    "nom": "Pose 7"
+   },
+   {
+    "fichier": "boulon-08.png",
+    "contour": "boulon-08-contour.png",
+    "nom": "Pose 8"
+   },
+   {
+    "fichier": "boulon-09.png",
+    "contour": "boulon-09-contour.png",
+    "nom": "Humeur 1"
+   },
+   {
+    "fichier": "boulon-10.png",
+    "contour": "boulon-10-contour.png",
+    "nom": "Humeur 2"
+   },
+   {
+    "fichier": "boulon-11.png",
+    "contour": "boulon-11-contour.png",
+    "nom": "Humeur 3"
+   },
+   {
+    "fichier": "boulon-12.png",
+    "contour": "boulon-12-contour.png",
+    "nom": "Humeur 4"
+   },
+   {
+    "fichier": "boulon-13.png",
+    "contour": "boulon-13-contour.png",
+    "nom": "Humeur 5"
+   },
+   {
+    "fichier": "boulon-14.png",
+    "contour": "boulon-14-contour.png",
+    "nom": "Humeur 6"
+   },
+   {
+    "fichier": "boulon-15.png",
+    "contour": "boulon-15-contour.png",
+    "nom": "Humeur 7"
+   },
+   {
+    "fichier": "boulon-16.png",
+    "contour": "boulon-16-contour.png",
+    "nom": "Humeur 8"
+   },
+   {
+    "fichier": "boulon-17.png",
+    "contour": "boulon-17-contour.png",
+    "nom": "Humeur 9"
+   }
+  ]
+ },
+ {
+  "id": "pistache",
+  "nom": "Pistache",
+  "poses": [
+   {
+    "fichier": "pistache-01.png",
+    "contour": "pistache-01-contour.png",
+    "nom": "Debout"
+   },
+   {
+    "fichier": "pistache-02.png",
+    "contour": "pistache-02-contour.png",
+    "nom": "Pose 2"
+   },
+   {
+    "fichier": "pistache-03.png",
+    "contour": "pistache-03-contour.png",
+    "nom": "Pose 3"
+   },
+   {
+    "fichier": "pistache-04.png",
+    "contour": "pistache-04-contour.png",
+    "nom": "Pose 4"
+   },
+   {
+    "fichier": "pistache-05.png",
+    "contour": "pistache-05-contour.png",
+    "nom": "Pose 5"
+   },
+   {
+    "fichier": "pistache-06.png",
+    "contour": "pistache-06-contour.png",
+    "nom": "Pose 6"
+   },
+   {
+    "fichier": "pistache-07.png",
+    "contour": "pistache-07-contour.png",
+    "nom": "Pose 7"
+   },
+   {
+    "fichier": "pistache-08.png",
+    "contour": "pistache-08-contour.png",
+    "nom": "Pose 8"
+   },
+   {
+    "fichier": "pistache-09.png",
+    "contour": "pistache-09-contour.png",
+    "nom": "Pose 9"
+   },
+   {
+    "fichier": "pistache-10.png",
+    "contour": "pistache-10-contour.png",
+    "nom": "Pose 10"
+   },
+   {
+    "fichier": "pistache-11.png",
+    "contour": "pistache-11-contour.png",
+    "nom": "Pose 11"
+   },
+   {
+    "fichier": "pistache-12.png",
+    "contour": "pistache-12-contour.png",
+    "nom": "Pose 12"
+   },
+   {
+    "fichier": "pistache-13.png",
+    "contour": "pistache-13-contour.png",
+    "nom": "Pose 13"
+   }
+  ]
+ },
+ {
+  "id": "moka",
+  "nom": "Moka",
+  "poses": [
+   {
+    "fichier": "moka-01.png",
+    "contour": "moka-01-contour.png",
+    "nom": "Debout"
+   },
+   {
+    "fichier": "moka-02.png",
+    "contour": "moka-02-contour.png",
+    "nom": "Pose 2"
+   },
+   {
+    "fichier": "moka-03.png",
+    "contour": "moka-03-contour.png",
+    "nom": "Pose 3"
+   },
+   {
+    "fichier": "moka-04.png",
+    "contour": "moka-04-contour.png",
+    "nom": "Pose 4"
+   },
+   {
+    "fichier": "moka-05.png",
+    "contour": "moka-05-contour.png",
+    "nom": "Pose 5"
+   },
+   {
+    "fichier": "moka-06.png",
+    "contour": "moka-06-contour.png",
+    "nom": "Pose 6"
+   },
+   {
+    "fichier": "moka-07.png",
+    "contour": "moka-07-contour.png",
+    "nom": "Pose 7"
+   },
+   {
+    "fichier": "moka-08.png",
+    "contour": "moka-08-contour.png",
+    "nom": "Pose 8"
+   },
+   {
+    "fichier": "moka-09.png",
+    "contour": "moka-09-contour.png",
+    "nom": "Pose 9"
+   },
+   {
+    "fichier": "moka-10.png",
+    "contour": "moka-10-contour.png",
+    "nom": "Pose 10"
+   },
+   {
+    "fichier": "moka-11.png",
+    "contour": "moka-11-contour.png",
+    "nom": "Pose 11"
+   },
+   {
+    "fichier": "moka-12.png",
+    "contour": "moka-12-contour.png",
+    "nom": "Pose 12"
+   },
+   {
+    "fichier": "moka-13.png",
+    "contour": "moka-13-contour.png",
+    "nom": "Pose 13"
+   },
+   {
+    "fichier": "moka-14.png",
+    "contour": "moka-14-contour.png",
+    "nom": "Pose 14"
+   },
+   {
+    "fichier": "moka-15.png",
+    "contour": "moka-15-contour.png",
+    "nom": "Pose 15"
+   },
+   {
+    "fichier": "moka-16.png",
+    "contour": "moka-16-contour.png",
+    "nom": "Pose 16"
+   },
+   {
+    "fichier": "moka-17.png",
+    "contour": "moka-17-contour.png",
+    "nom": "Pose 17"
+   },
+   {
+    "fichier": "moka-18.png",
+    "contour": "moka-18-contour.png",
+    "nom": "Pose 18"
+   },
+   {
+    "fichier": "moka-19.png",
+    "contour": "moka-19-contour.png",
+    "nom": "Pose 19"
+   }
+  ]
+ },
+ {
+  "id": "zigo",
+  "nom": "Zigo",
+  "poses": [
+   {
+    "fichier": "zigo-01.png",
+    "contour": "zigo-01-contour.png",
+    "nom": "Debout"
+   },
+   {
+    "fichier": "zigo-02.png",
+    "contour": "zigo-02-contour.png",
+    "nom": "Pose 2"
+   },
+   {
+    "fichier": "zigo-03.png",
+    "contour": "zigo-03-contour.png",
+    "nom": "Pose 3"
+   },
+   {
+    "fichier": "zigo-04.png",
+    "contour": "zigo-04-contour.png",
+    "nom": "Pose 4"
+   },
+   {
+    "fichier": "zigo-05.png",
+    "contour": "zigo-05-contour.png",
+    "nom": "Pose 5"
+   },
+   {
+    "fichier": "zigo-06.png",
+    "contour": "zigo-06-contour.png",
+    "nom": "Pose 6"
+   },
+   {
+    "fichier": "zigo-07.png",
+    "contour": "zigo-07-contour.png",
+    "nom": "Pose 7"
+   },
+   {
+    "fichier": "zigo-08.png",
+    "contour": "zigo-08-contour.png",
+    "nom": "Pose 8"
+   },
+   {
+    "fichier": "zigo-09.png",
+    "contour": "zigo-09-contour.png",
+    "nom": "Pose 9"
+   },
+   {
+    "fichier": "zigo-10.png",
+    "contour": "zigo-10-contour.png",
+    "nom": "Pose 10"
+   },
+   {
+    "fichier": "zigo-11.png",
+    "contour": "zigo-11-contour.png",
+    "nom": "Pose 11"
+   },
+   {
+    "fichier": "zigo-12.png",
+    "contour": "zigo-12-contour.png",
+    "nom": "Pose 12"
+   },
+   {
+    "fichier": "zigo-13.png",
+    "contour": "zigo-13-contour.png",
+    "nom": "Pose 13"
+   }
+  ]
+ },
+ {
+  "id": "plume",
+  "nom": "Plume",
+  "poses": [
+   {
+    "fichier": "plume-01.png",
+    "contour": "plume-01-contour.png",
+    "nom": "Debout"
+   },
+   {
+    "fichier": "plume-02.png",
+    "contour": "plume-02-contour.png",
+    "nom": "Pose 2"
+   },
+   {
+    "fichier": "plume-03.png",
+    "contour": "plume-03-contour.png",
+    "nom": "Pose 3"
+   },
+   {
+    "fichier": "plume-04.png",
+    "contour": "plume-04-contour.png",
+    "nom": "Pose 4"
+   },
+   {
+    "fichier": "plume-05.png",
+    "contour": "plume-05-contour.png",
+    "nom": "Pose 5"
+   },
+   {
+    "fichier": "plume-06.png",
+    "contour": "plume-06-contour.png",
+    "nom": "Pose 6"
+   },
+   {
+    "fichier": "plume-07.png",
+    "contour": "plume-07-contour.png",
+    "nom": "Pose 7"
+   },
+   {
+    "fichier": "plume-08.png",
+    "contour": "plume-08-contour.png",
+    "nom": "Pose 8"
+   },
+   {
+    "fichier": "plume-09.png",
+    "contour": "plume-09-contour.png",
+    "nom": "Pose 9"
+   },
+   {
+    "fichier": "plume-10.png",
+    "contour": "plume-10-contour.png",
+    "nom": "Pose 10"
+   },
+   {
+    "fichier": "plume-11.png",
+    "contour": "plume-11-contour.png",
+    "nom": "Pose 11"
+   },
+   {
+    "fichier": "plume-12.png",
+    "contour": "plume-12-contour.png",
+    "nom": "Pose 12"
+   },
+   {
+    "fichier": "plume-13.png",
+    "contour": "plume-13-contour.png",
+    "nom": "Pose 13"
+   },
+   {
+    "fichier": "plume-14.png",
+    "contour": "plume-14-contour.png",
+    "nom": "Pose 14"
+   },
+   {
+    "fichier": "plume-15.png",
+    "contour": "plume-15-contour.png",
+    "nom": "Pose 15"
+   },
+   {
+    "fichier": "plume-16.png",
+    "contour": "plume-16-contour.png",
+    "nom": "Pose 16"
+   },
+   {
+    "fichier": "plume-17.png",
+    "contour": "plume-17-contour.png",
+    "nom": "Pose 17"
+   },
+   {
+    "fichier": "plume-18.png",
+    "contour": "plume-18-contour.png",
+    "nom": "Pose 18"
+   },
+   {
+    "fichier": "plume-19.png",
+    "contour": "plume-19-contour.png",
+    "nom": "Pose 19"
+   }
+  ]
+ }
+]

@@ -776,6 +776,15 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.fill('#rev-reponse', d.r); await page.keyboard.press('Enter'); await page.waitForSelector('.rev-carte .astuce.ok');
     await clic('[data-a="revArreter"]'); await clic('[data-a="fermerVue"]');
   });
+  await etape('Les personnages de Flocon : dans la banque de la BD, à colorier, et au quadrillage', async () => {
+    const idx = lire(path.join(__dirname, '..', '..', 'app', 'ui', 'img', 'personnages', 'index.json'));
+    assert.strictEqual(idx.length, 8, 'huit personnages'); assert.ok(idx.every((p) => p.poses.length >= 6 && p.poses.every((x) => x.contour)), 'des poses, chacune avec son contour');
+    await rubrique('Je crée'); await tuile('Coloriages'); await clic('[data-a="colPersos"]');
+    await page.waitForSelector('[data-a="coldChoisirPerso"]');
+    await clic('[data-a="coldChoisirPerso"] >> nth=0'); await page.waitForSelector('#cold-place canvas', { timeout: 15000 });
+    assert.ok(await page.locator('text=Colorie Lila').count(), 'le coloriage porte le nom du personnage');
+    await clic('[data-a="fermerVue"]');
+  });
   await etape('Dessiner au quadrillage : modèle quadrillé, une case à la fois, impression, photo à côté du modèle', async () => {
     await rubrique('Je crée'); await tuile('Dessiner au quadrillage');
     await page.waitForSelector('#qd-accueil [data-a="qdSource"]');
