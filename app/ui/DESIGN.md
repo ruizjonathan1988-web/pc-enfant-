@@ -23,7 +23,7 @@ Accents par outil : studio et BD rose, histoire violet, coloriages orange, 3D et
 
 - `.btn` (principal, couleur de l'accent), `.btn.doux` (secondaire), `.btn.discret`, `.btn.danger`, tailles `.petit` / `.grand`.
 - `.puce` / `.puce.on` : un choix parmi plusieurs (l'actif prend l'accent).
-- `.onglets > button(.on)` : onglets.
+- `.onglets-outil > button(.on)` : onglets dans un outil (`.onglets` est la barre des rubriques, ne pas y toucher).
 - `.panneau` (carte blanche), `.panneau.accent` (carte teintée de l'accent).
 - `.bandeau-info` : conseil, message doux, état.
 - `.tuiles-choix > button(.on)` : grille d'images à choisir.

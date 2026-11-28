@@ -559,7 +559,7 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 .section.clavier,.section.clav,.section.revisions,.section.ecole{--accent:var(--vert);--accent-pale:var(--vert-pale)}
 
 /* Composants partagés */
-.btn{background:var(--accent);border-radius:var(--r-rond);transition:transform var(--duree) var(--courbe),filter var(--duree),box-shadow var(--duree)}
+.btn{transition:transform var(--duree) var(--courbe),filter var(--duree),box-shadow var(--duree)}
 .btn.doux{background:var(--surface);color:var(--encre);box-shadow:inset 0 0 0 1px var(--trait)}
 .btn.discret{background:transparent;color:var(--douce);box-shadow:none}
 .btn.danger{background:var(--rouge)}
@@ -573,10 +573,10 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 .choix-photos button{border-radius:var(--r-s)}
 .choix-photos button.on{outline-color:var(--accent)}
 .choix-photos button span{background:var(--accent)}
-/* Onglets génériques (personnages, sources d'images, réglages) */
-.onglets{display:flex;gap:var(--e-2);overflow-x:auto;padding:var(--e-1) 2px var(--e-2)}
-.onglets>button{flex:none;height:40px;padding:0 var(--e-4);border-radius:var(--r-rond);background:var(--surface);box-shadow:inset 0 0 0 1px var(--trait);font-weight:700;font-size:var(--t-m)}
-.onglets>button.on{background:var(--accent);color:#fff;box-shadow:none}
+/* Onglets d'outil (personnages, sources d'images, réglages). La barre des rubriques garde « .onglets ». */
+.onglets-outil{display:flex;gap:var(--e-2);overflow-x:auto;padding:var(--e-1) 2px var(--e-2)}
+.onglets-outil>button{flex:none;height:40px;padding:0 var(--e-4);border-radius:var(--r-rond);background:var(--surface);box-shadow:inset 0 0 0 1px var(--trait);font-weight:700;font-size:var(--t-m)}
+.onglets-outil>button.on{background:var(--accent);color:#fff;box-shadow:none}
 /* Bandeau d'information (conseil, message doux, état) */
 .bandeau-info{display:flex;gap:var(--e-3);align-items:center;flex-wrap:wrap;background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-3) var(--e-4);font-size:var(--t-m)}
 /* Tuiles de choix (images, poses, modèles) */
