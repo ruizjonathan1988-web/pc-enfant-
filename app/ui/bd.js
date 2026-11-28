@@ -86,7 +86,7 @@ function vueBD() {
   if (v.vides) return `<div class="section bd">${entete('Ma BD')}${vuePlanchesVides()}</div>`;
   return `<div class="section bd">${entete('Ma BD')}
     <div class="panneau affiche-bd"><div class="grow"><h3>Une BD, au crayon d’abord</h3><p class="muet" style="margin:4px 0 10px">Imprime des planches vides, dessine sur papier, puis photographie tes planches pour faire ton album. Tu peux aussi composer à l’écran avec tes photos et tes dessins.</p>
-      <div class="rang"><input class="champ" data-in="bdNouveau" maxlength="60" placeholder="Le titre de ta BD" value="${esc(v.titre || '')}"><button class="btn" style="background:#E0457B" data-a="bdCreer">Nouvel album</button><button class="btn doux" data-a="bdVidesDirect">🖨 Juste des planches vides</button></div></div><div class="grande-e">💬</div></div>
+      <div class="rang"><input class="champ" data-in="bdNouveau" maxlength="60" placeholder="Le titre de ta BD" value="${esc(v.titre || '')}"><button class="btn" data-a="bdCreer">Nouvel album</button><button class="btn doux" data-a="bdVidesDirect">🖨 Juste des planches vides</button></div></div><div class="grande-e">💬</div></div>
     ${l.length ? `<div class="grille-albums">${l.map((a) => `<div class="carte-album"><button data-a="bdOuvrir" data-f="${esc(a.fichier)}"><div class="mini">${a.planches[0] ? plancheHtml(a.planches[0]) : '<div class="planche vide"></div>'}</div><b>${esc(a.titre)}</b><span class="muet">${a.planches.length} planche${a.planches.length > 1 ? 's' : ''}</span></button><button class="film-jeter" data-a="bdSupprimer" data-f="${esc(a.fichier)}">${BD.aSupprimer === a.fichier ? 'Sûr ?' : '🗑'}</button></div>`).join('')}</div>` : ''}
     </div>`;
 }
@@ -110,33 +110,33 @@ function vuePlanchesVides() {
         <div class="gabarits">${Object.entries(GABARITS).map(([g, x]) => `<button class="${cur.g === g ? 'on' : ''}" data-a="bdVideG" data-g="${g}"><div class="mini">${plancheHtml(planchePapier(g))}</div><span>${esc(x.nom)}</span></button>`).join('')}</div>
         <div class="rang wrap"><button class="puce ${cur.bulles ? 'on' : ''}" data-a="bdVideBulles">💬 Des bulles vides sur cette page</button>
           ${l.length > 1 ? `<button class="puce" data-a="bdVpPartout">Ces cases sur toutes les pages</button><button class="puce" data-a="bdVpSuppr">🗑 Enlever cette page</button>` : ''}</div>
-        <button class="btn" style="background:#E0457B" data-a="bdImprimerVides">🖨 Imprimer ${l.length > 1 ? 'mes ' + l.length + ' pages' : 'ma page'}</button>
-        <p class="muet" style="margin:0;font-size:13px">La fenêtre de l’imprimante s’ouvre. Tes planches restent aussi dans ta galerie, en PDF.</p>
+        <button class="btn" data-a="bdImprimerVides">🖨 Imprimer ${l.length > 1 ? 'mes ' + l.length + ' pages' : 'ma page'}</button>
+        <p class="muet" style="margin:0;font-size:var(--t-s)">La fenêtre de l’imprimante s’ouvre. Tes planches restent aussi dans ta galerie, en PDF.</p>
       </div></div></div>`;
 }
 (() => { const st = document.createElement('style'); st.textContent = `
-  .atelier-vides .vides-grand{display:grid;grid-template-columns:110px minmax(220px,340px) 1fr;gap:16px;align-items:start}
-  .atelier-vides .vides-pages{display:flex;flex-direction:column;gap:8px;max-height:480px;overflow:auto;padding:3px}
-  .atelier-vides .vides-pages button{background:#fff;border-radius:10px;padding:5px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px}
-  .atelier-vides .vides-pages button.on{outline:3px solid #E0457B}
+  .atelier-vides .vides-grand{display:grid;grid-template-columns:110px minmax(220px,340px) 1fr;gap:var(--e-4);align-items:start}
+  .atelier-vides .vides-pages{display:flex;flex-direction:column;gap:var(--e-2);max-height:480px;overflow:auto;padding:3px}
+  .atelier-vides .vides-pages button{background:var(--surface-pleine);border-radius:var(--r-s);padding:5px;font-size:var(--t-xs);display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:var(--ombre-s)}
+  .atelier-vides .vides-pages button.on{outline:3px solid var(--accent)}
   .atelier-vides .vides-pages .mini{width:80px}
-  .atelier-vides .ajout-page{border:2px dashed #E0457B !important;color:#E0457B;font-weight:700;min-height:60px;justify-content:center}
-  .atelier-vides .vides-apercu .planche{box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:4px}
-  .atelier-vides .vides-outils{display:flex;flex-direction:column;gap:10px}
+  .atelier-vides .ajout-page{border:2px dashed var(--accent) !important;color:var(--accent);font-weight:700;min-height:60px;justify-content:center}
+  .atelier-vides .vides-apercu .planche{box-shadow:var(--ombre-l);border-radius:4px}
+  .atelier-vides .vides-outils{display:flex;flex-direction:column;gap:var(--e-3)}
   @media (max-width:900px){.atelier-vides .vides-grand{grid-template-columns:90px 1fr}.atelier-vides .vides-outils{grid-column:1/-1}}`; document.head.appendChild(st); })();
 function vueAlbumBD(a) {
-  return `<div class="section bd">${entete(a.titre, `<button class="btn doux petit" data-a="bdVides">🖨 Planches vides</button><button class="btn petit" style="background:#E0457B" data-a="bdImprimerAlbum" ${a.planches.length ? '' : 'disabled'}>🖨 Imprimer l’album</button>`)}
+  return `<div class="section bd">${entete(a.titre, `<button class="btn doux petit" data-a="bdVides">🖨 Planches vides</button><button class="btn petit" data-a="bdImprimerAlbum" ${a.planches.length ? '' : 'disabled'}>🖨 Imprimer l’album</button>`)}
     ${S.vue.vides ? vuePlanchesVides() : ''}
     <div class="panneau"><h3>Ta méthode</h3><ol class="methode methode-ligne">${METHODE_BD.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
     <div class="grille-albums planches">${a.planches.map((p, i) => `<div class="carte-album"><button data-a="bdPlanche" data-i="${i}"><div class="mini">${plancheHtml(p)}</div><b>Planche ${i + 1}</b><span class="muet">${p.type === 'photo' ? 'dessinée sur papier' : 'composée à l’écran'}</span></button><span class="ordre"><button class="btn doux petit" data-a="bdBougerPlanche" data-i="${i}" data-d="-1">◀</button><button class="btn doux petit" data-a="bdBougerPlanche" data-i="${i}" data-d="1">▶</button></span></div>`).join('')}
-      <div class="ajout-planche"><b>Ajouter une planche</b><button class="btn" style="background:#E0457B" data-a="bdPhotoPlanche">📷 Photographier ma planche dessinée</button><span class="muet">ou composer à l’écran :</span><div class="gabarits petits">${Object.entries(GABARITS).map(([k, x]) => `<button data-a="bdAjouter" data-g="${k}" title="${esc(x.nom)}"><div class="mini">${plancheHtml(planchePapier(k))}</div></button>`).join('')}</div></div>
+      <div class="ajout-planche"><b>Ajouter une planche</b><button class="btn" data-a="bdPhotoPlanche">📷 Photographier ma planche dessinée</button><span class="muet">ou composer à l’écran :</span><div class="gabarits petits">${Object.entries(GABARITS).map(([k, x]) => `<button data-a="bdAjouter" data-g="${k}" title="${esc(x.nom)}"><div class="mini">${plancheHtml(planchePapier(k))}</div></button>`).join('')}</div></div>
     </div>
     ${BD.cam && BD.cam.planche ? vueCamBD('Pose ta planche bien à plat, éclairée, et remplis l’écran avec elle.') : ''}</div>`;
 }
 function vueCamBD(conseil) {
   return `<div class="voile-bd"><div class="panneau cam-bd"><h3>📷 Photo</h3><p class="muet" style="margin:0">${esc(conseil)}</p>
     <div class="ecran-photo"><video id="bd-video" autoplay muted playsinline></video><div class="compte" id="bd-compte"></div></div>
-    <div class="rang"><button class="btn grand" style="background:#E0457B" data-a="bdClic">Clic !</button><button class="btn doux" data-a="bdCamFermer">Annuler</button></div></div></div>`;
+    <div class="rang"><button class="btn grand" data-a="bdClic">Clic !</button><button class="btn doux" data-a="bdCamFermer">Annuler</button></div></div></div>`;
 }
 function vuePlancheBD(a, p) {
   const v = S.vue; const i = v.planche;
@@ -186,7 +186,7 @@ async function bdChargerBanque() { const r = await F.persoListe(); BD.banque = {
 function bdBanqueHtml() {
   const b = BD.banque;
   const msg = BD.banqueMsg ? `<div class="bd-msg-crea"><p>Ces personnages sont là pour te dépanner. Ceux que tu dessines auront ton style à toi : et si tu inventais le tien ?</p>
-    <div class="rang wrap"><button class="btn petit" style="background:#E0457B" data-a="bdPersoNouveau">✏️ Dessiner mon personnage</button><button class="btn doux petit" data-a="bdMsgOk">D’accord</button></div></div>` : '';
+    <div class="rang wrap"><button class="btn petit" data-a="bdPersoNouveau">✏️ Dessiner mon personnage</button><button class="btn doux petit" data-a="bdMsgOk">D’accord</button></div></div>` : '';
   const miens = `<b class="titre-choix">Mes personnages</b><div class="choix-persos">${b.miens.map((f) => `<button data-a="bdPoserPerso" data-c="${esc(f.chemin)}" title="${esc(f.nom)}"><img src="${esc(f.url)}" alt=""><span>${esc(f.nom)}</span></button>`).join('')}<button class="nouveau-perso" data-a="bdPersoNouveau">+ Nouveau personnage</button></div>`;
   const ongletF = b.flocon.some((x) => x.id === BD.ongletFlocon) ? BD.ongletFlocon : (b.flocon[0] && b.flocon[0].id);
   const flocon = b.flocon.length ? `<b class="titre-choix">Les personnages de Flocon</b><div class="onglets-persos">${b.flocon.map((x) => `<button class="${x.id === ongletF ? 'on' : ''}" data-a="bdOngletFlocon" data-k="${esc(x.id)}"><img src="${esc(x.poses[0].url)}" alt=""><span>${esc(x.nom)}</span></button>`).join('')}</div>${b.flocon.filter((x) => x.id === ongletF).map((x) => `<div class="perso-flocon"><div class="choix-persos">${x.poses.map((q) => `<div class="pose"><button data-a="bdPoserPerso" data-c="${esc(q.chemin)}" data-f="1" title="${esc(q.nom)}"><img src="${esc(q.url)}" alt="" loading="lazy"><span>${esc(q.nom)}</span></button><button class="btn doux petit" data-a="bdPersoVariante" data-c="${esc(q.chemin)}" data-n="${esc(x.nom)}">✏️ Ma version</button></div>`).join('')}</div></div>`).join('')}` : '';
@@ -200,12 +200,12 @@ function bdNouveauHtml() {
     corps = `<div class="bd-damier"><img id="bd-detoure" src="${n.url}" alt=""></div>
       <div class="rang wrap"><span class="muet">Les traits</span>${[['m', 'Moins'], ['n', 'Normal'], ['p', 'Plus']].map(([k, t]) => `<button class="puce ${n.niveau === k ? 'on' : ''}" data-a="bdDetourNiveau" data-k="${k}">${t}</button>`).join('')}</div>
       <input class="champ" data-in="bdPersoNom" maxlength="40" placeholder="Son nom (par exemple : Lila qui court)" value="${esc(n.nom || '')}">
-      <div class="rang wrap"><button class="btn" style="background:#E0457B" data-a="bdPersoGarder">✔ Garder mon personnage</button><button class="btn doux" data-a="bdNouveauFermer">Annuler</button></div>`;
+      <div class="rang wrap"><button class="btn" data-a="bdPersoGarder">✔ Garder mon personnage</button><button class="btn doux" data-a="bdNouveauFermer">Annuler</button></div>`;
   } else if (n.etape === 'images') {
     corps = `<div class="choix-photos">${(n.images || []).map((f) => `<button data-a="bdNouveauImage" data-c="${esc(f.chemin)}"><img src="${esc(f.url)}" alt="" loading="lazy"></button>`).join('') || '<p class="muet">Pas encore d’image.</p>'}</div><button class="btn doux" data-a="bdNouveauFermer">Annuler</button>`;
   } else {
     corps = `<p class="muet" style="margin:0">Dessine-le d’abord sur une feuille blanche, au feutre ou au crayon bien appuyé : Flocon enlève le blanc autour.</p>
-      <div class="rang wrap"><button class="btn" style="background:#E0457B" data-a="bdNouveauPhoto">📷 Photo de mon dessin</button><button class="btn doux" data-a="bdNouveauImages">🖼 Une de mes images</button><button class="btn doux" data-a="bdNouveauDessiner">✏️ Le dessiner ici</button></div>
+      <div class="rang wrap"><button class="btn" data-a="bdNouveauPhoto">📷 Photo de mon dessin</button><button class="btn doux" data-a="bdNouveauImages">🖼 Une de mes images</button><button class="btn doux" data-a="bdNouveauDessiner">✏️ Le dessiner ici</button></div>
       <button class="btn doux" data-a="bdNouveauFermer">Annuler</button>`;
   }
   return `<div class="voile-bd"><div class="panneau cam-bd"><h3>🧍 Nouveau personnage</h3>${corps}</div></div>`;
@@ -299,7 +299,7 @@ async function bdOuvrirDessin(mode, opts) {
     H = Math.round(W * r.height / r.width); if (H > 1300) { H = 1300; W = Math.round(H * r.width / r.height); }
   } else { W = 720; H = 900; }
   Object.assign(BD_DES, { mode, W, H, pile: [], nom: o.nom || '', flocon: !!o.flocon, baseFlocon: !!o.baseFlocon, outil: 'crayon' });
-  const z = document.createElement('div'); z.id = 'bd-dessin'; z.className = 'voile-bd';
+  const z = document.createElement('div'); z.id = 'bd-dessin'; z.className = 'voile-bd bd-accent';
   z.innerHTML = `<div class="panneau bd-dessin-carte"><div class="rang entre"><h3>${mode === 'case' ? '✏️ Dessine dans ta case' : '✏️ Dessine ton personnage'}</h3><button class="btn doux petit" data-bdd="fermer">Fermer sans garder</button></div>
     <div class="bd-dessin-corps"><div class="bd-feuille ${mode === 'perso' ? 'bd-damier' : ''}" style="aspect-ratio:${W}/${H}"><canvas id="bdd-trait" width="${W}" height="${H}"></canvas></div>
       <div class="bd-dessin-outils">
@@ -307,8 +307,8 @@ async function bdOuvrirDessin(mode, opts) {
         <div class="rang wrap">${[3, 8, 18].map((t) => `<button class="puce ${t === BD_DES.taille ? 'on' : ''}" data-bdd="taille" data-v="${t}" aria-label="Taille ${t}"><span class="point" style="width:${t + 4}px;height:${t + 4}px"></span></button>`).join('')}</div>
         <div class="bd-couleurs">${BD_COULEURS.map((c) => `<button data-bdd="couleur" data-v="${c}" class="${c === BD_DES.couleur ? 'on' : ''}" style="background:${c}" aria-label="Couleur ${c}"></button>`).join('')}<input type="color" id="bdd-libre" value="${BD_DES.couleur}" aria-label="Autre couleur"></div>
         <div class="rang wrap"><button class="btn doux petit" data-bdd="annuler">↶ Annuler</button><button class="btn doux petit" data-bdd="vider">Tout effacer</button></div>
-        ${mode === 'perso' ? `<input class="champ" id="bdd-nom" maxlength="40" placeholder="Son nom" value="${esc(BD_DES.nom)}"><p class="muet" style="margin:0;font-size:13px">Le fond reste transparent : seul ton dessin sera posé dans la case.</p>` : ''}
-        <button class="btn" style="background:#E0457B" data-bdd="garder">✔ Garder</button>
+        ${mode === 'perso' ? `<input class="champ" id="bdd-nom" maxlength="40" placeholder="Son nom" value="${esc(BD_DES.nom)}"><p class="muet" style="margin:0;font-size:var(--t-s)">Le fond reste transparent : seul ton dessin sera posé dans la case.</p>` : ''}
+        <button class="btn" data-bdd="garder">✔ Garder</button>
       </div></div></div>`;
   document.body.appendChild(z);
   const t = document.getElementById('bdd-trait'); const x = t.getContext('2d', { willReadFrequently: true });
@@ -390,7 +390,7 @@ function bdFeuilleHtml() {
     ${onglets}<div class="choix-persos">${tous.map((x) => `<button class="${f.choix.includes(x.chemin) ? 'on' : ''}" data-a="bdFeuilleChoix" data-c="${esc(x.chemin)}" title="${esc(x.nom)}"><img src="${esc(x.url)}" alt=""><span>${esc(x.nom)}</span></button>`).join('') || '<p class="muet">Crée d’abord un personnage.</p>'}</div>
     <div class="rang wrap"><b>Taille</b>${Object.entries(BD_TAILLES_PERSO).map(([k, t]) => `<button class="puce ${f.taille === k ? 'on' : ''}" data-a="bdFeuilleTaille" data-k="${k}">${t.nom} <span class="muet">${t.sous}</span></button>`).join('')}</div>
     <div class="rang wrap"><b>Pour</b><button class="puce ${f.mode === 'decoupe' ? 'on' : ''}" data-a="bdFeuilleMode" data-k="decoupe">✂️ Découper et coller</button><button class="puce ${f.mode === 'quadrillage' ? 'on' : ''}" data-a="bdFeuilleMode" data-k="quadrillage">▦ Reproduire au quadrillage</button></div>
-    <div class="rang wrap"><button class="btn" style="background:#E0457B" data-a="bdFeuilleImprimer" ${f.choix.length ? '' : 'disabled'}>🖨 Imprimer${f.choix.length ? ' (' + f.choix.length + ')' : ''}</button><button class="btn doux" data-a="bdFeuilleFermer">Annuler</button></div></div></div>`;
+    <div class="rang wrap"><button class="btn" data-a="bdFeuilleImprimer" ${f.choix.length ? '' : 'disabled'}>🖨 Imprimer${f.choix.length ? ' (' + f.choix.length + ')' : ''}</button><button class="btn doux" data-a="bdFeuilleFermer">Annuler</button></div></div></div>`;
 }
 function bdTailleImage(url) { return new Promise((ok) => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth || 1, h: i.naturalHeight || 1 }); i.onerror = () => ok({ w: 1, h: 1 }); i.src = url; }); }
 // Un modèle quadrillé ou une grille vide (repères A, B, C… en haut, 1, 2, 3… à gauche).
@@ -478,34 +478,35 @@ Object.assign(A, {
 });
 Object.assign(SAISIES, { bdPersoNom: (v) => { if (BD.nouveau) BD.nouveau.nom = v; } });
 (() => { const st = document.createElement('style'); st.textContent = `
-  .bd-choix .titre-choix,.bd-banque .titre-choix{display:block;margin:8px 0 4px;font-size:13px}
-  .bd-banque{display:flex;flex-direction:column;gap:6px}
-  .bd-msg-crea{background:#FDE7EF;border-radius:12px;padding:10px 12px}.bd-msg-crea p{margin:0 0 8px}
-  .choix-persos{display:flex;flex-wrap:wrap;gap:8px}
-  .onglets-persos{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px}
-  .onglets-persos button{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff;border-radius:12px;padding:4px 8px;font-size:12px;font-weight:700}
-  .onglets-persos button.on{outline:3px solid #E0457B}
+  .bd-choix .titre-choix,.bd-banque .titre-choix{display:block;margin:var(--e-2) 0 var(--e-1);font-size:var(--t-s)}
+  .bd-banque{display:flex;flex-direction:column;gap:var(--e-2)}
+  .bd-msg-crea{background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-3) var(--e-4);font-size:var(--t-m)}.bd-msg-crea p{margin:0 0 var(--e-2)}
+  .choix-persos{display:flex;flex-wrap:wrap;gap:var(--e-2)}
+  .onglets-persos{display:flex;gap:var(--e-2);overflow-x:auto;padding:var(--e-1) 2px var(--e-2)}
+  .onglets-persos button{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--surface-pleine);border-radius:var(--r-m);padding:var(--e-1) var(--e-2);font-size:var(--t-xs);font-weight:700;box-shadow:inset 0 0 0 1px var(--trait)}
+  .onglets-persos button.on{background:var(--accent-pale);box-shadow:inset 0 0 0 3px var(--accent)}
   .onglets-persos img{width:44px;height:44px;object-fit:contain}.onglets-persos .e{font-size:28px;line-height:44px}
   .bd-feuille-carte{max-height:calc(100vh - 60px);overflow:auto}
-  .choix-persos button{width:84px;background:#fff;border-radius:10px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;background-image:linear-gradient(45deg,#f1f1f1 25%,transparent 25%,transparent 75%,#f1f1f1 75%),linear-gradient(45deg,#f1f1f1 25%,transparent 25%,transparent 75%,#f1f1f1 75%);background-size:12px 12px;background-position:0 0,6px 6px}
-  .choix-persos button.on{outline:3px solid #E0457B}
+  .choix-persos button{width:84px;background:var(--surface-pleine);border-radius:var(--r-s);padding:var(--e-1);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:var(--t-xs);background-image:linear-gradient(45deg,#f1f1f1 25%,transparent 25%,transparent 75%,#f1f1f1 75%),linear-gradient(45deg,#f1f1f1 25%,transparent 25%,transparent 75%,#f1f1f1 75%);background-size:12px 12px;background-position:0 0,6px 6px;box-shadow:var(--ombre-s)}
+  .choix-persos button.on{outline:3px solid var(--accent)}
   .choix-persos img{width:72px;height:72px;object-fit:contain}.choix-persos span{max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .choix-persos .nouveau-perso{border:2px dashed #E0457B;color:#E0457B;font-weight:700;justify-content:center;min-height:90px;background:#fff}
+  .choix-persos .nouveau-perso{border:2px dashed var(--accent);color:var(--accent);font-weight:700;justify-content:center;min-height:90px;background:var(--surface-pleine)}
   .choix-persos .pose{display:flex;flex-direction:column;gap:3px;align-items:center}
   .perso-flocon{display:flex;flex-direction:column;gap:3px}
   .zone-planche [data-perso]{cursor:move;touch-action:none;user-select:none}
-  .zone-planche img.perso-bd.on{outline:2px dashed #E0457B;outline-offset:2px}
-  .bd-damier{background-color:#fff;background-image:linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%),linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%);background-size:20px 20px;background-position:0 0,10px 10px;border-radius:10px;display:flex;justify-content:center}
+  .zone-planche img.perso-bd.on{outline:2px dashed var(--accent);outline-offset:2px}
+  .bd-damier{background-color:#fff;background-image:linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%),linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%);background-size:20px 20px;background-position:0 0,10px 10px;border-radius:var(--r-s);display:flex;justify-content:center}
   #bd-detoure{max-width:100%;max-height:46vh;display:block}
   #bd-dessin .bd-dessin-carte{width:min(1000px,96vw);max-height:94vh;overflow:auto}
-  #bd-dessin .bd-dessin-corps{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:14px;align-items:start}
-  #bd-dessin .bd-feuille{position:relative;max-height:74vh;max-width:100%;margin:auto;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.18);border-radius:6px;overflow:hidden}
+  #bd-dessin .bd-dessin-corps{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:var(--e-4);align-items:start}
+  #bd-dessin .bd-feuille{position:relative;max-height:74vh;max-width:100%;margin:auto;background:#fff;box-shadow:var(--ombre-l);border-radius:6px;overflow:hidden}
   #bd-dessin .bd-feuille canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
-  #bd-dessin .bd-dessin-outils{display:flex;flex-direction:column;gap:10px}
-  #bd-dessin .bd-couleurs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-  #bd-dessin .bd-couleurs button{aspect-ratio:1;border-radius:50%;border:2px solid #ccc}#bd-dessin .bd-couleurs button.on{outline:3px solid #1b1b1b;outline-offset:1px}
+  #bd-dessin .bd-dessin-outils{display:flex;flex-direction:column;gap:var(--e-3)}
+  #bd-dessin .bd-couleurs{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--e-2)}
+  #bd-dessin .bd-couleurs button{aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.15)}#bd-dessin .bd-couleurs button.on{outline:3px solid var(--encre);outline-offset:2px}
   #bd-dessin .bd-couleurs input{grid-column:span 6;width:100%;height:30px;border:0;background:none}
-  #bd-dessin .point{display:inline-block;border-radius:50%;background:#1b1b1b}
+  #bd-dessin .point{display:inline-block;border-radius:50%;background:var(--encre)}
+  .bd-accent{--accent:var(--rose);--accent-pale:var(--rose-pale)}
   .bd-feuille-carte{width:min(760px,94vw)}
   @media (max-width:900px){#bd-dessin .bd-dessin-corps{grid-template-columns:1fr}}`; document.head.appendChild(st); })();
 
