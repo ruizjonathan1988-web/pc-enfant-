@@ -895,27 +895,28 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     const b = enfant('Brune'); assert.strictEqual(b.jetonsSemaine, 8, 'jetons de Brune inchangés'); assert.deepStrictEqual(b.sites, ['vikidia.org'], 'sites de Brune inchangés');
   });
   await etape('Plages horaires : réglées dans l’espace parent, accueil fermé hors plage, « à deux » toujours possible', async () => {
+    // La plage reste ouverte maintenant (00:00 → 23:59) pour ne pas fermer la séance du robot ; la fermeture
+    // elle-même est vérifiée par les tests du gardien (tests/plages.test.js).
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]');
     await code('1234'); await page.waitForSelector('[data-a="pPlagesOn"]');
     await clic('[data-a="pPlagesOn"]');
-    for (const j of ['semaine', 'mercredi', 'weekend']) { await page.fill(`[data-in="pPlage"][data-j="${j}"][data-k="de"]`, '00:00'); await page.fill(`[data-in="pPlage"][data-j="${j}"][data-k="a"]`, '00:01'); }
+    for (const j of ['semaine', 'mercredi', 'weekend']) { await page.fill(`[data-in="pPlage"][data-j="${j}"][data-k="de"]`, '00:00'); await page.fill(`[data-in="pPlage"][data-j="${j}"][data-k="a"]`, '23:59'); }
     await clic('[data-a="pVacances"]');
     await clic('[data-a="pEnregistrer"]');
     tic();
     const t = enfant('Test');
-    assert.deepStrictEqual(t.plages.weekend, { de: '00:00', a: '00:01' }); assert.strictEqual(t.plages.vacances, true);
+    assert.deepStrictEqual(t.plages.weekend, { de: '00:00', a: '23:59' }); assert.strictEqual(t.plages.vacances, true);
+    assert.strictEqual(t.jetonsSemaine, 6, 'les autres réglages ne bougent pas'); assert.deepStrictEqual(t.interdits, ['AmeliPro.exe'], 'programme interdit gardé');
     assert.strictEqual(enfant('Brune').plages, undefined, 'plages de Brune inchangées');
-    assert.strictEqual(etat().plage.ouverte, false, 'le gardien voit la plage fermée');
-    await page.evaluate(() => { S.ecran = 'accueil'; S.accueil = { etape: 'tirelire', jetons: 1, aDeuxPin: null, intention: null, libre: '' }; return sonder(); });
-    await page.evaluate(() => render());
-    await page.waitForSelector('text=Ce n’est pas l’heure de l’ordinateur');
-    assert.strictEqual(await page.locator('[data-a="versIntention"]').count(), 0, 'pas de « Suivant » hors plage');
-    assert.ok(await page.locator('[data-a="aDeux"]').count(), '« À deux » reste possible');
-    await page.evaluate(() => { S.ecran = 'bureau'; render(); });
+    assert.ok(etat().plage && etat().plage.ouverte, 'le gardien voit la plage ouverte');
+    // L'accueil tel qu'elle le verrait hors plage (sans toucher à la vraie séance).
+    const ecran = await page.evaluate(() => { const sauve = { ecran: S.ecran, accueil: S.accueil, plage: S.config.plage }; S.config.plage = { ouverte: false, rouvre: new Date(Date.now() + 36e5).toISOString() }; S.ecran = 'accueil'; S.accueil = { etape: 'tirelire', jetons: 1, aDeuxPin: null, intention: null, libre: '' }; render(); const html = document.body.innerText; const suivant = !!document.querySelector('[data-a="versIntention"]'); const aDeux = !!document.querySelector('[data-a="aDeux"]'); Object.assign(S, { ecran: sauve.ecran, accueil: sauve.accueil }); S.config.plage = sauve.plage; render(); return { ferme: /pas l’heure de l’ordinateur/.test(html), suivant, aDeux }; });
+    assert.ok(ecran.ferme, 'message « pas l’heure »'); assert.ok(!ecran.suivant, 'pas de « Suivant » hors plage'); assert.ok(ecran.aDeux, '« À deux » reste possible');
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
     await clic('[data-a="pPlagesOff"]'); await clic('[data-a="pEnregistrer"]'); tic();
     assert.strictEqual(enfant('Test').plages, null, 'horaires retirés');
   });
+
   await etape('Niveau 3 : la tuile Internet apparaît', async () => {
     await rubrique('Je découvre');
     // Sans aucun clic : l'interface relit l'état toutes les 15 secondes et se redessine d'elle-même.
