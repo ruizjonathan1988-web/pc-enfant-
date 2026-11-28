@@ -42,7 +42,8 @@ function dossiers() {
     histoires: path.join(docs, 'Mes histoires'),
     bd: path.join(docs, 'Mes BD'),
     cubes: path.join(docs, 'Mes créations 3D'),
-    decors: path.join(app.getPath('pictures'), 'Mes décors')
+    decors: path.join(app.getPath('pictures'), 'Mes décors'),
+    personnages: path.join(docs, 'Mes personnages')
   };
 }
 
@@ -549,7 +550,7 @@ poser('animOctets', (id, nom) => { if (!NOM_ANIM.test(String(nom))) return null;
 const DECORS_FLOCON = path.join(__dirname, 'ui', 'img', 'decors');
 poser('lireOctets', (chemin) => {
   const c = path.resolve(String(chemin || ''));
-  const permis = Object.values(dossiers()).concat([DECORS_FLOCON]).map((d) => path.resolve(d));
+  const permis = Object.values(dossiers()).concat([DECORS_FLOCON, PERSOS_FLOCON]).map((d) => path.resolve(d));
   if (!permis.some((d) => c.startsWith(d + path.sep)) || !EXT_IMG.test(c)) return null;
   try { return fs.readFileSync(c); } catch (e) { return null; }
 });
@@ -582,6 +583,25 @@ poser('creationPhoto', (titre, donnees, ext) => {
   let cible = path.join(dossier, base + '.' + e);
   for (let i = 2; fs.existsSync(cible); i++) cible = path.join(dossier, `${base} (${i}).${e}`);
   fs.writeFileSync(cible, Buffer.from(donnees)); return { ok: true, nom: path.basename(cible), chemin: cible };
+});
+// Personnages de BD : les siens (Documents\Mes personnages, PNG détourés) et ceux de Flocon (img/personnages/index.json).
+const PERSOS_FLOCON = path.join(__dirname, 'ui', 'img', 'personnages');
+poser('persoListe', () => {
+  try { fs.mkdirSync(dossiers().personnages, { recursive: true }); } catch (e) { /* rien */ }
+  const miens = listerRecursif(dossiers().personnages, /\.png$/i, 300);
+  let flocon = [];
+  try {
+    const l = lireJson(path.join(PERSOS_FLOCON, 'index.json'), []);
+    flocon = (Array.isArray(l) ? l : []).map((x) => ({ id: String(x.id || ''), nom: String(x.nom || ''), poses: (x.poses || []).filter((q) => /^[\w .()-]+\.png$/i.test(String(q.fichier || '')) && fs.existsSync(path.join(PERSOS_FLOCON, q.fichier))).map((q) => ({ nom: String(q.nom || ''), chemin: path.join(PERSOS_FLOCON, q.fichier), url: versUrl(path.join(PERSOS_FLOCON, q.fichier)) })) })).filter((x) => x.poses.length);
+  } catch (e) { flocon = []; }
+  return { miens, flocon };
+});
+poser('persoEcrire', (nom, donnees) => {
+  const d = dossiers().personnages; fs.mkdirSync(d, { recursive: true });
+  const base = (String(nom || 'Mon personnage').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().slice(0, 50)) || 'Mon personnage';
+  let cible = path.join(d, base + '.png');
+  for (let i = 2; fs.existsSync(cible); i++) cible = path.join(d, `${base} (${i}).png`);
+  fs.writeFileSync(cible, Buffer.from(donnees)); return { ok: true, nom: path.basename(cible, '.png'), chemin: cible, url: versUrl(cible) };
 });
 // Fichier pour l'imprimante 3D : seulement du STL, seulement dans « Mes créations 3D ».
 poser('ecrireStl', (titre, donnees) => {
