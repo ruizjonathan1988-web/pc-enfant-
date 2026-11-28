@@ -335,7 +335,7 @@ function listeBriques(briques) {
 }
 // Ce qui manque dans sa boîte, avec une idée de remplacement (même taille d'une autre couleur, ou des petites).
 function manquesHtml(toutes, reste) {
-  const m = listeBriques(toutes.filter((q) => q.manque)); if (!m.length) return '<div class="manque" style="border-color:#2FA36B"><b>Tout est dans ta boîte !</b> Le plan n’utilise que tes briques.</div>';
+  const m = listeBriques(toutes.filter((q) => q.manque)); if (!m.length) return '<div class="manque tout-bon"><b>Tout est dans ta boîte !</b> Le plan n’utilise que tes briques.</div>';
   const idee = (q) => {
     const autres = BLOCS.map((_, i) => i).filter((i) => i !== q.ci && (reste.get(q.nom + '|' + i) || 0) >= q.n).slice(0, 2).map((i) => COULEURS_LEGO[i]);
     const [a, b] = q.nom.split('×').map(Number); const ids = [];
@@ -388,7 +388,7 @@ function planDeMontage(c, image, boite) {
     .etages{display:grid;grid-template-columns:1fr 1fr;gap:8mm 10mm}.etage{break-inside:avoid}.etage h2{font-size:13pt;margin:0 0 2mm}
     .etage svg{width:${W * T}mm;height:${D * T}mm;max-width:100%;display:block;margin-bottom:2mm}
     .astuce{font-size:10.5pt;color:#555;margin:2mm 0 5mm}
-    .manque,.attention{text-align:left;border:1.5px solid #E53935;border-radius:3mm;padding:3mm 5mm;margin:3mm auto;max-width:170mm;font-size:11pt}.manque{border-color:#F5A623}
+    .manque,.attention{text-align:left;border:1.5px solid #E53935;border-radius:3mm;padding:3mm 5mm;margin:3mm auto;max-width:170mm;font-size:11pt}.manque{border-color:#F5A623}.manque.tout-bon{border-color:#2FA36B}
     .manque ul,.attention ul{margin:1mm 0 0;padding-left:5mm}</style></head><body>
     <div class="couv"><h1>${esc(c.titre || 'Ma création')}</h1><p>Le plan pour la construire en vraies briques de construction (Lego ou autres).</p>${image ? `<img src="${image}">` : ''}
     <h2>Ce qu’il te faut</h2><div class="liste">${listeBriques(toutes).map(puceBrique).join('')}</div>
@@ -421,7 +421,7 @@ function vueCubes() {
     const l = (S.docs.cubes || []).slice().sort((a, b) => String(b.modifie || '').localeCompare(String(a.modifie || '')));
     return `<div class="section cubes">${entete('Mon atelier 3D')}
       <div class="panneau affiche-cubes"><div class="grow"><h3>Construis en cubes… puis en vrai !</h3><p class="muet" style="margin:4px 0 10px">Ta création peut devenir un plan de montage pour tes Lego, ou un objet sorti d’une imprimante 3D.</p>
-        <div class="rang"><input class="champ" data-in="cNouveau" maxlength="50" placeholder="${esc(IDEES_3D[Math.floor(Date.now() / 60000) % IDEES_3D.length])}" value="${esc(v.titre || '')}"><button class="btn" style="background:#2FA36B" data-a="cCreer">Construire</button></div></div><div class="grande-e">🧊</div></div>
+        <div class="rang"><input class="champ" data-in="cNouveau" maxlength="50" placeholder="${esc(IDEES_3D[Math.floor(Date.now() / 60000) % IDEES_3D.length])}" value="${esc(v.titre || '')}"><button class="btn" data-a="cCreer">Construire</button></div></div><div class="grande-e">🧊</div></div>
       ${l.length ? `<div class="liste">${l.map((x) => `<div class="ligne-histoire"><button class="ligne grow" data-a="cOuvrir" data-f="${esc(x.fichier)}"><span class="grow"><b>${esc(x.titre)}</b><br><span class="muet">${(x.cubes || []).length} cubes</span></span></button><button class="btn doux petit" data-a="cSupprimer" data-f="${esc(x.fichier)}">${C3.aSupprimer === x.fichier ? 'Sûr ?' : '🗑'}</button></div>`).join('')}</div>` : ''}</div>`;
   }
   const plus = outilsPlus('cubes');
@@ -438,7 +438,7 @@ function vueCubes() {
         <div class="rang wrap">${plus || C3.miroir ? `<button class="puce ${C3.miroir ? 'on' : ''}" data-a="cMiroir" title="Symétrie gauche-droite">🪞 Gauche-droite</button>` : ''}${plus || C3.miroirZ ? `<button class="puce ${C3.miroirZ ? 'on' : ''}" data-a="cMiroirZ" title="Symétrie avant-arrière">🪞 Avant-arrière</button>` : ''}<button class="puce" data-a="cAnnuler">↶ Annuler</button><button class="puce" data-a="cVue" data-v="face">Face</button><button class="puce" data-a="cVue" data-v="dessus">Dessus</button><button class="puce" data-a="cVue" data-v="tour">↻</button>${plus || C3.vue2d ? `<button class="puce ${C3.vue2d ? 'on' : ''}" data-a="cVue2d">🗺 Étage par étage</button>` : ''}${boutonPlus('cubes')}</div>
         <p class="muet aide-cubes">Clic : ${C3.mode === 'poser' ? 'poser un cube' : C3.mode === 'rectangle' ? 'un coin, puis le coin opposé : tout se remplit' : C3.mode === 'forme' ? 'poser la forme (Annuler l’enlève d’un coup)' : C3.mode === 'enlever' ? 'enlever' : 'peindre'} · clic droit : enlever · glisser : tourner · molette : zoomer</p>
         <h3>En vrai</h3>
-        <button class="btn" style="background:#2FA36B" data-a="cPlan">🧱 Imprimer le plan de montage</button>
+        <button class="btn" data-a="cPlan">🧱 Imprimer le plan de montage</button>
         <button class="btn doux" data-a="cStl">🖨 Fichier pour l’imprimante 3D</button>
         <button class="btn doux" data-a="cBoite">📦 Ma boîte de Lego${boiteRemplie() ? ' ✓' : ''}</button>
         <button class="btn doux" data-a="cPhoto">📷 Photo dans ma galerie</button>
@@ -448,7 +448,7 @@ function cubesApresRendu() {
   const z = document.getElementById('cubes-zone');
   if (!z) { if (C3.rendu && C3.rendu.domElement.parentElement) C3.rendu.domElement.remove(); return; }
   initScene();
-  if (C3.pas3d) { z.innerHTML = '<div class="message-cam" style="display:flex;color:#1E2A4A">Cet ordinateur ne sait pas afficher la 3D (carte graphique trop ancienne ou pilote manquant). Demande à un adulte de mettre à jour le pilote graphique.</div>'; return; }
+  if (C3.pas3d) { z.innerHTML = '<div class="message-cam" style="display:flex;color:var(--encre)">Cet ordinateur ne sait pas afficher la 3D (carte graphique trop ancienne ou pilote manquant). Demande à un adulte de mettre à jour le pilote graphique.</div>'; return; }
   if (C3.rendu.domElement.parentElement !== z) z.appendChild(C3.rendu.domElement);
   const c = creation(); if (c && C3.charge !== c.fichier) { C3.charge = c.fichier; chargerCreation(c); }
   C3.planEtage.visible = C3.vue2d; C3.planEtage.position.y = C3.etage + 0.02;
@@ -457,22 +457,22 @@ function cubesApresRendu() {
 // Styles propres aux nouveaux outils (injectés ici pour ne pas toucher style.css).
 (() => { const st = document.createElement('style'); st.textContent = `
 .modes-cubes{grid-template-columns:repeat(2,1fr)!important}
-.cubes-gauche{display:grid;gap:14px;min-width:0}
+.cubes-gauche{display:grid;gap:var(--e-3);min-width:0}
 .cubes-gauche.avec-2d{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
 .cubes-gauche.avec-2d .zone-cubes{min-height:360px}
-.plan-2d{background:#fff;border-radius:18px;padding:12px;box-shadow:0 12px 30px rgba(20,24,60,.15);display:grid;gap:8px}
+.plan-2d{background:var(--surface-pleine);border-radius:var(--r-l);padding:var(--e-3);box-shadow:var(--ombre-l);display:grid;gap:var(--e-2)}
 .plan-2d .entre{justify-content:space-between;align-items:center}
-.plan-2d canvas{width:100%;max-height:calc(100vh - 360px);aspect-ratio:1;object-fit:contain;border-radius:10px;cursor:crosshair;touch-action:none;border:2px solid rgba(30,42,74,.12)}
+.plan-2d canvas{width:100%;max-height:calc(100vh - 360px);aspect-ratio:1;object-fit:contain;border-radius:var(--r-s);cursor:crosshair;touch-action:none;border:2px solid var(--trait)}
 .plan-2d button[disabled]{opacity:.4}
-.choix-forme{display:grid;gap:6px;background:rgba(20,24,60,.04);border-radius:12px;padding:8px}
-.taille-forme{align-items:center;gap:8px}.taille-forme b{min-width:22px;text-align:center;font-size:18px}
+.choix-forme{display:grid;gap:var(--e-2);background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-2)}
+.taille-forme{align-items:center;gap:var(--e-2)}.taille-forme b{min-width:22px;text-align:center;font-size:var(--t-l)}
 .choix-forme button[disabled]{opacity:.4}
-.outils-normaux{display:grid;gap:10px}
-.boite-lego{display:grid;gap:10px}
+.outils-normaux{display:grid;gap:var(--e-3)}
+.boite-lego{display:grid;gap:var(--e-3)}
 .boite-lego .couleurs-boite{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
-.boite-lego .couleurs-boite button{height:30px;border-radius:7px;border:2px solid rgba(0,0,0,.15);position:relative}
-.boite-lego .couleurs-boite button.on{outline:3px solid #1E2A4A;outline-offset:1px}
-.boite-lego .couleurs-boite button i{position:absolute;right:-4px;top:-6px;background:#1E2A4A;color:#fff;font-style:normal;font-size:10px;border-radius:8px;padding:0 4px}
+.boite-lego .couleurs-boite button{height:30px;border-radius:var(--r-s);border:2px solid var(--trait);position:relative}
+.boite-lego .couleurs-boite button.on{outline:3px solid var(--accent);outline-offset:1px}
+.boite-lego .couleurs-boite button i{position:absolute;right:-4px;top:-6px;background:var(--accent);color:#fff;font-style:normal;font-size:10px;border-radius:8px;padding:0 4px}
 .boite-lego .tailles-boite{display:grid;gap:5px}
 .boite-lego .ligne-boite{display:grid;grid-template-columns:auto 1fr auto auto auto;align-items:center;gap:6px}
 .boite-lego .ligne-boite svg{height:22px}
