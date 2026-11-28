@@ -516,3 +516,74 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 }
 
 .plus-outils .nouveau{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#FF7A45;color:#fff;font-size:11px;font-weight:800;vertical-align:1px}
+
+/* =====================================================================
+   Système de design de Flocon (voir app/ui/DESIGN.md)
+   Tous les outils utilisent ces variables : plus de couleurs, rayons ou ombres « en dur ».
+   ===================================================================== */
+:root{
+  /* couleurs de marque */
+  --rose:#E0457B; --rose-pale:#FCE4EE;
+  --orange:#F28C28; --orange-pale:#FDEBD9;
+  --violet:#7C5CFA; --violet-pale:#ECE7FF;
+  --bleu:#3E6FD8; --bleu-pale:#E3ECFB;
+  --vert:#13A39F; --vert-pale:#DDF4F2;
+  --jaune:#F5B700; --jaune-pale:#FFF4D1;
+  --rouge:#D93B3B; --rouge-pale:#FDE3E3;
+  /* texte et surfaces */
+  --encre:#1E2A4A; --douce:#56607A; --trait:rgba(20,24,60,.12);
+  --surface:rgba(255,255,255,.92); --surface-pleine:#fff; --surface-2:#F5F3FA;
+  --damier:repeating-conic-gradient(#f1f1f1 0 25%,#fff 0 50%) 0 0/16px 16px;
+  /* formes */
+  --r-s:10px; --r-m:14px; --r-l:20px; --r-xl:28px; --r-rond:999px;
+  --ombre-s:0 2px 8px rgba(20,24,60,.10);
+  --ombre-m:0 8px 22px rgba(20,24,60,.10);
+  --ombre-l:0 16px 40px rgba(20,24,60,.18);
+  /* espacements */
+  --e-1:4px; --e-2:8px; --e-3:12px; --e-4:16px; --e-5:24px;
+  /* texte */
+  --t-xs:12px; --t-s:13px; --t-m:15px; --t-l:18px; --t-xl:24px;
+  /* mouvement */
+  --duree:180ms; --courbe:cubic-bezier(.2,.8,.2,1);
+  /* l'accent de l'outil ouvert (changé par .section.<outil>) */
+  --accent:var(--violet); --accent-pale:var(--violet-pale);
+}
+/* Une couleur par outil : boutons principaux, sélection, onglets actifs prennent l'accent de l'outil. */
+.section.studio,.section.studio-liste,.section.film,.section.animation{--accent:var(--rose);--accent-pale:var(--rose-pale)}
+.section.bd{--accent:var(--rose);--accent-pale:var(--rose-pale)}
+.section.histoires,.section.histoire{--accent:var(--violet);--accent-pale:var(--violet-pale)}
+.section.coloriages{--accent:var(--orange);--accent-pale:var(--orange-pale)}
+.section.quadrillage,.section.qd{--accent:var(--bleu);--accent-pale:var(--bleu-pale)}
+.section.cubes{--accent:var(--bleu);--accent-pale:var(--bleu-pale)}
+.section.mains{--accent:var(--vert);--accent-pale:var(--vert-pale)}
+.section.clavier,.section.clav,.section.revisions,.section.ecole{--accent:var(--vert);--accent-pale:var(--vert-pale)}
+
+/* Composants partagés */
+.btn{background:var(--accent);border-radius:var(--r-rond);transition:transform var(--duree) var(--courbe),filter var(--duree),box-shadow var(--duree)}
+.btn.doux{background:var(--surface);color:var(--encre);box-shadow:inset 0 0 0 1px var(--trait)}
+.btn.discret{background:transparent;color:var(--douce);box-shadow:none}
+.btn.danger{background:var(--rouge)}
+.puce{border-radius:var(--r-rond);box-shadow:inset 0 0 0 1px var(--trait);transition:background var(--duree),color var(--duree)}
+.puce.on{background:var(--accent);color:#fff;box-shadow:none}
+.panneau{background:var(--surface);border-radius:var(--r-l);box-shadow:var(--ombre-m)}
+.panneau.accent{background:var(--accent-pale);box-shadow:none}
+.reglage b,.reglage-ligne b{font-size:var(--t-m)}
+.reglage input[type=range],.reglage-ligne input[type=range]{accent-color:var(--accent)}
+.pastille.on{outline-color:var(--encre)}
+.choix-photos button{border-radius:var(--r-s)}
+.choix-photos button.on{outline-color:var(--accent)}
+.choix-photos button span{background:var(--accent)}
+/* Onglets génériques (personnages, sources d'images, réglages) */
+.onglets{display:flex;gap:var(--e-2);overflow-x:auto;padding:var(--e-1) 2px var(--e-2)}
+.onglets>button{flex:none;height:40px;padding:0 var(--e-4);border-radius:var(--r-rond);background:var(--surface);box-shadow:inset 0 0 0 1px var(--trait);font-weight:700;font-size:var(--t-m)}
+.onglets>button.on{background:var(--accent);color:#fff;box-shadow:none}
+/* Bandeau d'information (conseil, message doux, état) */
+.bandeau-info{display:flex;gap:var(--e-3);align-items:center;flex-wrap:wrap;background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-3) var(--e-4);font-size:var(--t-m)}
+/* Tuiles de choix (images, poses, modèles) */
+.tuiles-choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--e-2)}
+.tuiles-choix>button{background:var(--surface-pleine);border-radius:var(--r-m);padding:var(--e-1);box-shadow:var(--ombre-s);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:var(--t-xs)}
+.tuiles-choix>button.on{outline:3px solid var(--accent)}
+/* Écran qui arrive : un fondu court (désactivé si l'ordinateur demande moins d'animations) */
+@keyframes flocon-arrivee{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.arrivee .section{animation:flocon-arrivee var(--duree) var(--courbe)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

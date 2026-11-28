@@ -142,6 +142,9 @@ function dessinerToast() { $('#toast').innerHTML = S.toast ? `<div class="toast 
 // ======================================================================
 function render() {
   const r = $('#racine');
+  // Fondu d'arrivée seulement quand on change d'écran ou d'outil (pas à chaque clic).
+  const cle = S.ecran + '|' + (S.vue ? S.vue.ref || '' : S.rubrique || '');
+  if (cle !== render.cle) { render.cle = cle; r.classList.add('arrivee'); clearTimeout(render.t); render.t = setTimeout(() => r.classList.remove('arrivee'), 400); }
   if (S.ecran === 'atelier') r.innerHTML = vueAtelier();
   else if (S.ecran === 'accueil') r.innerHTML = vueAccueil();
   else if (S.ecran === 'bureau') r.innerHTML = vueBureau();
