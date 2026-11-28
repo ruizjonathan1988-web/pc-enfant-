@@ -452,6 +452,40 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(creationsAvec(/^Robot BD\.pdf$/).length, 'album PDF avec cadrage et bruitage');
     await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
   });
+  await etape('Ma BD : dessiner dans une case, décor de Flocon, mon personnage détouré, feuille de personnages', async () => {
+    await page.evaluate(async () => {
+      const c = document.createElement('canvas'); c.width = 600; c.height = 800; const x = c.getContext('2d'); x.fillStyle = '#efece4'; x.fillRect(0, 0, 600, 800);
+      x.lineWidth = 8; x.strokeStyle = '#111'; x.beginPath(); x.arc(300, 220, 110, 0, Math.PI * 2); x.stroke(); x.fillStyle = '#2E7D32'; x.fillRect(220, 340, 160, 260); x.strokeRect(220, 340, 160, 260);
+      const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); await F.creationPhoto('Dessin de Lila', new Uint8Array(await b.arrayBuffer()), 'jpg');
+    });
+    await rubrique('J’écris'); await tuile('Ma BD');
+    await page.fill('[data-in="bdNouveau"]', 'BD des personnages'); await clic('[data-a="bdCreer"]'); await pause(400);
+    await clic('[data-a="bdAjouter"][data-g="g4"]'); await pause(300);
+    await clic('[data-a="bdImages"]'); await pause(800);
+    assert.ok(await page.locator('.bd-choix [data-f="1"]').count() >= 20, 'les décors de Flocon sont proposés');
+    await clic('.bd-choix [data-f="1"] >> nth=0'); await pause(300);
+    await clic('#bd-planche .vignette-bd >> nth=1'); await clic('[data-a="bdDessiner"]'); await page.waitForSelector('#bdd-trait'); await pause(400);
+    const b = await page.locator('#bdd-trait').boundingBox();
+    await page.mouse.move(b.x + 40, b.y + 40); await page.mouse.down(); await page.mouse.move(b.x + 160, b.y + 140, { steps: 8 }); await page.mouse.up();
+    await clic('#bd-dessin [data-bdd="garder"]'); await page.waitForFunction(() => !document.getElementById('bd-dessin'), null, { timeout: 10000 });
+    assert.ok(await page.evaluate(() => /\.png$/.test(planche().cases[1].img) && planche().cases[1].imgFlocon === false), 'dessin enregistré dans la case');
+    await clic('[data-a="bdBanque"]'); await page.waitForSelector('.bd-msg-crea');
+    await clic('.bd-msg-crea [data-a="bdPersoNouveau"]'); await clic('[data-a="bdNouveauImages"]'); await pause(500);
+    const k = await page.evaluate(() => [...document.querySelectorAll('[data-a="bdNouveauImage"]')].findIndex((e) => /Dessin de Lila/.test(e.dataset.c)));
+    await clic(`[data-a="bdNouveauImage"] >> nth=${k}`); await page.waitForSelector('#bd-detoure');
+    await page.fill('[data-in="bdPersoNom"]', 'Lila'); await clic('[data-a="bdPersoGarder"]');
+    await page.waitForFunction(() => { const c = planche().cases[S.vue.casesel]; return c.persos && c.persos.length === 1; }, null, { timeout: 10000 });
+    assert.ok(fs.existsSync(path.join(docs('Mes personnages'), 'Lila.png')), 'Lila rangée dans Mes personnages');
+    await clic('[data-a="bdPersoTaille"][data-d="1"]'); await clic('[data-a="bdPersoRetourner"]');
+    const q = await page.evaluate(() => planche().cases[S.vue.casesel].persos[0]);
+    assert.ok(q.l === 48 && q.flip === true, 'personnage agrandi et retourné');
+    await clic('[data-a="bdFeuille"]'); await clic('[data-a="bdFeuilleChoix"] >> nth=0'); await clic('[data-a="bdFeuilleMode"][data-k="quadrillage"]');
+    await clic('[data-a="bdFeuilleImprimer"]'); await pause(3500);
+    assert.ok(creationsAvec(/^Mes personnages à reproduire\.pdf$/).length, 'feuille au quadrillage');
+    await clic('[data-a="fermerVue"]'); await clic('[data-a="bdImprimerAlbum"]'); await pause(4000);
+    assert.ok(creationsAvec(/^BD des personnages\.pdf$/).length, 'album avec personnage');
+    await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
+  });
   await etape('Coloriages : mandala imprimé, coloriage magique vérifié', async () => {
     await rubrique('Je crée'); await tuile('Coloriages');
     await clic('[data-a="colMode"][data-m="mandala"]'); await clic('#col-svg path >> nth=0'); await clic('[data-a="colImprimer"]'); await pause(3000);
@@ -651,6 +685,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await clic('#film-dessin [data-d="garderDecor"]'); await page.waitForFunction(() => FILM.p.decorDessin && DES.fond === 'decor' && !DES.modeDecor, null, { timeout: 10000 });
     assert.ok(creationsAvec(/^Décor Le vol( \(\d+\))?\.jpg$/).length, 'décor réutilisable dans Mes créations');
     for (let i = 0; i < 2; i++) { b = await page.locator('#fd-trait').boundingBox(); await clic('#film-dessin [data-d="couleur"][data-v="#E53935"]'); await page.mouse.move(b.x + 100 + i * 40, b.y + 100); await page.mouse.down(); await page.mouse.move(b.x + 160 + i * 40, b.y + 180, { steps: 6 }); await page.mouse.up(); await clic('#film-dessin [data-d="ajouter"]'); await pause(800); }
+    await page.waitForFunction(() => FILM.p.images.length >= 2 && FILM.imgs[FILM.p.images[1]] && FILM.imgs[FILM.p.images[1]].bmp, null, { timeout: 15000 });
     const sol = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 960; c.height = 720; const x = c.getContext('2d'); x.drawImage(FILM.imgs[FILM.p.images[1]].bmp, 0, 0); return Array.from(x.getImageData(480, 690, 1, 1).data); });
     assert.ok(sol[1] > 120 && sol[0] < 120, 'le décor est sous le personnage : ' + sol);
     await clic('#film-dessin [data-d="fermer"]');
@@ -660,7 +695,8 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     if (!(await page.evaluate(() => FILM.sel === 0))) await clic('[data-a="filmChoisir"][data-i="0"]');
     const avant = await page.evaluate(() => segments(FILM.p).duree);
     await clic('[data-a="filmDuree"][data-k="3"]');
-    assert.ok(Math.abs(await page.evaluate(() => segments(FILM.p).duree) - avant - 2 / FILM.p.fps) < 0.001, 'image ×3 : deux temps de plus');
+    const fps = await page.evaluate(() => FILM.p.fps);
+    assert.ok(Math.abs(await page.evaluate(() => segments(FILM.p).duree) - avant - 2 / fps) < 0.001, 'image ×3 : deux temps de plus');
     assert.strictEqual(await page.locator('.film-duree-badge').count(), 1, 'badge ×3 sur la vignette');
     await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
   });
@@ -857,6 +893,28 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.deepStrictEqual(t.interdits, ['AmeliPro.exe'], 'programme interdit enregistré, sans son chemin');
     assert.strictEqual(t.jetonsSemaine, 6); assert.strictEqual(t.niveau, 3); assert.ok(t.sites.includes('example.org'), 'site ajouté');
     const b = enfant('Brune'); assert.strictEqual(b.jetonsSemaine, 8, 'jetons de Brune inchangés'); assert.deepStrictEqual(b.sites, ['vikidia.org'], 'sites de Brune inchangés');
+  });
+  await etape('Plages horaires : réglées dans l’espace parent, accueil fermé hors plage, « à deux » toujours possible', async () => {
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]');
+    await code('1234'); await page.waitForSelector('[data-a="pPlagesOn"]');
+    await clic('[data-a="pPlagesOn"]');
+    for (const j of ['semaine', 'mercredi', 'weekend']) { await page.fill(`[data-in="pPlage"][data-j="${j}"][data-k="de"]`, '00:00'); await page.fill(`[data-in="pPlage"][data-j="${j}"][data-k="a"]`, '00:01'); }
+    await clic('[data-a="pVacances"]');
+    await clic('[data-a="pEnregistrer"]');
+    tic();
+    const t = enfant('Test');
+    assert.deepStrictEqual(t.plages.weekend, { de: '00:00', a: '00:01' }); assert.strictEqual(t.plages.vacances, true);
+    assert.strictEqual(enfant('Brune').plages, undefined, 'plages de Brune inchangées');
+    assert.strictEqual(etat().plage.ouverte, false, 'le gardien voit la plage fermée');
+    await page.evaluate(() => { S.ecran = 'accueil'; S.accueil = { etape: 'tirelire', jetons: 1, aDeuxPin: null, intention: null, libre: '' }; return sonder(); });
+    await page.evaluate(() => render());
+    await page.waitForSelector('text=Ce n’est pas l’heure de l’ordinateur');
+    assert.strictEqual(await page.locator('[data-a="versIntention"]').count(), 0, 'pas de « Suivant » hors plage');
+    assert.ok(await page.locator('[data-a="aDeux"]').count(), '« À deux » reste possible');
+    await page.evaluate(() => { S.ecran = 'bureau'; render(); });
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
+    await clic('[data-a="pPlagesOff"]'); await clic('[data-a="pEnregistrer"]'); tic();
+    assert.strictEqual(enfant('Test').plages, null, 'horaires retirés');
   });
   await etape('Niveau 3 : la tuile Internet apparaît', async () => {
     await rubrique('Je découvre');
