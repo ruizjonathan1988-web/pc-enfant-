@@ -188,7 +188,8 @@ function bdBanqueHtml() {
   const msg = BD.banqueMsg ? `<div class="bd-msg-crea"><p>Ces personnages sont là pour te dépanner. Ceux que tu dessines auront ton style à toi : et si tu inventais le tien ?</p>
     <div class="rang wrap"><button class="btn petit" style="background:#E0457B" data-a="bdPersoNouveau">✏️ Dessiner mon personnage</button><button class="btn doux petit" data-a="bdMsgOk">D’accord</button></div></div>` : '';
   const miens = `<b class="titre-choix">Mes personnages</b><div class="choix-persos">${b.miens.map((f) => `<button data-a="bdPoserPerso" data-c="${esc(f.chemin)}" title="${esc(f.nom)}"><img src="${esc(f.url)}" alt=""><span>${esc(f.nom)}</span></button>`).join('')}<button class="nouveau-perso" data-a="bdPersoNouveau">+ Nouveau personnage</button></div>`;
-  const flocon = b.flocon.length ? `<b class="titre-choix">Les personnages de Flocon</b>${b.flocon.map((x) => `<div class="perso-flocon"><span class="muet">${esc(x.nom)}</span><div class="choix-persos">${x.poses.map((q) => `<div class="pose"><button data-a="bdPoserPerso" data-c="${esc(q.chemin)}" data-f="1" title="${esc(q.nom)}"><img src="${esc(q.url)}" alt=""><span>${esc(q.nom)}</span></button><button class="btn doux petit" data-a="bdPersoVariante" data-c="${esc(q.chemin)}" data-n="${esc(x.nom)}">✏️ Ma version</button></div>`).join('')}</div></div>`).join('')}` : '';
+  const ongletF = b.flocon.some((x) => x.id === BD.ongletFlocon) ? BD.ongletFlocon : (b.flocon[0] && b.flocon[0].id);
+  const flocon = b.flocon.length ? `<b class="titre-choix">Les personnages de Flocon</b><div class="onglets-persos">${b.flocon.map((x) => `<button class="${x.id === ongletF ? 'on' : ''}" data-a="bdOngletFlocon" data-k="${esc(x.id)}"><img src="${esc(x.poses[0].url)}" alt=""><span>${esc(x.nom)}</span></button>`).join('')}</div>${b.flocon.filter((x) => x.id === ongletF).map((x) => `<div class="perso-flocon"><div class="choix-persos">${x.poses.map((q) => `<div class="pose"><button data-a="bdPoserPerso" data-c="${esc(q.chemin)}" data-f="1" title="${esc(q.nom)}"><img src="${esc(q.url)}" alt="" loading="lazy"><span>${esc(q.nom)}</span></button><button class="btn doux petit" data-a="bdPersoVariante" data-c="${esc(q.chemin)}" data-n="${esc(x.nom)}">✏️ Ma version</button></div>`).join('')}</div></div>`).join('')}` : '';
   return `<div class="bd-banque">${msg}${miens}${flocon}<button class="btn doux petit" data-a="bdFeuille">🖨 Imprimer mes personnages</button></div>`;
 }
 
@@ -380,13 +381,16 @@ const BD_TAILLES_PERSO = {
 };
 function bdFeuilleHtml() {
   const f = BD.feuille; const b = BD.banque || { miens: [], flocon: [] };
-  const tous = b.miens.map((x) => ({ chemin: x.chemin, url: x.url, nom: x.nom })).concat(b.flocon.flatMap((x) => x.poses.map((q) => ({ chemin: q.chemin, url: q.url, nom: x.nom + ' · ' + q.nom }))));
+  const groupes = [{ id: 'miens', nom: 'Mes personnages', l: b.miens.map((x) => ({ chemin: x.chemin, url: x.url, nom: x.nom })) }].concat(b.flocon.map((x) => ({ id: x.id, nom: x.nom, l: x.poses.map((q) => ({ chemin: q.chemin, url: q.url, nom: q.nom })) })));
+  if (!groupes.some((g) => g.id === f.onglet)) f.onglet = groupes[0].l.length ? 'miens' : (groupes[1] ? groupes[1].id : 'miens');
+  const tous = groupes.find((g) => g.id === f.onglet).l;
+  const onglets = groupes.length > 1 ? `<div class="onglets-persos">${groupes.map((g) => { const n = g.l.filter((x) => f.choix.includes(x.chemin)).length; return `<button class="${g.id === f.onglet ? 'on' : ''}" data-a="bdFeuilleOnglet" data-k="${esc(g.id)}">${g.l[0] ? `<img src="${esc(g.l[0].url)}" alt="">` : '<span class="e">✏️</span>'}<span>${esc(g.nom)}${n ? ` (${n})` : ''}</span></button>`; }).join('')}</div>` : '';
   return `<div class="voile-bd"><div class="panneau cam-bd bd-feuille-carte"><h3>🖨 Imprimer mes personnages</h3>
     <p class="muet" style="margin:0">Choisis tes personnages, leur taille, puis s’ils sont à découper ou à reproduire au quadrillage.</p>
-    <div class="choix-persos">${tous.map((x) => `<button class="${f.choix.includes(x.chemin) ? 'on' : ''}" data-a="bdFeuilleChoix" data-c="${esc(x.chemin)}" title="${esc(x.nom)}"><img src="${esc(x.url)}" alt=""><span>${esc(x.nom)}</span></button>`).join('') || '<p class="muet">Crée d’abord un personnage.</p>'}</div>
+    ${onglets}<div class="choix-persos">${tous.map((x) => `<button class="${f.choix.includes(x.chemin) ? 'on' : ''}" data-a="bdFeuilleChoix" data-c="${esc(x.chemin)}" title="${esc(x.nom)}"><img src="${esc(x.url)}" alt=""><span>${esc(x.nom)}</span></button>`).join('') || '<p class="muet">Crée d’abord un personnage.</p>'}</div>
     <div class="rang wrap"><b>Taille</b>${Object.entries(BD_TAILLES_PERSO).map(([k, t]) => `<button class="puce ${f.taille === k ? 'on' : ''}" data-a="bdFeuilleTaille" data-k="${k}">${t.nom} <span class="muet">${t.sous}</span></button>`).join('')}</div>
     <div class="rang wrap"><b>Pour</b><button class="puce ${f.mode === 'decoupe' ? 'on' : ''}" data-a="bdFeuilleMode" data-k="decoupe">✂️ Découper et coller</button><button class="puce ${f.mode === 'quadrillage' ? 'on' : ''}" data-a="bdFeuilleMode" data-k="quadrillage">▦ Reproduire au quadrillage</button></div>
-    <div class="rang wrap"><button class="btn" style="background:#E0457B" data-a="bdFeuilleImprimer" ${f.choix.length ? '' : 'disabled'}>🖨 Imprimer</button><button class="btn doux" data-a="bdFeuilleFermer">Annuler</button></div></div></div>`;
+    <div class="rang wrap"><button class="btn" style="background:#E0457B" data-a="bdFeuilleImprimer" ${f.choix.length ? '' : 'disabled'}>🖨 Imprimer${f.choix.length ? ' (' + f.choix.length + ')' : ''}</button><button class="btn doux" data-a="bdFeuilleFermer">Annuler</button></div></div></div>`;
 }
 function bdTailleImage(url) { return new Promise((ok) => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth || 1, h: i.naturalHeight || 1 }); i.onerror = () => ok({ w: 1, h: 1 }); i.src = url; }); }
 // Un modèle quadrillé ou une grille vide (repères A, B, C… en haut, 1, 2, 3… à gauche).
@@ -464,6 +468,8 @@ Object.assign(A, {
   },
   bdPersoVariante: (d) => { bdOuvrirDessin('perso', { chemin: d.c, nom: d.n + ' (ma version)', flocon: true }); },
   bdFeuille: async () => { if (!BD.banque) await bdChargerBanque(); BD.feuille = { choix: [], taille: 'm', mode: 'decoupe' }; render(); },
+  bdFeuilleOnglet: (d) => { BD.feuille.onglet = d.k; render(); },
+  bdOngletFlocon: (d) => { BD.ongletFlocon = d.k; render(); },
   bdFeuilleChoix: (d) => { const l = BD.feuille.choix; const i = l.indexOf(d.c); if (i >= 0) l.splice(i, 1); else l.push(d.c); render(); },
   bdFeuilleTaille: (d) => { BD.feuille.taille = d.k; render(); },
   bdFeuilleMode: (d) => { BD.feuille.mode = d.k; render(); },
@@ -476,6 +482,11 @@ Object.assign(SAISIES, { bdPersoNom: (v) => { if (BD.nouveau) BD.nouveau.nom = v
   .bd-banque{display:flex;flex-direction:column;gap:6px}
   .bd-msg-crea{background:#FDE7EF;border-radius:12px;padding:10px 12px}.bd-msg-crea p{margin:0 0 8px}
   .choix-persos{display:flex;flex-wrap:wrap;gap:8px}
+  .onglets-persos{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px}
+  .onglets-persos button{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff;border-radius:12px;padding:4px 8px;font-size:12px;font-weight:700}
+  .onglets-persos button.on{outline:3px solid #E0457B}
+  .onglets-persos img{width:44px;height:44px;object-fit:contain}.onglets-persos .e{font-size:28px;line-height:44px}
+  .bd-feuille-carte{max-height:calc(100vh - 60px);overflow:auto}
   .choix-persos button{width:84px;background:#fff;border-radius:10px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;background-image:linear-gradient(45deg,#f1f1f1 25%,transparent 25%,transparent 75%,#f1f1f1 75%),linear-gradient(45deg,#f1f1f1 25%,transparent 25%,transparent 75%,#f1f1f1 75%);background-size:12px 12px;background-position:0 0,6px 6px}
   .choix-persos button.on{outline:3px solid #E0457B}
   .choix-persos img{width:72px;height:72px;object-fit:contain}.choix-persos span{max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
