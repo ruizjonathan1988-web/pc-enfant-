@@ -1273,7 +1273,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('text=Ton temps est terminé', { timeout: 25000 });
     assert.ok((await fenetre()).kiosk, 'plein écran pour l’au revoir');
   });
-  await etape('Aucune erreur JavaScript pendant la séance', async () => { assert.deepStrictEqual(erreursPage, []); });
+  await etape('Aucune erreur JavaScript pendant la séance', async () => { assert.deepStrictEqual(erreursPage, [], 'Erreurs : ' + erreursPage.join(' ¦ ')); });
   await fermer();
 
   // Deuxième séance : « à deux », gratuite.
@@ -1346,7 +1346,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     const p = lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json'));
     assert.strictEqual(p.atelierFait, false); assert.strictEqual(p.prenom, 'Testine', 'le reste du profil est gardé');
   });
-  await etape('Aucune erreur JavaScript pendant la deuxième séance', async () => { assert.deepStrictEqual(erreursPage, []); });
+  await etape('Aucune erreur JavaScript pendant la deuxième séance', async () => { assert.deepStrictEqual(erreursPage, [], 'Erreurs : ' + erreursPage.join(' ¦ ')); });
   await fermer();
 
   const lignes = resultats.map((r) => `| Interface : ${r.nom} | ${r.ok ? 'ok' : 'ÉCHEC : ' + String(r.detail).replace(/\|/g, '/')} |`);
