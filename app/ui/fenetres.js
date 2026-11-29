@@ -21,7 +21,7 @@
    L'explorateur (« Mes dessins », explorateur.js) et le site web (#site, une webview qui ne doit jamais être
    recréée) sont des fenêtres vivantes à part, qui peuvent rester ouvertes à côté d'un outil. */
 /* global S, D, A, $, esc, ic, render, niveau, dire, vueMascotte, entree, iconeTuile, imgIcone, cleOuverte, vueInterne, fermerOutil,
-   ouvrirVue, fermerSite, fermerMenu, HAUT_BARRE, tachesCentreHtml, vueExplo, nomExplo, ICONES_DESSINEES, toast,
+   ouvrirVue, fermerSite, fermerMenu, HAUT_BARRE, sauverToutDeSuite, tachesCentreHtml, vueExplo, nomExplo, ICONES_DESSINEES, toast,
    arreterTout, couperCamBD, coldCouperCam, histCouperCam, qdCamCouper, couperCamMains, pxArreterApercu, FILM, BD, COLD, HIST, QD, MAINS */
 
 // Ces outils supposent le plein écran (caméra, grande toile, 3D) : au niveau 2 et plus, ils s'ouvrent agrandis d'office.
@@ -189,6 +189,8 @@ function repriseDe(v) { return v ? { ref: v.ref, fichier: v.fichier, id: v.id } 
 // Ranger l'outil vivant (réduit, ou laissé derrière en aperçu au niveau 3).
 async function garer(f, reduite) {
   if (!f || !f.vivant) return;
+  // Ce qui attendait d'être enregistré (texte, notes) part tout de suite : on change de fenêtre.
+  if (typeof sauverToutDeSuite === 'function') await sauverToutDeSuite();
   const v = S.vue;
   f.apercu = reduite ? '' : apercuDe(f);
   f.vivant = false; f.red = !!reduite;

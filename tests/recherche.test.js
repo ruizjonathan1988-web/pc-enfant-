@@ -7,12 +7,14 @@ const { RUBRIQUES } = require('../app/lib/catalogue');
 // Les entrées du menu, comme dans l'interface : toutes les tuiles des rubriques, Minecraft, et celles du bureau.
 const entrees = [];
 const vues = new Set();
-RUBRIQUES.forEach((r) => r.tuiles.forEach((t) => { const cle = t.type + ':' + t.ref; if (!vues.has(cle)) { vues.add(cle); entrees.push({ cle, nom: t.nom, sous: t.sous }); } }));
+// « Mes dessins » (interne:galerie) passe devant à égalité, comme dans l'interface (bureau.js, rechercher).
+RUBRIQUES.forEach((r) => r.tuiles.forEach((t) => { const cle = t.type + ':' + t.ref; if (!vues.has(cle)) { vues.add(cle); entrees.push({ cle, nom: t.nom, sous: t.sous, prio: cle === 'interne:galerie' ? -1 : 0 }); } }));
 entrees.push({ cle: 'logiciel:minecraft', nom: 'Minecraft', sous: 'Édition Java, en solo' });
+// « Mes jeux » : la catégorie « Je joue » elle-même (le menu s'ouvre dessus), devant une appli qui a « jeux » dans son nom.
+entrees.push({ cle: 'cat:jeux', nom: 'Mes jeux', sous: 'Tous mes jeux', prio: -1 });
 entrees.push({ cle: 'bureau:perso', nom: 'Personnaliser', sous: 'Compagnon, fond d’écran, couleur, autocollants' });
 entrees.push({ cle: 'bureau:pensebete', nom: 'Pense-bête', sous: 'Une petite note sur mon bureau' });
 entrees.push({ cle: 'bureau:corbeille', nom: 'Corbeille', sous: 'Ce que j’ai jeté' });
-entrees.push({ cle: 'bureau:dessins', nom: 'Mes dessins', sous: 'Mes dessins et mes créations', prio: -1 });
 
 const nomDe = (cle) => entrees.find((e) => e.cle === cle).nom;
 const echecs = [];
@@ -39,7 +41,7 @@ premier('colorriage', 'interne:coloriages');
 premier('col', 'interne:coloriages');
 premier('bédé', 'interne:bd'); premier('bede', 'interne:bd'); premier('bd', 'interne:bd');
 premier('mincraf', 'logiciel:minecraft'); premier('maincraft', 'logiciel:minecraft');
-premier('dessain', 'bureau:dessins'); premier('desin', 'bureau:dessins');
+premier('dessain', 'interne:galerie'); premier('desin', 'interne:galerie'); premier('galerie', 'interne:galerie');
 premier('muzike', 'site:songmaker'); premier('musik', 'site:songmaker');
 premier('clavié', 'interne:clavier');
 premier('jurnal', 'interne:journal'); premier('journale', 'interne:journal');
@@ -57,6 +59,35 @@ premier('secret', 'interne:journal');
 premier('encyclopedi', 'site:vikidia');
 premier('tapé au clavié', 'interne:clavier');
 premier('calculète', 'logiciel:calculatrice');
+
+// Relecture : chacune doit donner le bon PREMIER résultat.
+['revizion', 'révisions', 'revision', 'réviser', 'table de multiplication', 'leçon'].forEach((q) => premier(q, 'interne:revisions'));
+['exposé', 'expozé'].forEach((q) => premier(q, 'interne:exposes'));
+['ecrire', 'écrir', 'lettre'].forEach((q) => premier(q, 'interne:cahier'));
+['jeu', 'jeux', 'jouer'].forEach((q) => premier(q, 'cat:jeux'));
+['photo', 'foto', 'fotos'].forEach((q) => premier(q, 'interne:photos'));
+['animasion', 'animation', 'dessin animé'].forEach((q) => premier(q, 'interne:animation'));
+['tuxpeint', 'tuxpaint', 'tux'].forEach((q) => premier(q, 'logiciel:tuxpaint'));
+['note', 'musique'].forEach((q) => premier(q, 'site:songmaker'));
+// « écouté » : Mes livres audio (on y écoute) ; Ma radio sert à FABRIQUER une émission, Ma musique passe derrière.
+premier('écouté', 'interne:livresAudio');
+['3 d', '3d', 'troi d', 'trois d'].forEach((q) => premier(q, 'interne:cubes'));
+['matématik', 'mathématiques', 'calcul mental'].forEach((q) => premier(q, 'site:calcul'));
+['1 jour 1 actu', 'actu', 'actualité', 'info'].forEach((q) => premier(q, 'site:unjour'));
+['stiker', 'sticker', 'autocollant'].forEach((q) => premier(q, 'bureau:perso'));
+['word', 'traitement de texte'].forEach((q) => premier(q, 'logiciel:writer'));
+premier('internet expliqué', 'site:vinz');
+
+// Faux positifs : rien de « trouvé », seulement « Tu cherchais peut-être ».
+['youtube', 'caca', 'fortnite'].forEach((q) => { const r = R.chercher(q, entrees); assert.strictEqual(r.trouve, false, `« ${q} » ne trouve rien`); assert.strictEqual(r.titre, 'Tu cherchais peut-être :'); assert.ok(r.apps.length <= 4); });
+// Une requête courte ou une petite faute ne remonte pas tout le menu.
+['bede', 'jouer', 'paint', 'note', 'co', 'jo', 'b', 'd'].forEach((q) => { const n = R.chercher(q, entrees).apps.length; assert.ok(n <= 12, `« ${q} » : ${n} résultats, c’est trop`); });
+assert.ok(R.chercher('bede', entrees).apps.length <= 3, '« bede » : seulement la BD et ce qui en est très proche');
+// La phonétique ne réduit jamais un mot sous trois lettres, en une seule passe des finales.
+assert.strictEqual(R.phonetique('bede'), 'bed'); assert.strictEqual(R.phonetique('jouer'), 'jue'); assert.strictEqual(R.phonetique('note'), 'not');
+assert.strictEqual(R.phonetique('journales'), 'jurnal');
+// Classement : le nom passe devant un mot-clé, qui passe devant la description.
+assert.strictEqual(R.chercher('réviser', entrees).apps[0].cle, 'interne:revisions', 'nom (Je révise) avant description (Mes fiches)');
 
 // Jamais « rien »
 const rien = R.chercher('xqzwv', entrees);

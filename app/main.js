@@ -490,6 +490,35 @@ poser('parent', (req) => { ecrireJson(fichiers().parent, Object.assign({}, req, 
 poser('profil', (p) => { if (p) ecrireJson(FICHIER_PROFIL, p); return lireJson(FICHIER_PROFIL, null); });
 poser('mode', (plein) => { appliquerMode(!!plein); return true; });
 poser('reduire', () => { if (fen && !pleinEcran) fen.minimize(); return true; });
+// La vraie icône d'un logiciel installé (menu Flocon, barre des tâches), lue dans son exécutable.
+// Seulement les logiciels du catalogue et leurs chemins déjà connus : l'interface ne donne qu'un nom (« scratch »),
+// jamais un chemin. Rien n'est lancé. Hors Windows ou exe absent : null (l'interface garde son icône dessinée).
+const LOGICIELS_A_ICONE = ['scratch', 'tuxpaint', 'mypaint', 'krita', 'audacity', 'writer', 'gcompris', 'edge'];
+function exeIncredibox() {
+  const a = CAT.SITES.incredibox && CAT.SITES.incredibox.appli; if (!a || !a.local) return null;
+  const exe = /^Incredibox.*\.exe$/i;
+  try {
+    for (const d of fs.readdirSync(a.local.racine, { withFileTypes: true }).filter((x) => x.isDirectory() && a.local.dossier.test(x.name))) {
+      const dd = path.join(a.local.racine, d.name);
+      const ici = fs.readdirSync(dd, { withFileTypes: true });
+      const f = ici.find((x) => x.isFile() && exe.test(x.name)); if (f) return path.join(dd, f.name);
+      for (const s2 of ici.filter((x) => x.isDirectory())) { const g = fs.readdirSync(path.join(dd, s2.name), { withFileTypes: true }).find((x) => x.isFile() && exe.test(x.name)); if (g) return path.join(dd, s2.name, g.name); }
+    }
+  } catch (e) { /* pas de copie locale */ }
+  return null;
+}
+const cacheIcones = {};
+poser('iconeLogiciel', async (ref) => {
+  if (process.platform !== 'win32' || typeof ref !== 'string') return null;
+  if (ref in cacheIcones) return cacheIcones[ref];
+  let exe = null;
+  if (ref === 'incredibox') exe = exeIncredibox();
+  else if (LOGICIELS_A_ICONE.includes(ref) && CAT.LOGICIELS[ref]) exe = (CAT.LOGICIELS[ref].chemins || []).map(developper).find((c) => /\.exe$/i.test(c) && fs.existsSync(c)) || null;
+  let url = null;
+  if (exe) { try { const im = await app.getFileIcon(exe, { size: 'large' }); if (im && !im.isEmpty()) url = im.toDataURL(); } catch (e) { /* icône illisible */ } }
+  cacheIcones[ref] = url;
+  return url;
+});
 poser('lancer', async (t) => {
   if (t.type === 'logiciel') return lancerLogiciel(t.ref);
   if (t.type === 'jeu') { await shell.openExternal('steam://rungameid/' + encodeURIComponent(t.ref)); return { ok: true }; }

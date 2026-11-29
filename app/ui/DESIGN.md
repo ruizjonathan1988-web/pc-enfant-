@@ -46,14 +46,24 @@ Depuis la version « vrai bureau », Flocon ressemble à Windows 11, en plus gra
 - **Police** : Nunito (700, 800, 900) pour tout le bureau (icônes, barre des tâches, menu, bulle du compagnon) ;
   Patrick Hand pour les pense-bêtes. Les outils gardent Jakarta et Outfit.
 - **Accent** : `--accent` est posé sur `.bureau-flocon` à partir du choix de l'enfant (Personnaliser → Couleur,
-  six teintes `TEINTES`) ; par défaut `#C9573A`, et `#28415C` (plus sobre) à partir du niveau 3 du permis.
+  six teintes `TEINTES`) ; par défaut `#AD4A30` (terracotta), et `#28415C` (plus sobre) à partir du niveau 3 du permis.
+  Chaque teinte donne au moins 4,5:1 en texte blanc sur l'accent ET en accent sur la crème/l'ivoire du bureau
+  (`tests/contrastes.test.js`, qui vérifie aussi l'étiquette des icônes, le badge « Nouveau » et le pense-bête).
+  Les anciennes teintes trop claires d'un profil sont remplacées à la lecture (`TEINTES_ANCIENNES`).
+- **Tailles de texte** : rien sous 14 px sur le bureau (`--t-xs` et `--t-s` valent 14 px dans `.bureau-flocon`) ;
+  les outils, dans leur fenêtre, gardent leurs tailles d'avant. Cibles : boutons d'au moins 44 px (croix du
+  pense-bête 40 px, « Toutes les applis » 40 px de haut).
   `--accent-pale` en est dérivé (`color-mix`). Les outils l'utilisent comme avant, sauf ceux qui ont leur propre accent.
 - **Variables propres au bureau** : `--barre` (76 px, hauteur de la barre des tâches), `--verre-bureau`,
   `--encre-bureau`, `--ligne`, `--ivoire`, `--creme` (couleurs « papier » de la maquette).
-- **Fond d'écran** : `img/bureau/fonds/*.jpg`, posé en `center top/auto calc(100% - 76px)` sur `#F8F3E8`
-  (le fond s'arrête au-dessus de la barre). Un dessin de « Mes créations » peut aussi servir de fond.
-- **Icônes dessinées** : `img/bureau/icones/*.webp` (192 px, sans carré autour), associées aux tuiles par
-  `ICONES_DESSINEES` (clé `type:ref`). Les autres tuiles gardent leur carré coloré et leur pictogramme au trait.
+- **Fond d'écran** (`prefs().fond`) : un paysage `img/bureau/fonds/*.jpg` (`renard`, `phoque`, `pingouin`), posé en
+  `center top/auto calc(100% - 76px)` sur `#F8F3E8` ; un monde de l'atelier (`t:<id>`, dessiné par `fonds.js` en SVG) ;
+  sa photo (`photo`, choisie par « Mettre une de mes photos ») ; un dessin de « Mes créations » (`d:<url>`).
+  Le monde choisi à l'étape « Choisis ton monde » de l'atelier devient le fond du bureau.
+- **Icônes dessinées** : `img/bureau/icones/*.webp` (192 px, sans carré autour, WebP qualité 88), associées aux tuiles
+  par `ICONES_DESSINEES` (clé `type:ref`). Les vrais logiciels installés (Scratch, Tux Paint, MyPaint, Krita, Audacity,
+  Writer, GCompris, Edge, Incredibox) montrent leur vraie icône, lue dans l'exécutable par main.js (canal
+  `iconeLogiciel`, seulement les chemins du catalogue) ; à défaut, leur carré coloré et leur pictogramme au trait.
 - **Compagnons du bureau** : `img/bureau/compagnons/<id>-<n>.webp`, poses 1 salut, 2 lit, 3 réfléchit, 4 bravo,
   5 bâille, 6 montre, 7 attend, 8 au revoir (le pingouin n'a que les six premières).
 
@@ -70,7 +80,17 @@ Depuis la version « vrai bureau », Flocon ressemble à Windows 11, en plus gra
   elle est au premier plan, sinon un aperçu (capture) la remplace.
 - `.explo` (`nav`, `.explo-adresse`, `.explo-grille` > `.fic`, `.explo-voir`, `.explo-vide`) : l'explorateur
   « Mes dessins » et la corbeille (`explorateur.js`).
-- `.reprendre`, `.postit`, `.auto` (autocollant), `.bulle-compa`.
+- `.reprendre`, `.postit` (quatre au plus : le cinquième est refusé par le compagnon, sauf s'il en remplace un vide ;
+  la croix laisse « Annuler » 6 secondes, `.postit-annuler`), `.auto` (autocollant), `.bulle-compa` (elle se pousse
+  à droite des icônes du bas pour ne pas les cacher).
+- **Menu Flocon** : il s'ajoute au bureau sans `render()` (`majMenu`) : l'outil ouvert garde son dessin, son
+  défilement et son focus. L'intention d'accueil (« Je viens créer, jouer… ») l'ouvre sur la catégorie qui va avec.
+  Catégories : Mes photos dans « Je crée » (on les prend soi-même), Ma musique et Mes films dans « Je joue » (les
+  loisirs) ; l'envie « Mes photos et ma musique » fait passer les deux devant.
+- **Barre des tâches** : les épinglées prennent la place qui reste au centre (`placesBarre`), les applis ouvertes
+  ont toujours leur icône ; sous 1100 px, « Il te reste » disparaît (reste « 45 min »).
+- **Un seul retour** : dans une fenêtre, un outil simple (`OUTILS_SIMPLES`, app.js) n'affiche pas son « ‹ » quand il
+  fermerait l'outil (la barre de titre a « Fermer ») ; il le garde pour revenir en arrière à l'intérieur.
 
 ### Les fenêtres (`fenetres.js`)
 
@@ -95,10 +115,15 @@ Depuis la version « vrai bureau », Flocon ressemble à Windows 11, en plus gra
 `[data-a="menuCat"]`, `[data-a="tuile"][data-k]` (+ `.n`), `[data-ico]`, `[data-ouvrir]`, `[data-deplacer]`, `.case-libre`,
 `[data-ctx]`, `[data-a="fermerOutil"]` (aussi le Fermer de chaque fenêtre, avec `data-id`), `.fen[data-k]`, `.fen[data-type="explo"]`,
 `[data-a="fenReduire|fenAgrandir"]`, `.poignee`, `.contenu.garee`, `[data-a="exploLieu|exploOuvrir|exploJeter|exploRemettre|exploRetour"]`, `.explo-adresse`, `[data-a="jaiFini"]`, `[data-a="bComp|bFond|bTeinte|bTaille|bAuto"]`,
-`[data-in="nomCompaBureau"]`, `.bulle-compa`, `.chut`.
+`[data-in="nomCompaBureau"]`, `.bulle-compa`, `.chut`, `.postit [data-pdel]`, `[data-pannuler]`, `[data-a="photoFond"]`,
+`[data-k="cat:jeux"]`.
 
 ### Recherche
 
 La recherche du menu est dans `app/lib/recherche.js` (sans interface, testée par `tests/recherche.test.js`) :
 normalisation, phonétique française simplifiée, distance tolérante, mots-clés par appli (`MOTS_CLES`), jamais « rien ».
+Classement : un mot du nom passe devant un mot-clé (+0,15), qui passe devant la description (+0,3) ; un mot entier
+devant un début de mot. Les finales muettes ne sont ôtées qu'une fois et jamais sous 3 lettres. Seuls les résultats
+proches du premier sont montrés (12 au plus). Sans résultat « trouvé », Entrée n'ouvre rien. « Mes jeux » (`cat:jeux`)
+ouvre la catégorie « Je joue ».
 Pour qu'une appli se trouve avec les mots d'une enfant, ajouter des mots à `MOTS_CLES` et un exemple au test.

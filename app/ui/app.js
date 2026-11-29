@@ -351,7 +351,15 @@ async function chargerAujourdhui() {
 }
 
 // ---------- vues internes ----------
-function entete(titre, extra) { return `<div class="entete"><button class="retour" data-a="fermerVue" aria-label="Retour">‹</button><h2>${esc(titre)}</h2>${extra || ''}</div>`; }
+// Dans une fenêtre du bureau, la barre de titre a déjà « Fermer » : l'outil n'ajoute son « ‹ » que pour revenir
+// en arrière à l'intérieur (un texte → la liste du cahier). Seulement pour les outils simples, dont tout l'état
+// est dans S.vue (ceux qui ont leurs propres étapes, comme la BD ou les coloriages, gardent toujours leur « ‹ »).
+const OUTILS_SIMPLES = ['permis', 'semaine', 'agenda', 'idee', 'projet', 'exposes', 'cahier', 'fiches', 'ecrans', 'pourquoi', 'carnetLecture', 'journal', 'photos', 'musique', 'livresAudio', 'films', 'minuteur', 'dossiers', 'perso'];
+function retourFermerait() {
+  const v = S.vue; if (S.ecran !== 'bureau' || !v || !OUTILS_SIMPLES.includes(v.ref)) return false;
+  return !((v.fichier && (v.ref === 'cahier' || v.ref === 'exposes')) || (v.id && (v.ref === 'fiches' || v.ref === 'ecrans')));
+}
+function entete(titre, extra) { return `<div class="entete">${retourFermerait() ? '' : '<button class="retour" data-a="fermerVue" aria-label="Retour">‹</button>'}<h2>${esc(titre)}</h2>${extra || ''}</div>`; }
 
 function vueInterne() {
   const v = S.vue;
@@ -455,7 +463,7 @@ function vueCahier() {
 function sauverTexte() {
   const x = (S.docs.textes || []).find((e) => e.fichier === S.vue.fichier); if (!x) return;
   x.modifie = new Date().toISOString();
-  const { fichier, ...c } = x; sauverPlusTard(() => F.ecrireDoc('textes', fichier, c));
+  const { fichier, ...c } = x; sauverPlusTard(() => F.ecrireDoc('textes', fichier, c), 'textes:' + fichier);
 }
 
 function vueExposes() {
@@ -769,11 +777,20 @@ function sauverToile(id) {
 // ======================================================================
 async function chargerDoc(nom, fichier, defaut) { const d = await F.lireDoc('carnets', fichier); S.docs[nom] = d || defaut; }
 async function ecrireCarnet(nom, fichier) { await F.ecrireDoc('carnets', fichier, S.docs[nom]); }
-let minuterieSauver = null;
-function sauverPlusTard(fn) { clearTimeout(minuterieSauver); minuterieSauver = setTimeout(fn, 600); }
+// Une minuterie par document (clé « textes:t1.json », « profil »…) : passer d'un texte ou d'un outil à l'autre
+// n'annule jamais l'enregistrement du premier. sauverToutDeSuite() les vide toutes (changement de fenêtre).
+const enAttente = new Map();
+function sauverPlusTard(fn, cle) {
+  const k = cle || 'autre'; const x = enAttente.get(k); if (x) clearTimeout(x.t);
+  enAttente.set(k, { fn, t: setTimeout(() => { enAttente.delete(k); fn(); }, 600) });
+}
+function sauverToutDeSuite() {
+  const l = [...enAttente.values()]; enAttente.clear();
+  return Promise.all(l.map((x) => { clearTimeout(x.t); try { return Promise.resolve(x.fn()).catch(() => null); } catch (e) { return null; } }));
+}
 // Avant d'imprimer : on n'attend pas la minuterie, on enregistre tout de suite.
 async function sauverTexteMaintenant() {
-  clearTimeout(minuterieSauver);
+  const x0 = (S.docs.textes || []).find((e) => e.fichier === S.vue.fichier); if (x0) { const a = enAttente.get('textes:' + x0.fichier); if (a) { clearTimeout(a.t); enAttente.delete('textes:' + x0.fichier); } }
   const x = (S.docs.textes || []).find((e) => e.fichier === S.vue.fichier); if (!x) return;
   const { fichier, ...c } = x; await F.ecrireDoc('textes', fichier, c);
 }
@@ -884,6 +901,8 @@ async function commencer() {
   await F.mode(false);
   S.bulle = null; S.conseil = 0;
   if (vers[1]) await ouvrirVue(vers[1]); else render();
+  // « Je viens jouer », « créer »… : le menu s'ouvre sur la catégorie qui correspond.
+  if (!vers[1] && a.intention && typeof INTENTION_VERS_CAT !== 'undefined' && INTENTION_VERS_CAT[a.intention]) ouvrirMenu(INTENTION_VERS_CAT[a.intention]);
   dire(a.libre.trim() ? 'Aujourd’hui, tu viens pour : ' + a.libre.trim() + '. Bonne séance !' : 'Bienvenue ! Bonne séance, ' + prenom() + '.');
   $('#mascotte').innerHTML = vueMascotte();
 }
@@ -926,9 +945,10 @@ const A = {
     if (!S.profil.compagnon.nom || S.profil.compagnon.nom === ancien.idee) S.profil.compagnon.nom = (COMPAGNONS[d.id] || {}).idee || S.profil.compagnon.nom;
     S.profil.compagnon.id = d.id; sauverProfil(); render();
   },
-  choisirTheme: (d) => { S.profil.theme = d.id; S.profil.photoFond = null; appliquerFond(); sauverProfil(); render(); if (S.ecran === 'bureau') dire('Bienvenue dans le monde ' + (FONDS.THEMES.find((t) => t.id === d.id) || {}).nom + ' !'); },
-  photoFond: async () => { const u = await F.choisirFond(); if (u) { S.profil.photoFond = u; appliquerFond(); await sauverProfil(); render(); } },
-  sansPhoto: async () => { S.profil.photoFond = null; appliquerFond(); await sauverProfil(); render(); },
+  choisirTheme: (d) => { S.profil.theme = d.id; S.profil.photoFond = null; if (typeof prefs === 'function') prefs().fond = 't:' + d.id; appliquerFond(); sauverProfil(); render(); if (S.ecran === 'bureau') dire('Bienvenue dans le monde ' + (FONDS.THEMES.find((t) => t.id === d.id) || {}).nom + ' !'); },
+  // Sa photo : fond de l'atelier et du bureau (« photo », bureau.js).
+  photoFond: async () => { const u = await F.choisirFond(); if (typeof u === 'string' && u) { S.profil.photoFond = u; if (typeof prefs === 'function') prefs().fond = 'photo'; appliquerFond(); await sauverProfil(); render(); if (S.ecran === 'bureau') { dire('Ta photo est en fond d’écran !'); $('#mascotte').innerHTML = vueMascotte(); } } },
+  sansPhoto: async () => { S.profil.photoFond = null; if (typeof prefs === 'function' && prefs().fond === 'photo') prefs().fond = 't:' + (S.profil.theme || 'saisons'); appliquerFond(); await sauverProfil(); render(); },
   couleur: (d) => { S.crayon.couleur = d.c; document.querySelectorAll('.couleurs button').forEach((b) => b.classList.toggle('on', b.dataset.c === d.c)); },
   taille: (d) => { S.crayon.taille = Number(d.t); render(); },
   effacerToile: (d) => { const c = document.getElementById(d.id); const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); if (S.ecran === 'atelier') { S.profil.avatar = null; sauverProfil(); } else S.portraitBrouillon = null; },
@@ -1147,15 +1167,15 @@ const A = {
 const SAISIES = {
   prenom: (v) => { S.profil.prenom = v; majBouton(!!v.trim()); },
   nomCompa: (v) => { S.profil.compagnon.nom = v; majBouton(!!v.trim()); },
-  nomCompaStyle: (v) => { S.profil.compagnon.nom = v; sauverPlusTard(sauverProfil); },
+  nomCompaStyle: (v) => { S.profil.compagnon.nom = v; sauverPlusTard(sauverProfil, 'profil'); },
   libre: (v) => { S.accueil.libre = v; majBouton(!!(S.accueil.intention || v.trim())); },
   nouveauSujet: (v) => { S.vue.sujet = v; }, nouveauQuand: (v) => { S.vue.quand = v; },
   nouveauTexte: (v) => { S.vue.titre = v; },
   texteTitre: (v) => { const x = S.docs.textes.find((e) => e.fichier === S.vue.fichier); x.titre = v; sauverTexte(); },
   texteCorps: (v) => { const x = S.docs.textes.find((e) => e.fichier === S.vue.fichier); x.texte = v; sauverTexte(); const n = String(v).trim().split(/\s+/).filter(Boolean).length; const et = document.querySelector('.cahier .entete .etiquette'); if (et) et.textContent = n + ' mot' + (n > 1 ? 's' : ''); },
-  noteExpose: (v) => { const x = S.docs.exposes.find((e) => e.fichier === S.vue.fichier); const i = S.vue.etape; x.etapes[i] = Object.assign({}, x.etapes[i], { notes: v }); sauverPlusTard(() => { const { fichier, ...c } = x; F.ecrireDoc('exposes', fichier, c); }); },
+  noteExpose: (v) => { const x = S.docs.exposes.find((e) => e.fichier === S.vue.fichier); const i = S.vue.etape; x.etapes[i] = Object.assign({}, x.etapes[i], { notes: v }); sauverPlusTard(() => { const { fichier, ...c } = x; return F.ecrireDoc('exposes', fichier, c); }, 'exposes:' + x.fichier); },
   nouvelleQuestion: (v) => { S.vue.q = v; },
-  reponse: (v, el) => { S.docs.pourquoi.questions[Number(el.dataset.i)].r = v; sauverPlusTard(() => ecrireCarnet('pourquoi', 'grand-pourquoi.json')); },
+  reponse: (v, el) => { S.docs.pourquoi.questions[Number(el.dataset.i)].r = v; sauverPlusTard(() => ecrireCarnet('pourquoi', 'grand-pourquoi.json'), 'pourquoi'); },
   livreTitre: (v) => { S.vue.n = Object.assign({}, S.vue.n, { titre: v }); }, livreAuteur: (v) => { S.vue.n = Object.assign({}, S.vue.n, { auteur: v }); }, livreAvis: (v) => { S.vue.n = Object.assign({}, S.vue.n, { avis: v }); },
   pageJournal: (v) => { S.vue.texte = v; },
   fierteTexte: (v) => { S.fin.texte = v; },
