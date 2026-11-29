@@ -1170,13 +1170,11 @@ const A = {
     const depart = v.depart || {};
     ['niveau', 'jetonsSemaine', 'maxParSeance', 'jeux', 'sites', 'interdits', 'plages'].forEach((k) => { if (k in depart && JSON.stringify(depart[k]) === JSON.stringify(ch[k])) delete ch[k]; });
     await F.parent({ pin: v.pin, changements: ch });
-    // En attendant le gardien, l'interface montre déjà les nouvelles valeurs.
-    const ancienNiveau = niveau();
-    ['niveau', 'jetonsSemaine', 'maxParSeance', 'jeux', 'interdits', 'plages'].forEach((k) => { if (k in ch) S.config[k] = ch[k]; });
+    // En attendant le gardien, l'interface montre déjà les nouvelles valeurs. Sauf le niveau : c'est sonder() qui le
+    // voit changer quand le gardien l'a appliqué, et applique alors les règles du permis (changementNiveau) une seule
+    // fois, sans aller-retour entre l'ancien et le nouveau niveau.
+    ['jetonsSemaine', 'maxParSeance', 'jeux', 'interdits', 'plages'].forEach((k) => { if (k in ch) S.config[k] = ch[k]; });
     if ('sites' in ch) S.config.sites = Array.from(new Set((S.config.sites || []).filter((d) => D.catalogue && Object.values(D.catalogue.SITES).some((x) => x.domaines.includes(d))).concat(ch.sites)));
-    // Le niveau est déjà changé ici : sonder() ne verra plus la différence, les règles du permis s'appliquent maintenant
-    // (un niveau qui baisse range les fenêtres en trop dans la barre).
-    if (niveau() !== ancienNiveau && typeof changementNiveau === 'function') await changementNiveau(ancienNiveau, niveau());
     S.voile = null; render(); toast('C’est noté : les réglages s’appliquent dans la minute.', 6000);
   }
 };
