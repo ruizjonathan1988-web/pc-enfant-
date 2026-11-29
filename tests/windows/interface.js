@@ -47,7 +47,7 @@ async function etape(nom, fn) {
     resultats.push({ nom, ok: false, detail: e.message.split('\n')[0] }); console.log('ÉCHEC : ' + e.message.split('\n')[0]);
     try { await page.screenshot({ path: path.join(CAPTURES, String(++numero).padStart(2, '0') + ' ÉCHEC ' + nom.replace(/[^\p{L}\p{N} '-]/gu, '') + '.png') }); } catch (e2) { /* rien */ }
     // Revenir au bureau pour que l'échec d'une étape ne fasse pas échouer les suivantes.
-    try { await page.evaluate(() => { document.querySelectorAll('#film-dessin').forEach((z) => z.remove()); for (let k = 0; k < 6 && S.vue; k++) A.fermerVue(); }); await pause(300); } catch (e2) { /* rien */ }
+    try { await page.evaluate(() => { document.querySelectorAll('#film-dessin').forEach((z) => z.remove()); if (typeof fermerMenu === 'function') fermerMenu(); for (let k = 0; k < 6 && S.vue; k++) A.fermerVue(); }); await pause(300); } catch (e2) { /* rien */ }
     return;
   }
   try { await page.screenshot({ path: path.join(CAPTURES, String(++numero).padStart(2, '0') + ' ' + nom.replace(/[^\p{L}\p{N} '-]/gu, '') + '.png') }); } catch (e) { /* rien */ }
@@ -55,10 +55,29 @@ async function etape(nom, fn) {
 const docs = (d) => path.join(os.homedir(), 'Documents', d);
 const creationsAvec = (re) => fs.readdirSync(docs('Mes créations')).filter((f) => re.test(f));
 const clic = (sel) => page.locator(sel).first().click();
-const tuile = (texte) => page.locator('[data-a="tuile"]', { hasText: texte }).first().click();
+// Le bureau : les outils s'ouvrent par le menu Flocon (bouton flocon de la barre des tâches), rangés en catégories.
+// « rubrique » choisit la catégorie (au niveau 3, le menu compact montre « Toutes les applis »), « tuile » clique
+// sur la première appli dont le nom commence par ce texte (et la cherche dans « Tout » si elle est ailleurs).
+const ouvrirMenuFlocon = async () => { if (!(await page.locator('#menu').count())) await clic('#demarrer'); await page.waitForSelector('#menu'); };
+const CATEGORIES = { 'Tout': 'tout', 'Je crée': 'creer', 'J’écris': 'ecrire', 'Mes lectures': 'lire', 'Je lis': 'lire', 'Je découvre': 'decouvrir', 'J’apprends': 'apprendre', 'Mes jeux': 'jeux', 'Je joue': 'jeux', 'Photos et musique': 'jeux', 'Mes outils': 'outils' };
+const toutesLesApplis = async () => { if (await page.locator('#menu.compact').count()) { if (!(await page.locator('#m-tous.on').count())) await clic('#m-tous'); return true; } return false; };
+const carte = (texte) => page.locator('#m-apps [data-a="tuile"]').filter({ has: page.locator('.n', { hasText: new RegExp('^' + texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }) }).first();
+async function tuile(texte) {
+  await ouvrirMenuFlocon();
+  if (!(await carte(texte).count()) && !(await toutesLesApplis())) await clic('#menu [data-a="menuCat"][data-id="tout"]');
+  await carte(texte).click();
+}
+// « J'ai fini » : dans la barre des tâches au niveau 1, sinon dans le menu Flocon.
+async function jaiFini() { if (!(await page.locator('[data-a="jaiFini"]:visible').count())) await ouvrirMenuFlocon(); await clic('[data-a="jaiFini"]:visible'); }
+const profil = () => lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json'));
 // Mode découverte : les options avancées sont repliées derrière « Plus d'outils » ; le robot l'ouvre avant de s'en servir.
 const plusOutils = async (cle) => { const b = page.locator(`[data-a="outilsPlus"][data-k="${cle}"]`).first(); await b.waitFor(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); await page.waitForSelector(`[data-a="outilsPlus"][data-k="${cle}"][aria-expanded="true"]`); };
-const rubrique = (texte) => page.locator('[data-a="rubrique"]', { hasText: texte }).first().click();
+async function rubrique(texte) {
+  if (texte === 'Mon style') { await tuile('Personnaliser'); await page.waitForSelector('[data-a="espaceParent"]'); return; } // l'ancien « Mon style » est dans Personnaliser
+  await ouvrirMenuFlocon();
+  if (await toutesLesApplis()) return;
+  await clic(`#menu [data-a="menuCat"][data-id="${CATEGORIES[texte]}"]`);
+}
 async function code(pin) { for (const k of pin) await clic(`[data-a="pin"][data-k="${k}"]`); }
 async function dessiner(sel) {
   const b = await page.locator(sel).boundingBox();
@@ -81,7 +100,7 @@ async function lancer() {
   page = await appli.firstWindow();
   erreursPage = [];
   page.on('pageerror', (e) => erreursPage.push(e.message));
-  await page.waitForSelector('.carte, .fenetre', { timeout: 30000 });
+  await page.waitForSelector('.carte, .bureau-flocon', { timeout: 30000 });
 }
 async function fermer() { await toutFermer(); }
 const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = BrowserWindow.getAllWindows()[0]; return { kiosk: w.isKiosk(), b: w.getBounds(), zone: screen.getPrimaryDisplay().workArea, ecran: screen.getPrimaryDisplay().bounds }; });
@@ -122,7 +141,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(await page.locator('[data-a="commencer"]').isDisabled(), 'il faut une intention');
     await clic('[data-a="intention"][data-id="creer"]');
     await clic('[data-a="commencer"]');
-    await page.waitForSelector('.fenetre');
+    await page.waitForSelector('.bureau-flocon');
   });
   await etape('Le gardien ouvre la séance et prend les jetons', async () => {
     tic();
@@ -137,11 +156,108 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(!f.kiosk, 'plus en plein écran');
     assert.deepStrictEqual(f.b, f.zone, `fenêtre = zone de travail (barre des tâches visible) : ${JSON.stringify(f.b)} pour ${JSON.stringify(f.zone)}`);
   });
-  await etape('Bureau : les neuf rubriques s’ouvrent', async () => {
-    const n = await page.locator('[data-a="rubrique"]').count();
-    assert.strictEqual(n, 9);
-    for (let i = 0; i < n; i++) { await page.locator('[data-a="rubrique"]').nth(i).click(); await page.waitForSelector('.contenu'); }
-    assert.strictEqual(await page.locator('[data-a="rubrique"]').first().textContent(), 'Mes lectures', 'son envie « lire » passe en premier');
+  await etape('Menu Flocon : les catégories s’ouvrent, ses envies d’abord', async () => {
+    await ouvrirMenuFlocon();
+    const n = await page.locator('#menu [data-a="menuCat"]').count();
+    assert.strictEqual(n, 8, '« Tout » et sept catégories');
+    for (let i = 0; i < n; i++) { await page.locator('#menu [data-a="menuCat"]').nth(i).click(); assert.ok(await page.locator('#m-apps [data-a="tuile"]').count() > 0, 'des applis dans chaque catégorie'); }
+    const ids = await page.$$eval('#menu [data-a="menuCat"]', (l) => l.map((b) => b.dataset.id));
+    assert.strictEqual(ids[0], 'tout');
+    assert.strictEqual(ids[1], 'lire', 'son envie « lire » passe en premier');
+    assert.strictEqual((await page.textContent('#menu [data-a="menuCat"][data-id="lire"]')).trim(), 'Je lis');
+  });
+  await etape('Menu Flocon : toutes les tuiles des rubriques y sont, les masquées restent masquées', async () => {
+    await clic('#menu [data-a="menuCat"][data-id="tout"]');
+    const r = await page.evaluate(() => {
+      const cles = new Set([...document.querySelectorAll('#m-apps [data-a="tuile"]')].map((b) => b.dataset.k));
+      const attendues = D.catalogue.RUBRIQUES.filter((x) => x.id !== 'style').flatMap((x) => tuilesRubrique(x)).map((t) => t.type + ':' + t.ref);
+      return { manquent: attendues.filter((k) => !cles.has(k)), krita: cles.has('logiciel:krita'), cubes: cles.has('interne:cubes'), mc: cles.has('logiciel:minecraft') };
+    });
+    assert.deepStrictEqual(r.manquent, [], 'aucune tuile inaccessible');
+    assert.ok(!r.krita && !r.cubes, 'les tuiles des niveaux suivants restent cachées au niveau 1');
+    assert.ok(r.mc, 'Minecraft dans « Je joue »');
+    await page.keyboard.press('Escape'); await page.waitForSelector('#menu', { state: 'detached' });
+  });
+  await etape('Bureau : icônes, sélection, « Ouvrir », double-clic, retour au bureau', async () => {
+    await page.waitForSelector('#bureau-icones [data-ico="bd"]');
+    assert.strictEqual(await page.locator('#bureau-icones [data-ico]').count(), 6, 'six icônes (l’Atelier 3D arrive au niveau 2)');
+    await clic('[data-ico="bd"]'); await page.waitForSelector('[data-ico="bd"].sel');
+    await clic('[data-ouvrir="bd"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'bd');
+    await page.waitForSelector('#taches-centre .tb.actif[data-k="interne:bd"]');
+    await clic('[data-a="fermerOutil"]'); await page.waitForFunction(() => !S.vue);
+    await page.dblclick('[data-ico="colo"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'coloriages');
+    await clic('[data-a="fermerOutil"]'); await page.waitForFunction(() => !S.vue);
+    await clic('#taches-centre [data-k="interne:animation"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'animation');
+    await clic('[data-a="fermerOutil"]'); await page.waitForFunction(() => !S.vue);
+  });
+  await etape('Bureau : déplacer une icône (bouton « Déplacer » puis glisser), gardé dans son profil', async () => {
+    await clic('[data-ico="mains"]'); await clic('[data-deplacer="mains"]'); await page.waitForSelector('.case-libre');
+    const c = await page.getAttribute('.case-libre >> nth=0', 'data-case');
+    await clic(`.case-libre[data-case="${c}"]`); await pause(1000);
+    assert.deepStrictEqual(profil().bureau.icones.mains, c.split(',').map(Number), 'nouvelle place enregistrée');
+    const b = await page.locator('[data-ico="bd"]').boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + 40); await page.mouse.down();
+    await page.mouse.move(16 + 160 + 75, 16 + 2 * 160 + 60, { steps: 10 }); await page.mouse.up(); await pause(1000);
+    assert.deepStrictEqual(profil().bureau.icones.bd, [1, 2], 'Ma BD glissée en colonne 2, ligne 3');
+  });
+  await etape('Bureau : clic droit, pense-bête écrit et gardé, icônes rangées', async () => {
+    await page.click('#bureau-zone', { button: 'right', position: { x: 560, y: 420 } });
+    await page.waitForSelector('.menu-ctx [data-ctx="perso"]'); await page.waitForSelector('.menu-ctx [data-ctx="ranger"]');
+    await clic('.menu-ctx [data-ctx="postit"]');
+    await page.waitForSelector('#bureau-droite textarea'); await page.locator('#bureau-droite textarea').last().fill('Ranger mes feutres'); await pause(1200);
+    assert.ok(profil().bureau.postits.some((x) => x.libre === 'Ranger mes feutres'), 'pense-bête enregistré');
+    await page.click('#bureau-zone', { button: 'right', position: { x: 560, y: 420 } }); await clic('.menu-ctx [data-ctx="ranger"]'); await pause(1000);
+    const ic = profil().bureau.icones; assert.deepStrictEqual(ic.dessins, [0, 0], 'rangées en colonnes depuis le coin');
+  });
+  await etape('Menu Flocon (niveau 1) : « Bonjour » avec son prénom, l’idée du jour en pense-bête', async () => {
+    await ouvrirMenuFlocon();
+    await page.waitForSelector('#menu h2:has-text("Bonjour Testine")');
+    assert.ok(!(await page.textContent('#menu')).includes('Brune'), 'jamais « Brune » en dur');
+    assert.strictEqual(await page.locator('#menu.compact').count(), 0, 'pas le menu compact au niveau 1');
+    assert.ok(await page.locator('#menu .mbas [data-a="jaiFini"]').count() && await page.locator('.taches [data-a="jaiFini"]').count(), '« J’ai fini » dans le menu et dans la barre au niveau 1');
+    await clic('[data-a="ideePenseBete"]'); await page.waitForSelector('#menu', { state: 'detached' });
+    await page.waitForSelector('.postit:has-text("L’idée du jour")');
+  });
+  await etape('Recherche : une faute d’orthographe, le premier résultat, Entrée l’ouvre', async () => {
+    await clic('#loupe'); await page.waitForSelector('#q');
+    await page.fill('#q', 'kolorillage');
+    await page.waitForSelector('#m-apps .app.premier .n:has-text("Coloriages")');
+    assert.strictEqual(await page.textContent('#m-titre'), 'Tu cherchais peut-être :');
+    await page.press('#q', 'Enter'); await page.waitForFunction(() => S.vue && S.vue.ref === 'coloriages');
+    await clic('[data-a="fermerOutil"]'); await page.waitForFunction(() => !S.vue);
+    await clic('#loupe'); await page.fill('#q', 'xqzwv');
+    await page.waitForFunction(() => document.querySelectorAll('#m-apps [data-a="tuile"]').length === 4);
+    assert.strictEqual(await page.textContent('#m-titre'), 'Tu cherchais peut-être :', 'jamais « rien »');
+    assert.match(await page.getAttribute('#m-compa', 'src'), /-3\.webp$/, 'le compagnon réfléchit');
+    await page.keyboard.press('Escape'); await page.waitForSelector('#menu', { state: 'detached' });
+  });
+  await etape('Personnaliser : compagnon, nom, fond, couleur, taille, autocollant, relus après redémarrage', async () => {
+    await page.click('#bureau-zone', { button: 'right', position: { x: 560, y: 420 } }); await clic('.menu-ctx [data-ctx="perso"]');
+    await page.waitForSelector('[data-a="bComp"][data-id="phoque"]');
+    assert.strictEqual(await page.locator('[data-a="bComp"]').count(), 4, 'panda roux, renard blanc, phoque, pingouin');
+    assert.ok(await page.locator('[data-a="bComp"][data-id="renard"].on').count(), 'le renard polaire de l’atelier devient le renard blanc');
+    await clic('[data-a="bComp"][data-id="phoque"]');
+    await page.fill('[data-in="nomCompaBureau"]', 'Galet');
+    await clic('[data-a="bFond"][data-f="pingouin"]'); await clic('[data-a="bTeinte"][data-t="#2867A8"]'); await clic('[data-a="bTaille"][data-t="m"]'); await clic('[data-a="bAuto"][data-img="moka-03"]');
+    await pause(1200);
+    const b = profil().bureau;
+    assert.strictEqual(b.compagnon, 'phoque'); assert.strictEqual(b.noms.phoque, 'Galet'); assert.strictEqual(b.fond, 'pingouin');
+    assert.strictEqual(b.accent, '#2867A8'); assert.strictEqual(b.taille, 'm'); assert.strictEqual(b.autos.length, 1);
+    // La vue redémarre : le profil est relu depuis le disque.
+    await page.evaluate(async () => { await fermerOutil(); S.profil = Object.assign(profilParDefaut(), await F.profil()); render(); });
+    assert.ok((await page.textContent('#pied')).includes('Galet'), 'son nom dans la barre des tâches');
+    assert.match(await page.getAttribute('#pied img', 'src'), /phoque-\d\.webp$/);
+    const st = await page.getAttribute('#ecran-bureau', 'style');
+    assert.ok(st.includes('pingouin.jpg') && st.includes('#2867A8'), 'fond et couleur relus : ' + st);
+    assert.strictEqual(await page.locator('#bureau-icones .auto').count(), 1, 'autocollant collé');
+  });
+  await etape('Compagnon : sa bulle avec sa pose, « Chut » le fait taire', async () => {
+    await clic('#pied'); await page.waitForSelector('.bulle-compa');
+    assert.match(await page.getAttribute('.bulle-compa img', 'src'), /phoque-\d\.webp$/);
+    assert.ok((await page.textContent('.bulle-compa')).includes('Galet'));
+    await clic('.bulle-compa .chut'); await page.waitForSelector('.bulle-compa', { state: 'detached' });
+    await pause(800); assert.strictEqual(profil().floconVisible, false);
+    await clic('#pied'); await page.waitForSelector('.bulle-compa'); await pause(800); assert.strictEqual(profil().floconVisible, true);
   });
   await etape('Exposé : créer, écrire, cocher, document Word', async () => {
     await rubrique('J’apprends'); await tuile('Mes exposés');
@@ -201,21 +317,21 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('text=C’était la dernière');
     await clic('[data-a="fermerVue"]');
   });
-  await etape('Aujourd’hui : une idée, la dernière création et les cartes à revoir, en haut de la première rubrique', async () => {
+  await etape('Aujourd’hui : une idée, la dernière création et les cartes à revoir, en haut du menu Flocon', async () => {
     await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 120; c.height = 90; c.getContext('2d').fillRect(0, 0, 60, 45); const b = await new Promise((ok) => c.toBlob(ok)); await F.creationPhoto('Mon carré', new Uint8Array(await b.arrayBuffer()), 'png'); });
-    await page.evaluate(() => { S.vue = null; S.rubrique = ordreRubriques()[0].id; S.auj = null; render(); });
+    await page.evaluate(() => { S.vue = null; S.auj = null; ouvrirMenu('tout'); });
     await page.waitForSelector('#aujourdhui [data-a="aujGalerie"]', { timeout: 10000 });
     assert.ok(await page.locator('#aujourdhui [data-a="aujIdee"]').count(), 'une idée proposée');
     assert.ok(await page.locator('#aujourdhui [data-a="aujGalerie"] img').count(), 'miniature de sa dernière création');
     assert.strictEqual(await page.locator('#aujourdhui .auj-el').count() <= 3, true, 'trois éléments au plus');
     const z = await page.locator('#aujourdhui').boundingBox(); assert.ok(z.height < 80, 'une seule ligne compacte (' + z.height + ' px)');
     await clic('#aujourdhui [data-a="aujIdee"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'idee'); await clic('[data-a="fermerVue"]');
-    await page.evaluate(() => { S.rubrique = ordreRubriques()[0].id; render(); });
+    await page.evaluate(() => ouvrirMenu('tout'));
     await clic('#aujourdhui [data-a="aujGalerie"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'galerie'); await clic('[data-a="fermerVue"]');
-    await page.evaluate(() => { const r = ordreRubriques(); S.rubrique = r[1].id; render(); });
-    assert.strictEqual(await page.locator('#aujourdhui').count(), 0, 'seulement sur la première rubrique');
+    await page.evaluate(() => ouvrirMenu('creer'));
+    assert.strictEqual(await page.locator('#aujourdhui').count(), 0, 'seulement dans « Tout », la première catégorie du menu');
     // Une carte due aujourd'hui : « Des cartes à revoir »
-    await page.evaluate(async () => { await revCharger(); const p = revProfil(); const pq = revTousLesPaquets().find((x) => x.id === 'tables'); p.actifs.tables = true; p.cartes[revCle(pq, pq.cartes[0])] = { b: 2, due: revAujourdhui() }; p.jour = {}; S.vue = null; S.rubrique = ordreRubriques()[0].id; S.auj = null; render(); });
+    await page.evaluate(async () => { await revCharger(); const p = revProfil(); const pq = revTousLesPaquets().find((x) => x.id === 'tables'); p.actifs.tables = true; p.cartes[revCle(pq, pq.cartes[0])] = { b: 2, due: revAujourdhui() }; p.jour = {}; S.vue = null; S.auj = null; fermerMenu(); ouvrirMenu('tout'); });
     await page.waitForSelector('#aujourdhui [data-a="aujReviser"]', { timeout: 10000 });
     await clic('#aujourdhui [data-a="aujReviser"]'); await page.waitForSelector('.revisions');
     await clic('[data-a="fermerVue"]');
@@ -309,6 +425,18 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     const xml = texteDocx(f);
     assert.ok(xml.includes('Le renard des neiges') && xml.includes('Il aimait la neige'), 'titre et texte dans le document');
     await clic('[data-a="fermerVue"]'); await clic('[data-a="fermerVue"]');
+  });
+  await etape('Bureau : « Reprendre » montre ses vraies dernières créations, et la recherche les trouve', async () => {
+    await page.evaluate(() => chargerRecents(true));
+    await page.waitForSelector('#bureau-droite .reprendre .rep:has-text("Le renard des neiges")', { timeout: 10000 });
+    assert.ok(await page.locator('#bureau-droite .reprendre .rep').count() <= 2, 'ses deux dernières créations');
+    await clic('#loupe'); await page.fill('#q', 'renar neije');
+    await page.waitForSelector('#m-apps .m-crea :text("Le renard des neiges")');
+    await page.keyboard.press('Escape'); await page.waitForSelector('#menu', { state: 'detached' });
+    await clic('#bureau-droite .reprendre .rep:has-text("Le renard des neiges")');
+    await page.waitForFunction(() => S.vue && S.vue.ref === 'cahier' && S.vue.fichier);
+    await page.waitForSelector('[data-in="texteCorps"]');
+    await clic('[data-a="fermerOutil"]'); await page.waitForFunction(() => !S.vue);
   });
   // ---------- Mon studio de films ----------
   const dossierFilm = () => { const d = path.join(os.homedir(), 'Documents', 'Mes animations'); return path.join(d, fs.readdirSync(d).find((x) => fs.existsSync(path.join(d, x, 'film.json')))); };
@@ -950,6 +1078,23 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     // Sans aucun clic : l'interface relit l'état toutes les 15 secondes et se redessine d'elle-même.
     await page.waitForSelector('[data-a="tuile"]:has-text("Internet")', { timeout: 25000 });
   });
+  await etape('Menu Flocon au niveau 3 : comme le menu Démarrer de Windows 11', async () => {
+    await page.evaluate(() => fermerMenu()); await ouvrirMenuFlocon();
+    await page.waitForSelector('#menu.compact');
+    assert.strictEqual(await page.textContent('#m-titre'), 'Épinglées');
+    const cols = await page.evaluate(() => getComputedStyle(document.querySelector('#m-apps')).gridTemplateColumns.split(' ').length);
+    assert.strictEqual(cols, 6, 'épinglées sur six colonnes');
+    assert.strictEqual(await page.locator('#menu [data-a="menuCat"]').count(), 0, 'pas de catégories au niveau 3');
+    await page.waitForSelector('#menu :text("Recommandé")');
+    assert.ok(await page.locator('#menu .mpied2 [data-a="jaiFini"]').count(), '« J’ai fini » dans le pied du menu, comme Éteindre');
+    assert.ok(await page.locator('#menu .mpied2 .mprof:has-text("Testine")').count(), 'son prénom dans le pied du menu');
+    assert.strictEqual(await page.locator('.taches [data-a="jaiFini"]').count(), 0, 'plus de « J’ai fini » dans la barre au niveau 3');
+    await clic('#m-tous'); assert.strictEqual(await page.textContent('#m-titre'), 'Toutes les applis');
+    const noms = await page.$$eval('#m-apps [data-a="tuile"] .n', (l) => l.map((x) => x.textContent));
+    assert.deepStrictEqual(noms, noms.slice().sort((a, b) => a.localeCompare(b, 'fr')), 'ordre alphabétique');
+    await page.fill('#q', 'vikipedia'); await page.waitForSelector('#m-apps .app.premier .n:has-text("Vikidia")');
+    await page.keyboard.press('Escape'); await page.waitForSelector('#menu', { state: 'detached' });
+  });
   await etape('Espace parent : code faux envoyé en douce, refusé par le gardien', async () => {
     fs.writeFileSync(path.join(BASE, 'boite', 'test', 'parent.json'), JSON.stringify({ pin: '0000', changements: { jetonsSemaine: 40 } }));
     tic();
@@ -973,7 +1118,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   await etape('À deux : gratuit, et le code ne reste pas dans la boîte', async () => {
     await clic('[data-a="aDeux"]'); await code('1234');
     await clic('[data-a="intention"][data-id="jouer"]'); await clic('[data-a="commencer"]');
-    await page.waitForSelector('.fenetre');
+    await page.waitForSelector('.bureau-flocon');
     tic();
     const e = etat();
     assert.ok(e.session.aDeux, 'séance à deux'); assert.strictEqual(e.session.pris, 0, 'aucun jeton pris');
@@ -981,7 +1126,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('text=Séance à deux');
   });
   await etape('J’ai fini : bilan et jetons non commencés', async () => {
-    await clic('[data-a="jaiFini"]');
+    await jaiFini();
     await page.waitForSelector('text=Les jetons que tu n’as pas commencés');
     assert.ok((await fenetre()).kiosk, 'plein écran pour l’au revoir');
     await clic('[data-a="fierte"][data-i="0"]');
@@ -992,7 +1137,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   await etape('Arrêt brutal puis relance : la séance reprend, sans nouveaux jetons', async () => {
     // Flocon a été tué avant « Au revoir » : la séance à deux est encore ouverte côté gardien.
     const avant = etat();
-    await page.waitForSelector('.fenetre'); await page.waitForSelector('text=Séance à deux');
+    await page.waitForSelector('.bureau-flocon'); await page.waitForSelector('text=Séance à deux');
     assert.ok(!(await fenetre()).kiosk, 'au bureau, pas en plein écran');
     tic();
     assert.strictEqual(etat().session.id, avant.session.id, 'même séance'); assert.strictEqual(etat().jetonsRestants, avant.jetonsRestants, 'aucun jeton pris');
@@ -1016,7 +1161,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   await etape('Niveau 4 : rouvert par le menu Démarrer, il reprend la séance', async () => {
     appli = await electron.launch({ executablePath: EXE, args: ['--ouvrir'], env: Object.assign({}, process.env, { FLOCON_COMPTE: COMPTE, FLOCON_CAMERA_FACTICE: '1' }), timeout: 60000 });
     page = await appli.firstWindow(); page.on('pageerror', (e) => erreursPage.push(e.message));
-    await page.waitForSelector('.fenetre', { timeout: 30000 });
+    await page.waitForSelector('.bureau-flocon', { timeout: 30000 });
     await page.waitForSelector('text=Séance à deux');
     assert.ok(!(await fenetre()).kiosk, 'au bureau, pas en plein écran');
     const avant = etat().session.id; tic();
