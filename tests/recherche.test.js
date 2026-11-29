@@ -77,6 +77,16 @@ premier('écouté', 'interne:livresAudio');
 ['stiker', 'sticker', 'autocollant'].forEach((q) => premier(q, 'bureau:perso'));
 ['word', 'traitement de texte'].forEach((q) => premier(q, 'logiciel:writer'));
 premier('internet expliqué', 'site:vinz');
+// Relecture : l'orthographe, imprimer, les livres audio, la clé USB.
+['ortograf', 'ortografe', 'orthographe'].forEach((q) => {
+  const r = R.chercher(q, entrees); const cles = r.apps.map((e) => e.cle);
+  assert.ok(r.trouve, `« ${q} » : trouvé`);
+  assert.ok(['site:dicoado', 'interne:fiches', 'interne:revisions'].includes(cles[0]), `« ${q} » : ${r.apps.slice(0, 3).map((e) => e.nom).join(', ')}`);
+  ['site:dicoado', 'interne:fiches', 'interne:revisions'].forEach((k) => assert.ok(cles.includes(k), `« ${q} » propose ${nomDe(k)}`));
+});
+['imprimé', 'imprimer'].forEach((q) => { const r = R.chercher(q, entrees); assert.ok(r.apps.length && r.apps[0].cle !== 'interne:cubes', `« ${q} » : pas l’Atelier 3D en premier (${r.apps.slice(0, 3).map((e) => e.nom).join(', ')})`); });
+premier('livraudio', 'interne:livresAudio');
+['cle usb', 'clé usb'].forEach((q) => premier(q, 'interne:dossiers'));
 
 // Faux positifs : rien de « trouvé », seulement « Tu cherchais peut-être ».
 ['youtube', 'caca', 'fortnite'].forEach((q) => { const r = R.chercher(q, entrees); assert.strictEqual(r.trouve, false, `« ${q} » ne trouve rien`); assert.strictEqual(r.titre, 'Tu cherchais peut-être :'); assert.ok(r.apps.length <= 4); });

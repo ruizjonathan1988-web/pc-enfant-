@@ -169,6 +169,7 @@ const cameraAllumee = () => !!((typeof FILM !== 'undefined' && FILM.flux) || (ty
 function couperAppareils() {
   const essai = (fn) => { try { fn(); } catch (e) { /* outil pas chargé */ } };
   if (S.vue && S.vue.ref === 'animation') essai(() => arreterTout());
+  essai(() => filmCouperVoix());
   essai(() => couperCamBD()); essai(() => coldCouperCam()); essai(() => histCouperCam()); essai(() => qdCamCouper()); essai(() => pxArreterApercu());
 }
 // Un instantané figé de la fenêtre (toiles en images, sans aucun crochet : rien n'y est cliquable).
@@ -214,22 +215,31 @@ async function reouvrir(o) {
 }
 // Faire de la place avant de montrer une fenêtre (ou d'en ouvrir une nouvelle, garder = null), selon le permis.
 async function fairePlace(garder, type) {
+  effacerBulle();
   const n = niveau(); const rangees = [];
   const l = fenEtat().l.slice().sort((a, b) => (b.vivant ? 1 : 0) - (a.vivant ? 1 : 0)); // l'outil vivant d'abord
   for (const x of l) {
     if (x === garder || !fenEtat().l.includes(x)) continue;
     if (n >= 3) { if (type === 'outil' && x.type === 'outil' && x.vivant) await garer(x, false); continue; }
-    if (n === 1) { await fenFermer(x); continue; }
+    // Niveau 1 : la fenêtre visible se ferme ; celles rangées dans la barre (un niveau qui a baissé) y restent.
+    if (n === 1) { if (!x.red) await fenFermer(x); continue; }
     if (x.red) continue;
     if (x.type === 'outil' && x.vivant) await garer(x, true); else { x.red = true; if (x.type === 'site') siteSon(false); }
     rangees.push(x);
   }
   if (rangees.length) parler(`Une fenêtre à la fois pour l’instant : j’ai rangé « ${infoCle(cleFen(rangees[0]), rangees[0]).nom} » dans la barre du bas. Rien n’est perdu.`);
 }
+// Une fenêtre s'ouvre ou passe au premier plan : la bulle d'avant ne doit pas la recouvrir (la liste des missions de « Mon permis »).
+function effacerBulle() {
+  if (!S.bulle && !S.notePermis) return;
+  S.bulle = null; S.notePermis = null; if (typeof dire === 'function') clearTimeout(dire.t);
+  const m = $('#mascotte'); if (m) m.innerHTML = vueMascotte();
+}
 function parler(t) { dire(t); const m = $('#mascotte'); if (m) m.innerHTML = vueMascotte(); }
 async function fenMontrer(f) {
   if (!f) return;
   if (S.menu) fermerMenu();
+  effacerBulle();
   const garee = f.type === 'outil' && !f.vivant;
   if (f.red || garee) await fairePlace(f, f.type);
   if (!fenEtat().l.includes(f)) return;
@@ -289,6 +299,7 @@ document.addEventListener('pointerdown', (e) => {
   if (fenActive() !== f) {
     if (fenActive() && fenActive().type === 'site') capturerSite().then(() => { fenAuDessus(f); render(); });
     else { fenAuDessus(f); majOrdre(); }
+    effacerBulle();
   }
   if (e.button !== 0 || surBouton) return;
   const barre = e.target.closest('[data-barre]'), poignee = e.target.closest('[data-poignee]');

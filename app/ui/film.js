@@ -251,7 +251,13 @@ async function demarrerCamera() {
   majEcran();
 }
 function couperCamera() { if (FILM.flux) FILM.flux.getTracks().forEach((t) => t.stop()); FILM.flux = null; }
-function arreterTout() { arreterAuto(); arreterLecture(); couperCamera(); FILM.compte = false; FILM.pipette = false; if (typeof filmQuitterDessin === 'function') filmQuitterDessin(); }
+// Le micro de « Ma voix » : on arrête l'enregistreur et on coupe les pistes (rien n'est gardé).
+function filmCouperVoix() {
+  const v = FILM.voix; if (!v) return; FILM.voix = null; v.annule = true;
+  try { if (v.rec && v.rec.state !== 'inactive') v.rec.stop(); } catch (e) { /* déjà arrêté */ }
+  if (v.micro) v.micro.getTracks().forEach((t) => t.stop());
+}
+function arreterTout() { filmCouperVoix(); arreterAuto(); arreterLecture(); couperCamera(); FILM.compte = false; FILM.pipette = false; if (typeof filmQuitterDessin === 'function') filmQuitterDessin(); }
 let boucleActive = false;
 function boucleDirect() {
   if (boucleActive) return; boucleActive = true;
@@ -269,7 +275,7 @@ function boucleDirect() {
 }
 function filmApresRendu() {
   const ici = document.getElementById('anim-direct');
-  if (!ici) { if (FILM.flux || FILM.auto || FILM.lecture) arreterTout(); return; }
+  if (!ici) { if (FILM.flux || FILM.auto || FILM.lecture || FILM.voix) arreterTout(); return; }
   const v = document.getElementById('anim-video');
   if (FILM.flux && v && v.srcObject !== FILM.flux) { v.srcObject = FILM.flux; v.play().catch(() => {}); }
   if (!FILM.flux) demarrerCamera();
@@ -352,7 +358,7 @@ async function lire(options) {
   const o = options || {}; arreterLecture(); arreterAuto();
   const p = FILM.p; if (!p.images.length) { toast('Prends d’abord quelques photos !'); return; }
   await chargerToutes(); await chargerDecor();
-  const c = document.getElementById('anim-vue'); if (!c) return;
+  const c = document.getElementById('anim-vue'); if (!c) { if (o.fin) o.fin(); return; }
   const segs = segments(p); const ac = new AudioContext();
   const t0 = o.muet ? ac.currentTime : await preparerSon(ac, ac.destination, segs.duree, o.sansVoix);
   const l = FILM.lecture = { ac, fin: o.fin, segs };
@@ -380,16 +386,22 @@ async function enregistrerVoix() {
   let micro;
   try { micro = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false }); } catch (e) { toast('Je ne trouve pas de micro. Branche ton casque avec micro.', 6000); return; }
   const mime = ['audio/webm;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-  FILM.voix = { etat: 'compte' }; majBas();
-  for (let i = 3; i > 0; i--) { const el = document.getElementById('anim-compte'); if (el) { el.textContent = i; el.classList.remove('bat'); void el.offsetWidth; el.classList.add('bat'); } bip(660, 0.15); await new Promise((ok) => setTimeout(ok, 900)); }
+  const v = FILM.voix = { etat: 'compte', micro }; majBas();
+  const parti = () => FILM.voix !== v || !document.getElementById('anim-vue');
+  for (let i = 3; i > 0 && !parti(); i--) { const el = document.getElementById('anim-compte'); if (el) { el.textContent = i; el.classList.remove('bat'); void el.offsetWidth; el.classList.add('bat'); } bip(660, 0.15); await new Promise((ok) => setTimeout(ok, 900)); }
+  // L'outil n'est plus à l'écran (réduit, fermé) : on coupe le micro et on s'arrête là.
+  if (parti()) { micro.getTracks().forEach((t) => t.stop()); if (FILM.voix === v) FILM.voix = null; majBas(); return; }
   const el = document.getElementById('anim-compte'); if (el) el.textContent = '';
   const rec = new MediaRecorder(micro, mime ? { mimeType: mime } : undefined); const morceaux = [];
   rec.ondataavailable = (e) => { if (e.data.size) morceaux.push(e.data); };
-  FILM.voix = { etat: 'enregistre', rec };
+  const fini = new Promise((ok) => { rec.onstop = ok; });
+  v.etat = 'enregistre'; v.rec = rec;
   rec.start(250); majBas();
   await lire({ muet: true, fin: () => { if (rec.state !== 'inactive') rec.stop(); } });
-  await new Promise((ok) => { if (rec.state === 'inactive') ok(); else rec.onstop = ok; });
+  if (rec.state !== 'inactive' && parti()) rec.stop();
+  await fini;
   micro.getTracks().forEach((t) => t.stop());
+  if (v.annule || FILM.voix !== v) { if (FILM.voix === v) FILM.voix = null; majBas(); return; }
   const octets = new Uint8Array(await new Blob(morceaux, { type: 'audio/webm' }).arrayBuffer());
   if (FILM.p.voix) F.animEffacer(FILM.id, FILM.p.voix);
   const nom = nomNeuf('voix-', 'webm'); await F.animEcrire(FILM.id, nom, octets);

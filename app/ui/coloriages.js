@@ -264,7 +264,7 @@ Object.assign(A, {
     if (v.mode === 'magique') prep.r.liste.forEach((z, i) => { const c = COL.peint['z' + i]; const att = sp.couleurs[z.ch]; if (!c) vides++; else if (c === att) bon++; else { faux++; document.querySelectorAll(`#col-svg rect[data-z="${i}"]`).forEach((e) => e.classList.add('faux')); } });
     else prep.g.forEach((l, y) => l.forEach((ch, x) => { const c = COL.peint[x + '-' + y]; if (!c) vides++; else if (c === sp.couleurs[ch]) bon++; else { faux++; const e = document.querySelector(`#col-svg rect[data-c="${x}-${y}"]`); if (e) e.classList.add('faux'); } }));
     const b = document.getElementById('col-bilan');
-    if (b) b.innerHTML = !faux && !vides ? `<div class="bravo-col">${pluieDeFlocons(20)}<b>🎉 Parfait, tout est juste !</b></div>` : `<p class="muet">${bon} juste${bon > 1 ? 's' : ''}${faux ? `, <b>${faux} à revoir</b> (entourées en rouge)` : ''}${vides ? `, ${vides} pas encore coloriée${vides > 1 ? 's' : ''}` : ''}.</p>`;
+    if (b) b.innerHTML = !faux && !vides ? `<div class="bravo-col">${pluieDeFlocons(20)}<b>Tout est juste.</b></div>` : `<p class="muet">${bon} juste${bon > 1 ? 's' : ''}${faux ? `, <b>${faux} à revoir</b> (entourées en rouge)` : ''}${vides ? `, ${vides} pas encore coloriée${vides > 1 ? 's' : ''}` : ''}.</p>`;
   },
   colGarder: async () => {
     const svg = document.getElementById('col-svg'); if (!svg) return;

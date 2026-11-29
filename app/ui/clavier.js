@@ -155,7 +155,7 @@ function clavMainsHtml(actif) {
 function clavVueResultat() {
   const r = S.vue.resultat; const l = CLAV.l; const i = CLAV_LECONS.findIndex((x) => x.id === (l && l.id));
   const suivante = i >= 0 && i < CLAV_LECONS.length - 1 && r.etoiles >= 1;
-  const conseil = r.precision < 85 ? 'Ralentis un peu : mieux vaut lentement et juste. La vitesse vient toute seule, avec le temps.' : r.etoiles < 3 ? 'Encore une fois, en regardant l’écran et pas tes doigts ? Tu peux y arriver !' : 'Bravo ! Tes doigts connaissent le chemin.';
+  const conseil = r.precision < 85 ? 'Ralentis un peu : mieux vaut lentement et juste. La vitesse vient toute seule, avec le temps.' : r.etoiles < 3 ? 'Encore une fois, en regardant l’écran et pas tes doigts ? Tu peux y arriver !' : 'Tes doigts connaissent le chemin.';
   const pires = Object.entries(CLAV.fautes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => (c === ' ' ? 'espace' : c === '\n' ? 'Entrée' : c));
   return `<div class="section clav">${entete(l ? l.titre : 'Résultat')}
     <div class="panneau clav-resultat">
