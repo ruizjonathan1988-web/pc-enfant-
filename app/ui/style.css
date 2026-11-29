@@ -496,7 +496,7 @@ button.on .case{border-color:var(--accent);background:var(--surface-pleine)}
 .visite-bulle p{margin:0;font:700 16px/1.4 'Outfit',sans-serif}.visite-bulle .givre{font-size:34px;line-height:1}
 .aide-visite{margin-left:auto;width:34px;height:34px;border-radius:50%;padding:0;font-weight:900}
 .entete .aide-visite+*{margin-left:8px}
-.tuile .badge-nouveau{position:absolute;top:8px;right:10px;font-size:11px;font-weight:800;color:#fff;background:var(--rose);border-radius:var(--r-rond);padding:2px 8px;letter-spacing:.3px;animation:popF 2s ease-in-out infinite}
+.tuile .badge-nouveau{position:absolute;top:8px;right:10px;font-size:14px;font-weight:800;color:#fff;background:#C42F68;border-radius:var(--r-rond);padding:2px 8px;letter-spacing:.3px;animation:popF 2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.tuile .badge-nouveau{animation:none}}
 /* Débutante : ce qui se clique se voit */
 button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-offset:2px}
@@ -598,3 +598,312 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 .arrivee .section{animation:flocon-arrivee var(--duree) var(--courbe)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .tuile .ic{flex:none}
+
+/* =====================================================================
+   Le bureau (bureau.js) : fond, icônes, barre des tâches, menu Flocon, compagnon, pense-bêtes.
+   Police Nunito, comme la maquette validée. Les outils gardent la leur.
+   ===================================================================== */
+@font-face{font-family:'Nunito';font-weight:700;src:url(fonts/nunito-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Nunito';font-weight:800;src:url(fonts/nunito-latin-800-normal.woff2) format('woff2')}
+@font-face{font-family:'Nunito';font-weight:900;src:url(fonts/nunito-latin-900-normal.woff2) format('woff2')}
+@font-face{font-family:'Patrick Hand';font-weight:400;src:url(fonts/patrick-hand-latin-400-normal.woff2) format('woff2')}
+.bureau-flocon{
+  /* l'accent du bureau (choisi dans Personnaliser) est posé en style sur cet élément */
+  --accent-pale:color-mix(in srgb,var(--accent) 14%,#fff);
+  --barre:76px; --verre-bureau:rgba(255,250,243,.88); --encre-bureau:#333D50; --ligne:#EADFD0; --ivoire:#F5F0E9; --creme:#FFF3E3;
+  position:relative;flex:1;min-height:0;overflow:hidden;font-family:'Nunito',system-ui,sans-serif;font-weight:700;color:var(--encre-bureau);
+  /* pour des enfants de 8-9 ans : aucun texte du bureau sous 14 px (date, sous-titres, menu compact, badges) */
+  --t-xs:14px; --t-s:14px
+}
+/* les outils, dans leur fenêtre, gardent leurs tailles d'avant (leur mise en page en dépend) */
+.bureau-flocon .fen .contenu{--t-xs:12px;--t-s:13px}
+.bureau-flocon .verre{background:var(--verre-bureau);backdrop-filter:blur(24px) saturate(1.6);border:1px solid rgba(255,255,255,.7);box-shadow:0 18px 50px rgba(51,40,30,.28)}
+.bureau-zone{position:absolute;inset:0 0 var(--barre) 0}
+.li{flex:none;vertical-align:-4px}
+.icd{display:block;object-fit:contain;-webkit-user-drag:none}
+.ic-carre{display:grid;place-items:center;border-radius:28%;flex:none;box-shadow:inset 0 -6px 12px rgba(0,0,0,.16),inset 0 6px 12px rgba(255,255,255,.3),0 6px 12px rgba(20,24,60,.18)}
+
+/* icônes du bureau */
+.bureau-icones .ico{position:absolute;z-index:2;width:var(--iw,150px);display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border-radius:22px;touch-action:none;transition:background var(--duree)}
+.bureau-icones .ico:hover{background:rgba(255,255,255,.18)}
+.bureau-icones .ico .pic{transition:transform var(--duree) cubic-bezier(.3,1.6,.5,1);filter:drop-shadow(0 6px 6px rgba(80,50,20,.25))}
+.bureau-icones .ico:hover .pic{transform:translateY(-4px) scale(1.05)}
+.bureau-icones .ico .nom{background:rgba(51,61,80,.78);font-weight:800;backdrop-filter:blur(6px);color:#fff;font-size:var(--t-m);line-height:1.15;padding:3px 10px;border-radius:var(--r-rond);max-width:100%;text-align:center}
+.bureau-icones .ico.sel{background:rgba(255,255,255,.32);box-shadow:inset 0 0 0 3px rgba(255,255,255,.9)}
+.bureau-icones .ico.sel .nom{background:var(--accent)}
+.bureau-icones .ico.glisse{z-index:9;opacity:.9}
+.bureau-icones .ico.glisse .pic{transform:scale(1.1) rotate(-4deg)}
+.case-libre{position:absolute;border:3px dashed rgba(255,255,255,.95);border-radius:22px;background:rgba(255,255,255,.22)}
+.case-libre:hover{background:rgba(255,255,255,.45)}
+.actions-ico{position:absolute;display:flex;gap:6px;z-index:8}
+.actions-ico button,.menu-ctx button{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:var(--r-m);font-size:var(--t-m);background:#fff;box-shadow:0 8px 20px rgba(0,0,0,.25);white-space:nowrap}
+.actions-ico button.prim{background:var(--accent);color:#fff}
+.menu-ctx{position:absolute;z-index:70;padding:6px;border-radius:var(--r-l);display:flex;flex-direction:column;gap:2px;min-width:240px;font-family:'Nunito',sans-serif}
+.menu-ctx button{box-shadow:none;background:none}
+.menu-ctx button:hover{background:var(--accent-pale)}
+/* autocollants : ses personnages collés sur le bureau, sous les icônes */
+.auto{position:absolute;z-index:1;touch-action:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3));cursor:grab}
+.auto img{width:100%;height:auto;display:block;pointer-events:none;background:#fff;border-radius:18px;padding:8px}
+.auto.sel img{box-shadow:inset 0 0 0 3px var(--accent)}
+.auto.glisse{z-index:9}
+.outils-auto{position:absolute;z-index:8;display:flex;gap:4px;padding:5px;border-radius:var(--r-m)}
+.outils-auto button{width:40px;height:40px;border-radius:var(--r-s);background:#fff;font-size:var(--t-l);display:grid;place-items:center}
+.outils-auto button:hover{background:var(--ivoire)}
+
+/* à droite : Reprendre et pense-bêtes */
+.bureau-droite{position:absolute;right:18px;top:16px;width:250px;display:flex;flex-direction:column;gap:14px;z-index:5;max-height:calc(100% - 24px);overflow:visible}
+.reprendre{border-radius:var(--r-l);padding:10px 10px 8px;display:flex;flex-direction:column;gap:4px}
+.reprendre h5{margin:0 4px 2px;font-size:var(--t-s);color:var(--douce);display:flex;align-items:center;gap:6px}
+.reprendre .rep,.mrep{display:flex;align-items:center;gap:10px;width:100%;padding:6px;border-radius:var(--r-m);text-align:left;font-size:var(--t-m);line-height:1.15}
+.reprendre .rep:hover{background:rgba(255,255,255,.8)}
+.rep img,.rep .vign,.mrep img,.mrep .vign{width:44px;height:44px;object-fit:contain;background:#fff;border-radius:var(--r-s);flex:none;display:grid;place-items:center}
+.rep small,.mrep small{display:block;font-size:var(--t-xs);color:var(--douce)}
+.rep span,.mrep span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.postit{position:relative;background:#FBE6A6;border-radius:4px 4px 4px 18px;padding:12px 14px 14px;box-shadow:0 10px 18px rgba(0,0,0,.22);font-family:'Patrick Hand','Nunito',sans-serif;font-weight:400;font-size:20px;line-height:1.25;transform:rotate(var(--r,-1.5deg));color:#2B3346}
+.postit.rose{background:#F8D2C6}.postit.vert{background:#D3EBDD}
+.postit:before{content:"";position:absolute;top:-9px;left:50%;width:70px;height:20px;margin-left:-35px;background:rgba(255,255,255,.55);transform:rotate(-3deg)}
+.postit h5{margin:0 0 4px;font:800 var(--t-m) 'Nunito',sans-serif;color:#3E4863;display:flex;align-items:center;gap:6px}
+.postit h5 button{margin:-8px -8px -8px auto;width:40px;height:40px;flex:none;border-radius:10px;font-size:18px;color:#3E4863}
+.postit-annuler{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 14px;border-radius:var(--r-l);font-size:var(--t-m)}
+.postit-annuler button{min-height:44px;padding:0 16px;border-radius:var(--r-m);background:var(--accent);color:#fff;font-weight:800}
+.postit h5 button:hover{background:rgba(0,0,0,.08)}
+.postit label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.postit input[type=checkbox]{width:20px;height:20px;margin:3px 0 0;accent-color:var(--accent);flex:none}
+.postit label.coche span{text-decoration:line-through;opacity:.55}
+.postit textarea{width:100%;border:0;background:transparent;resize:none;font:inherit;color:inherit;outline:none;min-height:56px}
+
+/* les fenêtres (fenetres.js) : barre de titre avec son icône et son nom, Réduire / Agrandir / Fermer écrits sous
+   le symbole, coin pour la taille. « contain:layout » : les voiles d'un outil (position:fixed) restent dans sa fenêtre,
+   comme dans l'ancien plein écran. */
+#fenetres{position:absolute;inset:0 0 var(--barre) 0;z-index:20;pointer-events:none}
+.fen{position:absolute;pointer-events:auto;display:flex;flex-direction:column;overflow:hidden;min-width:380px;min-height:280px;border-radius:var(--r-m);background:#FFFBF5;box-shadow:0 30px 70px rgba(51,40,30,.38);border:1px solid rgba(0,0,0,.08);contain:layout;font-family:'Jakarta',system-ui,sans-serif;font-weight:600;color:var(--encre)}
+.fen:not(.active){box-shadow:0 14px 36px rgba(51,40,30,.22)}
+.fen.max{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0;border:0}
+.fen.cache{display:none}
+.fen.ouvre{animation:fen-ouvre .22s var(--courbe)}
+@keyframes fen-ouvre{from{opacity:0;transform:scale(.92) translateY(16px)}to{opacity:1;transform:none}}
+.fen-titre{height:54px;flex:none;display:flex;align-items:center;gap:10px;padding-left:14px;background:linear-gradient(var(--accent-pale),#fff);border-bottom:1px solid var(--ligne);touch-action:none;user-select:none;font-family:'Nunito',sans-serif;color:var(--encre-bureau)}
+.fen:not(.active) .fen-titre{background:#F6F1EA;color:var(--douce)}
+.fen-titre b{font-size:var(--t-l);font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fen-titre .icd,.fen-titre .ic-carre{flex:none}
+.fen-ctl{display:flex;height:100%;flex:none}
+.fen-ctl button{width:78px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--encre-bureau);line-height:1}
+.fen-ctl button small{font-size:14px;font-weight:800;color:var(--douce)}
+.fen-ctl button:hover{background:rgba(0,0,0,.07)}
+.fen-ctl button.x:hover{background:#E81123;color:#fff}.fen-ctl button.x:hover small{color:#fff}
+.fen-ctl button[disabled]{opacity:.3;pointer-events:none}
+.fen .contenu{flex:1;min-height:0;overflow:auto;padding:16px 18px 40px}
+.fen .contenu.sans-marge{padding:0;display:flex}
+.poignee{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,rgba(51,61,80,.28) 55%,rgba(51,61,80,.28) 62%,transparent 62%,transparent 72%,rgba(51,61,80,.28) 72%,rgba(51,61,80,.28) 79%,transparent 79%)}
+/* une fenêtre garée (au niveau 3, derrière une autre appli) : son aperçu figé, un clic la fait revenir */
+.fen .contenu.garee{padding:0;overflow:hidden;cursor:pointer}
+.fen .apercu{padding:16px 18px 40px;pointer-events:none;filter:saturate(.85)}
+.fen .apercu.site-apercu{padding:0;height:100%;background:#fff}
+.fen .apercu.site-apercu img{width:100%;height:auto;display:block}
+.reprendre-fen{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--encre-bureau);color:#fff;font:800 var(--t-m) 'Nunito',sans-serif;padding:10px 18px;border-radius:var(--r-rond);box-shadow:0 8px 20px rgba(0,0,0,.25);display:flex;gap:8px;white-space:nowrap;opacity:0;transition:opacity var(--duree)}
+.reprendre-fen span{opacity:.75}
+.fen:hover .reprendre-fen{opacity:1}
+
+/* le site web : #site prend la place de sa fenêtre quand elle est au premier plan */
+#site.fen-site{right:auto;bottom:auto;border-radius:var(--r-m);box-shadow:0 30px 70px rgba(51,40,30,.38);font-family:'Jakarta',system-ui,sans-serif}
+#site.fen-site.max{border-radius:0}
+#site.fen-site.cache-fen{visibility:hidden}
+#site .fen-titre{--accent-pale:#E4EEFA;--ligne:#E5E1DA;--encre-bureau:#333D50}
+
+/* l'explorateur de fichiers (explorateur.js), comme celui de Windows */
+.explo{display:flex;flex:1;min-height:100%;width:100%;font-family:'Nunito',sans-serif;font-weight:700;color:var(--encre-bureau)}
+.explo nav{width:218px;flex:none;background:#F7F1E8;padding:12px 8px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--ligne)}
+.explo nav button{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;font-size:var(--t-m);text-align:left}
+.explo nav button span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.explo nav button:hover{background:#EFE6D8}
+.explo nav button.on{background:#fff;box-shadow:0 1px 4px rgba(51,40,30,.1);font-weight:800}
+.explo nav small{color:var(--douce);font-size:var(--t-s)}
+.explo-cote{flex:1;min-width:0;padding:14px 18px 24px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.explo-adresse{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--ligne);border-radius:12px;padding:6px 12px;font-size:var(--t-m);flex:none}
+.explo-adresse .fil{color:var(--douce)}
+.explo-adresse button{width:30px;height:30px;border-radius:8px;font-size:22px;line-height:1;margin-left:-4px;background:var(--ivoire)}
+.explo-adresse button:hover{background:var(--ligne)}
+.explo-outils{display:flex;gap:8px;flex-wrap:wrap;flex:none}
+.explo-info{margin:0;color:var(--douce)}
+.explo-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.fic{background:#fff;border-radius:16px;box-shadow:0 2px 10px rgba(51,40,30,.1);padding:8px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:var(--t-m);text-align:center;transition:transform var(--duree)}
+.fic:hover{transform:translateY(-3px)}
+.fic img,.fic video,.fic .vign{width:100%;height:104px;object-fit:contain;background:var(--ivoire);border-radius:12px;display:grid;place-items:center}
+.fic b{line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fic small{color:var(--douce);font-size:var(--t-s)}
+.fic .act{display:flex;gap:6px;margin-top:4px}
+.fic .act button{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-s);font-weight:800;background:#F1E8DC;border-radius:10px;padding:6px 11px}
+.fic .act button:hover{background:#E8DCCB}
+.explo-vide{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;color:var(--douce);padding:30px 10px;line-height:1.4}
+.explo-vide b{color:var(--encre-bureau);font-size:var(--t-l)}
+.explo-voir{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
+.explo-media{flex:1;min-height:240px;display:grid;place-items:center;background:var(--ivoire);border-radius:var(--r-l);padding:12px}
+.explo-media img,.explo-media video{max-width:100%;max-height:calc(100vh - 330px);object-fit:contain;border-radius:var(--r-s);box-shadow:0 6px 20px rgba(51,40,30,.15)}
+.explo-son{display:flex;flex-direction:column;align-items:center;gap:12px}
+
+/* barre des tâches */
+.taches{position:absolute;left:0;right:0;bottom:0;height:var(--barre);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:0 12px;z-index:50;border-radius:0;border-width:1px 0 0}
+.taches-compa{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:var(--r-l);text-align:left;max-width:270px;justify-self:start;min-width:0}
+.taches-compa:hover{background:var(--accent-pale)}
+.taches-compa img{width:50px;height:50px;border-radius:50%;object-fit:cover;object-position:50% 8%;background:var(--creme);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.15);flex:none}
+.tc-texte b{display:block;font-size:var(--t-l);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-texte small{font-size:var(--t-s);color:var(--douce);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.taches-compa .jauge{width:64px;flex:none;height:9px}
+.taches-centre{display:flex;align-items:center;gap:6px}
+.tb{width:62px;height:62px;border-radius:var(--r-l);display:grid;place-items:center;position:relative;transition:background var(--duree)}
+.tb:hover{background:rgba(255,255,255,.7)}
+.tb.ouvert:after{content:"";position:absolute;bottom:3px;left:50%;width:22px;height:5px;margin-left:-11px;border-radius:3px;background:var(--c,var(--accent))}
+.tb.actif{background:rgba(255,255,255,.85);box-shadow:inset 0 0 0 1px rgba(51,40,30,.08)}
+.tb.ouvert.actif:after{width:30px;margin-left:-15px}
+.tb.reduite:after{opacity:.55;width:10px;margin-left:-5px}
+.tb-sep{width:2px;height:34px;background:rgba(30,42,74,.12);margin:0 4px}
+#demarrer{color:#fff;background:var(--accent);background-image:linear-gradient(rgba(255,255,255,.22),rgba(0,0,0,.08));box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+#demarrer:hover{filter:brightness(1.08)}
+#demarrer.on{box-shadow:inset 0 3px 0 rgba(0,0,0,.25)}
+#loupe{color:var(--encre-bureau)}
+.bulle-tb{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);background:var(--encre-bureau);color:#fff;font-size:var(--t-s);padding:5px 10px;border-radius:8px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity var(--duree)}
+.tb:hover .bulle-tb{opacity:1}
+.taches-zone{justify-self:end;display:flex;align-items:center;gap:8px;min-width:0}
+.heure-barre .court{display:none}
+/* Écran moins large : date courte sous 1400 px, heure seule sous 1100 px (1024×768) ; « J'ai fini » et les icônes
+   rétrécissent sous 1200 px, pour que rien ne chevauche les applis épinglées et les fenêtres ouvertes. */
+@media (max-width:1400px){.heure-barre .long{display:none}.heure-barre .court{display:block}}
+@media (max-width:1200px){.tb{width:54px;height:54px}.tb .icd{width:40px;height:40px}.btn-fini-barre{height:42px;padding:0 12px;font-size:var(--t-s);gap:6px}.btn-fini-barre .li{width:16px;height:16px}.taches{gap:6px;padding:0 8px}.taches-zone{gap:4px}.taches-compa{padding-right:8px}.tc-texte b{font-size:var(--t-m)}}
+@media (max-width:1100px){.heure-barre .court,.heure-barre .long{display:none}.tc-temps .long{display:none}.tb{width:50px;height:50px}.tb .icd{width:36px;height:36px}.taches-centre{gap:2px}.tb-sep{margin:0 2px}.taches-compa .jauge{width:44px}}
+.heure-barre{text-align:right;font-size:var(--t-l);line-height:1.15;padding:0 6px;font-weight:800}
+.heure-barre small{display:block;font-size:var(--t-s);color:var(--douce);font-weight:700}
+.btn-fini-barre{height:52px;padding:0 18px;border-radius:var(--r-l);background:var(--encre-bureau);color:#fff;display:flex;align-items:center;gap:8px;font-weight:800;white-space:nowrap;flex:none}
+.taches-petit{width:44px;height:44px;flex:none;border-radius:var(--r-s);color:var(--douce);font-size:22px;font-weight:800}
+.taches-petit+.taches-petit{margin-left:6px}
+.taches-petit:hover{background:rgba(255,255,255,.8);color:var(--encre-bureau)}
+
+/* menu Flocon : « Bonjour … » (niveaux 1 et 2) */
+.menu{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);z-index:40;border-radius:var(--r-xl);display:flex;overflow:hidden;width:min(1080px,calc(100% - 24px));height:min(610px,calc(100% - 100px));background:rgba(253,249,242,.95)!important;animation:menu-arrive var(--duree) var(--courbe)}
+@keyframes menu-arrive{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translateX(-50%)}}
+.mcote{width:200px;flex:none;background:rgba(244,236,224,.85);padding:18px 12px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--ligne);overflow:auto}
+.mava{width:92px;height:92px;flex:none;border-radius:50%;margin:0 auto;background:#fff;border:4px solid #fff;box-shadow:0 4px 14px rgba(80,50,20,.18);overflow:hidden;position:relative}
+.mava img{width:100%;height:100%;object-fit:cover}
+.mava img.ava-compa{height:130%;object-position:50% 0}
+.mnom{text-align:center;font-size:var(--t-l);margin:6px 0 8px}
+.cats{display:flex;flex-direction:column;gap:2px}
+.cats button{display:flex;align-items:center;gap:10px;padding:4px 10px 4px 6px;border-radius:var(--r-m);font-size:var(--t-m);text-align:left}
+.cats button:hover{background:rgba(255,255,255,.7)}
+.cats button.on{background:#fff;box-shadow:0 1px 4px rgba(80,50,20,.12);font-weight:800}
+.cats button.on:before{content:"";width:4px;height:22px;border-radius:2px;background:var(--accent);margin:0 -4px 0 -4px}
+.mbas{margin-top:auto;padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.mbas button{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:var(--r-m);background:#fff;font-size:var(--t-m)}
+.mbas .m-fini{background:var(--encre-bureau);color:#fff}
+.mcentre{flex:1;padding:16px 20px 0;display:flex;flex-direction:column;gap:10px;min-width:0}
+.mhaut{display:flex;align-items:center;justify-content:space-between;height:70px;flex:none}
+.mhaut h2{margin:0;font:900 28px 'Nunito',sans-serif;letter-spacing:-.5px}
+.mhaut p{margin:2px 0 0;color:var(--douce);font-size:var(--t-m)}
+.mhaut img{height:92px;margin-top:6px}
+.qbox{position:relative;flex:none}
+.qbox svg{position:absolute;left:16px;top:13px;width:26px;height:26px;color:var(--accent)}
+#q{width:100%;height:52px;border-radius:var(--r-rond);border:2px solid transparent;background:#fff;padding:0 20px 0 50px;font:800 var(--t-l) 'Nunito',sans-serif;color:var(--encre-bureau);box-shadow:0 2px 8px rgba(51,40,30,.08) inset}
+#q:focus{border-color:var(--accent);outline:none}
+.mtitre{display:flex;align-items:center;justify-content:space-between;font-size:var(--t-m);flex:none}
+.mt-g{display:flex;align-items:center;gap:8px}
+#m-titre-compa{height:40px}
+.menu .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:4px 4px 16px;align-content:start;overflow:auto;flex:1;min-height:0}
+.menu .app{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;background:#fff;border-radius:var(--r-l);padding:14px 6px 12px;box-shadow:0 2px 10px rgba(80,50,20,.08);font-size:var(--t-m);text-align:center;line-height:1.15;transition:transform var(--duree),box-shadow var(--duree)}
+.menu .app:hover,.menu .app.premier{box-shadow:0 0 0 3px var(--accent),0 6px 16px rgba(80,50,20,.12);transform:translateY(-2px)}
+.menu .app .icd,.menu .app .ic-carre{filter:drop-shadow(0 4px 4px rgba(80,50,20,.2))}
+.menu .app .badge-tuile{position:absolute;top:6px;right:8px;font-size:var(--t-s);color:#E0A100}
+.menu .app .badge-nouveau{position:absolute;top:4px;right:4px;font-size:14px;font-weight:800;color:#fff;background:#C42F68;border-radius:var(--r-rond);padding:2px 7px}
+.m-crea{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.menu #aujourdhui{flex:none}
+.menu .aujourdhui .auj-el{height:46px}
+.mdroite{width:270px;flex:none;padding:16px 16px 16px 4px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+#m-recents{display:flex;flex-direction:column;gap:12px}
+.mcarte{background:#fff;border-radius:var(--r-l);padding:12px;box-shadow:0 2px 10px rgba(80,50,20,.07);display:flex;flex-direction:column;gap:4px}
+.mcarte h4{margin:0 0 4px;font-size:var(--t-s);color:var(--douce);display:flex;align-items:center;gap:6px}
+.mrep:hover{background:var(--ivoire)}
+.ideec{margin:0 0 6px;font-size:var(--t-m);line-height:1.3}
+.mmini{display:flex;gap:6px}
+.mmini button{flex:1;height:64px;border-radius:var(--r-s);background:var(--ivoire);overflow:hidden}
+.mmini img{width:100%;height:100%;object-fit:contain}
+
+/* menu Flocon au niveau 3 : le vrai menu Démarrer de Windows 11 */
+.menu.compact{width:min(640px,calc(100% - 24px));height:auto;max-height:calc(100% - 100px);flex-direction:column;padding:22px 28px 0;gap:12px;overflow:hidden}
+.ptbtn{font-size:var(--t-s);background:#fff;min-height:40px;padding:5px 14px;border-radius:8px;box-shadow:0 1px 3px rgba(80,50,20,.12)}
+.menu.compact .apps{grid-template-columns:repeat(6,1fr);gap:2px;padding:0;max-height:250px;flex:none}
+.menu.compact .app{background:none;box-shadow:none;padding:10px 2px;font-size:var(--t-s);border-radius:var(--r-s)}
+.menu.compact .app:hover,.menu.compact .app.premier{background:rgba(255,255,255,.85);box-shadow:none;transform:none}
+.reco{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+#m-recents .reco{margin-top:6px}
+.mpied2{margin:4px -28px 0;padding:10px 28px;border-top:1px solid var(--ligne);background:rgba(244,236,224,.7);display:flex;align-items:center;gap:6px}
+.mprof{display:flex;align-items:center;gap:10px;margin-right:auto;padding:5px 10px 5px 5px;border-radius:var(--r-s);font-size:var(--t-m)}
+.mprof:hover,.mpied2>button:hover{background:rgba(255,255,255,.8)}
+.mprof img{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:50% 0;background:#fff}
+.mpied2>button:not(.mprof){width:44px;height:44px;border-radius:var(--r-s);display:grid;place-items:center}
+
+/* Niveau 3 : même bureau, plus sobre */
+.bureau-flocon.grand .ico .nom{background:none;color:var(--encre-bureau);text-shadow:0 1px 2px rgba(255,255,255,.9),0 0 6px rgba(255,255,255,.9)}
+.bureau-flocon.grand .ico:hover .pic{transform:none}
+.bureau-flocon.grand #demarrer{box-shadow:none}
+.bureau-flocon.grand .postit{--r:0deg!important;box-shadow:0 4px 10px rgba(0,0,0,.15)}
+.bureau-flocon.grand .postit:before{display:none}
+
+/* le compagnon : sa bulle, en bas à gauche */
+.mascotte,.bulle-compa{pointer-events:none}
+.bulle-compa{position:fixed;left:10px;bottom:80px;z-index:45;display:flex;align-items:flex-end;gap:2px;font-family:'Nunito',sans-serif;font-weight:700;color:#333D50;animation:flocon-arrivee var(--duree) var(--courbe)}
+.bulle-compa img{height:150px;width:auto;flex:none;filter:drop-shadow(0 4px 6px rgba(80,50,20,.2))}
+.bulle-compa .txt{max-width:330px;padding:10px 16px 12px;border-radius:20px 20px 20px 6px;font-size:var(--t-m);line-height:1.3;margin-bottom:90px;display:flex;flex-direction:column;gap:4px;background:rgba(255,250,243,.95);backdrop-filter:blur(20px);box-shadow:0 12px 30px rgba(51,40,30,.22)}
+.bulle-compa .txt b{font-size:14px;color:var(--accent)}
+.bulle-compa .chut{pointer-events:auto;align-self:flex-end;font-size:14px;color:var(--douce);min-height:36px;padding:4px 12px;border-radius:var(--r-rond)}
+.bulle-compa .chut:hover{background:rgba(0,0,0,.06)}
+/* une mission du permis vue sur le bureau : une ligne sous ce que dit le compagnon */
+.bulle-compa .note-permis{font-size:14px;color:var(--accent);font-weight:800}
+
+/* le passage de niveau (permis-bureau.js) : le compagnon annonce ce qui change, sans trophée */
+.annonce-niveau{position:absolute;bottom:18px;z-index:6;display:flex;align-items:flex-end;gap:12px;padding:16px 18px 16px 10px;border-radius:var(--r-xl);animation:annonce-arrive .5s var(--courbe)}
+.annonce-niveau>img{height:150px;width:auto;flex:none;margin-bottom:-6px;filter:drop-shadow(0 4px 6px rgba(80,50,20,.2))}
+.annonce-niveau .an-corps{display:flex;flex-direction:column;gap:6px;min-width:0}
+.annonce-niveau small{font-size:14px;font-weight:800;color:var(--accent)}
+.annonce-niveau h3{margin:0;font:900 21px/1.2 'Nunito',sans-serif;color:var(--encre-bureau)}
+.annonce-niveau ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:2px;font-size:var(--t-m);line-height:1.35}
+.annonce-niveau .rang{margin-top:4px}
+.annonce-niveau .an-note{font-size:14px;color:var(--douce)}
+body.menu-flocon .annonce-niveau{display:none}
+@keyframes annonce-arrive{from{opacity:0;transform:translateY(18px)}}
+/* la visite du bureau : mêmes bulles que les visites des outils, avec le compagnon qui montre */
+#visite-bureau{position:fixed;inset:0;z-index:950;font-family:'Nunito',sans-serif}
+#visite-bureau .vb-haut{flex-wrap:nowrap;align-items:center}
+#visite-bureau .vb-haut img{height:76px;width:auto;flex:none}
+#visite-bureau .visite-bulle p{font-family:'Nunito',sans-serif;color:#333D50}
+#visite-bureau .muet{font-size:14px}
+/* Mon permis : ce que chaque niveau change sur le bureau, la mission du bureau en cours */
+.permis-bureau{display:block;margin-top:4px;font-size:var(--t-m);color:var(--douce)}
+.permis-niveau .btn{margin-top:6px}
+.encours-bureau{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:var(--r-m);background:var(--bleu-pale);font-size:var(--t-m)}
+.mission-encours .coche{box-shadow:0 0 0 3px var(--bleu)}
+
+/* Personnaliser */
+.perso h3 small{font-weight:700;color:var(--douce);font-size:var(--t-s);margin-left:6px;font-family:'Jakarta',sans-serif}
+.comps img{height:110px;object-fit:contain}
+.comps>button{padding:var(--e-2)}
+.comps>button span{font-size:var(--t-s);font-weight:800}
+.fonds-choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.fonds-choix button{aspect-ratio:16/10;border-radius:var(--r-m);box-shadow:var(--ombre-s)}
+.fonds-choix button.on{box-shadow:0 0 0 4px var(--accent)}
+.fonds-choix button.monde{display:flex;align-items:flex-end;justify-content:center;padding:6px}
+.fonds-choix button.monde span{background:rgba(51,61,80,.78);color:#fff;font-size:14px;font-weight:800;padding:2px 10px;border-radius:var(--r-rond)}
+.ic-logiciel{object-fit:contain}
+.teintes{display:flex;gap:10px;flex-wrap:wrap}
+.teintes button{width:48px;height:48px;border-radius:50%;box-shadow:inset 0 -4px 0 rgba(0,0,0,.15)}
+.teintes button.on{outline:4px solid var(--encre);outline-offset:3px}
+.autos-choix img{width:100%;height:76px;object-fit:contain}
+.segm{display:inline-flex;background:var(--surface-2);border-radius:var(--r-m);padding:4px;gap:4px;align-self:flex-start}
+.segm button{padding:8px 14px;border-radius:var(--r-s);font-size:var(--t-m)}
+.segm button.on{background:#fff;box-shadow:var(--ombre-s)}
+.perso .nom-compa{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;font-weight:700}
+.perso .nom-compa .champ{max-width:260px}
+body.menu-flocon .bulle-compa{display:none}
+
+/* le site ouvert : au-dessus du bureau, la barre des tâches reste visible ; caché quand le menu est ouvert */
+body:has(.bureau-flocon) #site{left:0;right:0;top:0;bottom:76px;border-radius:0}
+body:has(.bureau-flocon) #site.fen-site{right:auto;bottom:auto;border-radius:var(--r-m)}
+body:has(.bureau-flocon) #site.fen-site.max{border-radius:0}
+body.menu-flocon #site{visibility:hidden}
+@media (max-width:900px){.tc-texte{display:none}.heure-barre{display:none}.menu .apps{grid-template-columns:repeat(3,1fr)}.mdroite{display:none}}

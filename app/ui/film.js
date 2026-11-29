@@ -869,7 +869,7 @@ Object.assign(A, {
   filmCarte: (d) => { FILM.p[d.c] = !FILM.p[d.c]; filmSauver(); majBas(); },
   filmCouleur: (d) => { FILM.p.couleur = d.c; filmSauver(); majBas(); },
   filmFaire: () => fabriquer(),
-  filmGalerie: () => { FILM.fini = null; arreterTout(); ouvrirVue('galerie'); },
+  filmGalerie: () => { FILM.fini = null; arreterTout(); ouvrirVue('galerie', 'films'); },
   filmContinuer: () => { FILM.fini = null; majBas(); }
 });
 Object.assign(SAISIES, {
