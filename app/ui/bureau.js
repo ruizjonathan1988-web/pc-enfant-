@@ -266,8 +266,14 @@ const ICONES_BUREAU = [
 const X0 = 16, Y0 = 16;
 // Les icônes visibles (une tuile masquée, par exemple l'Atelier 3D au niveau 1, n'a pas d'icône) et leur case.
 function iconesVisibles() {
-  const p = prefs();
-  return ICONES_BUREAU.filter((i) => entree(i.k)).map((i) => { const c = p.icones[i.id]; return Object.assign({}, i, { c: Array.isArray(c) ? c[0] : i.place[0], r: Array.isArray(c) ? c[1] : i.place[1] }); });
+  const p = prefs(); const g = grilleBureau();
+  const l = ICONES_BUREAU.filter((i) => entree(i.k)).map((i) => { const c = p.icones[i.id]; return Object.assign({}, i, { c: Array.isArray(c) ? c[0] : i.place[0], r: Array.isArray(c) ? c[1] : i.place[1] }); });
+  // Écran moins haut (ou icônes plus grandes) : une icône hors de la grille, ou sur une case déjà prise,
+  // va dans la première case libre (colonne par colonne). Rien n'est enregistré : sa place revient si l'écran grandit.
+  const prises = new Set(); const aPlacer = [];
+  l.forEach((i) => { const k = i.c + ',' + i.r; if (i.c < 0 || i.r < 0 || i.c >= g.colonnes || i.r >= g.lignes || prises.has(k)) aPlacer.push(i); else prises.add(k); });
+  aPlacer.forEach((i) => { for (let c = 0; c < 8; c++) for (let r = 0; r < g.lignes; r++) { const k = c + ',' + r; if (!prises.has(k)) { prises.add(k); i.c = c; i.r = r; return; } } });
+  return l;
 }
 function grilleBureau() {
   const [im, iw, pas] = TAILLES[tailleBureau()];
@@ -282,7 +288,7 @@ function iconesHtml() {
   const vis = iconesVisibles();
   h += vis.map((i) => `<button class="ico ${S.sel === i.id ? 'sel' : ''}" data-ico="${i.id}" style="left:${X0 + i.c * g.pas}px;top:${Y0 + i.r * g.pas}px;--iw:${g.iw}px"><span class="pic">${imgIcone(i.ic, g.im)}</span><span class="nom">${esc(i.nom)}</span></button>`).join('');
   if (S.deplace) {
-    for (let c = 0; c < g.colonnes; c++) for (let r = 0; r < g.lignes; r++) if (caseLibre(c, r, S.deplace)) h += `<button class="case-libre" data-case="${c},${r}" style="left:${X0 + c * g.pas}px;top:${Y0 + r * g.pas}px;width:${g.iw}px;height:${g.pas - 12}px" aria-label="Poser ici"></button>`;
+    for (let c = 0; c < g.colonnes; c++) for (let r = 0; r < g.lignes; r++) if (caseLibre(c, r)) h += `<button class="case-libre" data-case="${c},${r}" style="left:${X0 + c * g.pas}px;top:${Y0 + r * g.pas}px;width:${g.iw}px;height:${g.pas - 12}px" aria-label="Poser ici"></button>`;
   } else if (S.sel) {
     const i = vis.find((x) => x.id === S.sel);
     if (i) h += `<div class="actions-ico" style="left:${X0 + i.c * g.pas + g.iw - 6}px;top:${Y0 + i.r * g.pas + 26}px"><button class="prim" data-ouvrir="${i.id}">Ouvrir</button><button data-deplacer="${i.id}">${L('deplacer', 18)} Déplacer</button></div>`;
@@ -352,6 +358,10 @@ function avatarHtml() {
 }
 function menuHtml() {
   const m = S.menu; const nom = prenom();
+  // Le niveau change pendant que le menu est ouvert (le parent vient de le valider) : au passage au menu
+  // compact, on montre toutes les applis, pour que rien de ce qu'elle regardait ne disparaisse.
+  if (m.compact === false && grandBureau() && !m.q) m.tous = true;
+  m.compact = grandBureau();
   if (grandBureau()) {
     return `<div id="menu" class="menu compact verre" role="dialog" aria-label="Menu Flocon">
       <div class="qbox">${LOUPE}<input id="q" data-in="menuQ" placeholder="Rechercher une appli…" autocomplete="off" aria-label="Rechercher" value="${esc(m.q)}"></div>
@@ -567,8 +577,10 @@ document.addEventListener('click', (e) => {
   const menu = document.querySelector('.menu-ctx');
   if (cx) { menu.remove(); actionCtx(cx.dataset.ctx, cx.dataset.id); return; }
   if (menu && !e.target.closest('.menu-ctx')) menu.remove();
-  // Un clic hors du menu Flocon le ferme.
+  // Un clic hors du menu Flocon le ferme ; un bouton du menu qui ouvre quelque chose aussi (« Aujourd'hui »…).
   if (S.menu && !e.target.closest('#menu,#demarrer,#loupe,#voile,.voile')) fermerMenu();
+  const act = e.target.closest('#menu [data-a]');
+  if (S.menu && act && !['menuCat', 'menuTous'].includes(act.dataset.a)) fermerMenu();
 });
 document.addEventListener('change', (e) => {
   const c = e.target.closest && e.target.closest('[data-pc]'); if (!c) return;

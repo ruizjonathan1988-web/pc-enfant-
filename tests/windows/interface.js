@@ -195,10 +195,13 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     const c = await page.getAttribute('.case-libre >> nth=0', 'data-case');
     await clic(`.case-libre[data-case="${c}"]`); await pause(1000);
     assert.deepStrictEqual(profil().bureau.icones.mains, c.split(',').map(Number), 'nouvelle place enregistrée');
+    // Glisser Ma BD sur une case libre de la grille (calculée par le bureau, selon la taille de l'écran).
+    const cible = await page.evaluate(() => { const g = grilleBureau(); for (let c = 0; c < g.colonnes; c++) for (let r = 0; r < g.lignes; r++) if (caseLibre(c, r, 'bd')) return { c, r, x: 16 + c * g.pas + g.iw / 2, y: 16 + r * g.pas + g.iw / 2 }; return null; });
+    assert.ok(cible, 'une case libre sur le bureau');
     const b = await page.locator('[data-ico="bd"]').boundingBox();
     await page.mouse.move(b.x + b.width / 2, b.y + 40); await page.mouse.down();
-    await page.mouse.move(16 + 160 + 75, 16 + 2 * 160 + 60, { steps: 10 }); await page.mouse.up(); await pause(1000);
-    assert.deepStrictEqual(profil().bureau.icones.bd, [1, 2], 'Ma BD glissée en colonne 2, ligne 3');
+    await page.mouse.move(cible.x, cible.y, { steps: 10 }); await page.mouse.up(); await pause(1000);
+    assert.deepStrictEqual(profil().bureau.icones.bd, [cible.c, cible.r], 'Ma BD glissée sur la case libre');
   });
   await etape('Bureau : clic droit, pense-bête écrit et gardé, icônes rangées', async () => {
     await page.click('#bureau-zone', { button: 'right', position: { x: 560, y: 420 } });
@@ -256,8 +259,12 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.match(await page.getAttribute('.bulle-compa img', 'src'), /phoque-\d\.webp$/);
     assert.ok((await page.textContent('.bulle-compa')).includes('Galet'));
     await clic('.bulle-compa .chut'); await page.waitForSelector('.bulle-compa', { state: 'detached' });
-    await pause(800); assert.strictEqual(profil().floconVisible, false);
-    await clic('#pied'); await page.waitForSelector('.bulle-compa'); await pause(800); assert.strictEqual(profil().floconVisible, true);
+    await page.waitForFunction(() => S.profil.floconVisible === false);
+    for (let k = 0; k < 25 && profil().floconVisible !== false; k++) await pause(200);
+    assert.strictEqual(profil().floconVisible, false, 'il se tait (gardé dans le profil)');
+    await clic('#pied'); await page.waitForSelector('.bulle-compa');
+    for (let k = 0; k < 25 && profil().floconVisible !== true; k++) await pause(200);
+    assert.strictEqual(profil().floconVisible, true, 'il reparle quand elle clique dessus');
   });
   await etape('Exposé : créer, écrire, cocher, document Word', async () => {
     await rubrique('J’apprends'); await tuile('Mes exposés');
