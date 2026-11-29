@@ -1244,4 +1244,7 @@ async function demarrer() {
   setInterval(sonder, 15000);
   setInterval(() => { if (S.ecran === 'accueil') { const h = document.querySelector('.heure'); if (h) { const d = new Date(); h.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); } } }, 20000);
 }
-demarrer();
+// Après le chargement de TOUS les scripts (bureau.js, fenetres.js… sont lus après app.js) : sinon, si la réponse
+// d'init arrive pendant leur lecture, le premier rendu (reprise de séance au bureau) appelle des fonctions qui
+// n'existent pas encore (« fenEtat is not defined », vu au robot Windows).
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => demarrer()); else demarrer();
