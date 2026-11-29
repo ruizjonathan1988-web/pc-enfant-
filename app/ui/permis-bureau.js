@@ -188,6 +188,8 @@ async function montrerMissionBureau(k) {
   const id = String(k || '').split('-b-')[1]; const x = MONTRER_BUREAU[id]; if (!x) return;
   if (x.prep) await x.prep();
   await new Promise((r) => setTimeout(r, 120));
+  // Une fenêtre qui vient de s'ouvrir grandit encore : la bulle attend qu'elle soit à sa place.
+  await Promise.race([Promise.all([...document.querySelectorAll('.fen')].flatMap((e) => e.getAnimations()).map((a) => a.finished.catch(() => null))), new Promise((r) => setTimeout(r, 800))]);
   await visiteBureau(x.etapes.map(([sel, texte]) => ({ sel, texte })));
 }
 
