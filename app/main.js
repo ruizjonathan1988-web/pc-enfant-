@@ -530,6 +530,22 @@ poser('lancer', async (t) => {
 });
 // Un site qui existe aussi en application (Incredibox) : si l'application est installée (Steam ou Microsoft Store,
 // achetée par le parent), on l'ouvre ; sinon la tuile ouvre le site.
+// Le programme qu'un lanceur .cmd ou .bat démarre : la première ligne qui nomme un .exe existant.
+// Gère %~dp0 et %cd%, les guillemets, « start "" … », et garde les arguments qui suivent.
+function exeDuLanceur(fichier) {
+  let texte = ''; try { texte = fs.readFileSync(fichier, 'utf8'); } catch (e) { return null; }
+  const dossier = path.dirname(fichier);
+  for (const brute of texte.split(/\r?\n/)) {
+    const ligne = brute.trim().replace(/%~dp0\\?/gi, dossier + '\\').replace(/%cd%\\?/gi, dossier + '\\');
+    if (!/\.exe\b/i.test(ligne) || /^(rem|::)/i.test(ligne)) continue;
+    const morceaux = (ligne.match(/"[^"]*"|\S+/g) || []).map((m) => m.replace(/^"|"$/g, ''));
+    const i = morceaux.findIndex((m) => /\.exe$/i.test(m));
+    if (i < 0) continue;
+    const cand = path.isAbsolute(morceaux[i]) ? morceaux[i] : path.join(dossier, morceaux[i]);
+    if (fs.existsSync(cand)) return { exe: cand, args: morceaux.slice(i + 1).filter((m) => m && !/^[<>|&]/.test(m)) };
+  }
+  return null;
+}
 poser('appliSite', async (ref) => {
   const a = (CAT.SITES[ref] || {}).appli; if (!a || process.platform !== 'win32') return { ok: false };
   // Une copie posée par le parent sur le disque (ex. C:\Games\Incredibox…\Launcher.cmd) : cherchée sur deux niveaux.
@@ -544,7 +560,10 @@ poser('appliSite', async (ref) => {
     for (const d of dossiersAppli) {
       const c = trouver(d, 1); if (!c) continue;
       noterLancement(`${ref} : ${c}`);
-      const p = /\.(cmd|bat)$/i.test(c) ? spawn('cmd.exe', ['/c', c], { detached: true, stdio: 'ignore', cwd: path.dirname(c), windowsHide: true }) : spawn(c, [], { detached: true, stdio: 'ignore', cwd: path.dirname(c) });
+      // Un lanceur .cmd ne peut pas passer par cmd.exe : sur la session de l'enfant, l'invite de commandes et les
+      // fichiers .cmd sont bloqués (DisableCMD). On lit donc le .cmd pour y trouver le programme qu'il démarre.
+      const exe = /\.(cmd|bat)$/i.test(c) ? exeDuLanceur(c) : { exe: c, args: [] };
+      const p = exe ? spawn(exe.exe, exe.args, { detached: true, stdio: 'ignore', cwd: path.dirname(exe.exe) }) : spawn('cmd.exe', ['/c', c], { detached: true, stdio: 'ignore', cwd: path.dirname(c), windowsHide: true });
       p.unref(); return { ok: true };
     }
   }
