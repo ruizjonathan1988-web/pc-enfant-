@@ -58,11 +58,18 @@ const TR = {
 const L = (n, t) => `<svg class="li" viewBox="0 0 24 24" width="${t || 20}" height="${t || 20}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${TR[n]}"/></svg>`;
 
 // ---------- le compagnon du bureau ----------
-// Quatre compagnons dessinés, huit poses chacun (le pingouin en a six).
-const COMPAGNONS_BUREAU = { panda: 'Panda roux', renard: 'Renard blanc', phoque: 'Phoque', pingouin: 'Pingouin' };
+// Quatorze compagnons dessinés, huit poses chacun (le pingouin en a six), et un portrait rond chacun (img/bureau/portraits).
+const COMPAGNONS_BUREAU = {
+  panda: 'Panda roux', renard: 'Renard blanc', phoque: 'Phoque', pingouin: 'Pingouin',
+  corbeau: 'Corbeau', axolotl: 'Axolotl', chouette: 'Chouette', capybara: 'Capybara', renardroux: 'Renard roux',
+  loutre: 'Loutre', raton: 'Raton laveur', lynx: 'Lynx', dragon: 'Dragon', cameleon: 'Caméléon'
+};
 const POSES_BUREAU = { salut: 1, portrait: 1, lit: 2, lire: 2, reflechit: 3, reflechir: 3, bravo: 4, baille: 5, montre: 6, attend: 7, aurevoir: 8 };
-// Le compagnon choisi pendant l'atelier, s'il fait partie des quatre, devient celui du bureau (avec son nom).
-const DEPUIS_ATELIER = { pandaroux: 'panda', renardpolaire: 'renard', phoque: 'phoque', pingouin: 'pingouin' };
+// Le compagnon choisi pendant l'atelier devient celui du bureau (avec son nom).
+const DEPUIS_ATELIER = {
+  pandaroux: 'panda', renardpolaire: 'renard', phoque: 'phoque', pingouin: 'pingouin', corbeau: 'corbeau', axolotl: 'axolotl',
+  hibou: 'chouette', capybara: 'capybara', renard: 'renardroux', loutre: 'loutre', raton: 'raton', lynx: 'lynx', dragon: 'dragon', cameleon: 'cameleon'
+};
 
 function prefs() {
   const p = S.profil;
@@ -103,9 +110,47 @@ function nomCompagnonBureau() {
   if (!c.neuf || c.atelier) return (S.profil && S.profil.compagnon && S.profil.compagnon.nom) || COMPAGNONS_BUREAU[c.id] || 'Flocon';
   return COMPAGNONS_BUREAU[c.id];
 }
+// Son portrait (menu, accueil) : celui qu'elle a choisi dans Personnaliser, sinon son portrait dessiné,
+// sinon le portrait de son compagnon. Garder un nouveau dessin le remet en premier (garderPortrait).
+const imgPortrait = (id) => `${IMG_BUREAU}portraits/${id}.webp`;
+function portraitChoisi() {
+  const b = (S.profil && S.profil.bureau) || {};
+  if (b.portrait === 'dessin' && S.profil.avatar) return 'dessin';
+  if (b.portrait && COMPAGNONS_BUREAU[b.portrait]) return b.portrait;
+  if (S.profil && S.profil.avatar) return 'dessin';
+  const c = compagnonBureau(); return c.neuf ? c.id : null;
+}
+function portraitSrc() { const p = portraitChoisi(); return p === 'dessin' ? S.profil.avatar : p ? imgPortrait(p) : null; }
 
 // ---------- fonds d'écran et couleurs ----------
-const FONDS_BUREAU = { renard: 'Le renard et son livre', phoque: 'Le phoque', pingouin: 'Le pingouin' };
+// Les paysages dessinés, rangés par compagnon et par saison : id → [compagnon, saison]. L'image en grand
+// (img/bureau/fonds/<id>.jpg) n'est chargée que pour le fond choisi ; Personnaliser ne montre que les
+// miniatures (fonds/mini/<id>.jpg, 320 px). FOND_DEFAUT est celui d'un profil qui n'en a pas encore choisi.
+const SAISONS = { printemps: 'printemps', ete: 'été', automne: 'automne', hiver: 'hiver' };
+const FONDS_BUREAU = {
+  panda: ['panda', 'automne'], pandabureau: ['panda', 'automne'], 'panda-hiver': ['panda', 'hiver'],
+  'renard-printemps': ['renard', 'printemps'], 'renard-ete': ['renard', 'ete'], 'renard-automne': ['renard', 'automne'], renard: ['renard', 'hiver'],
+  phoque: ['phoque', 'hiver'],
+  'pingouin-printemps': ['pingouin', 'printemps'], 'pingouin-ete': ['pingouin', 'ete'], 'pingouin-automne': ['pingouin', 'automne'], pingouin: ['pingouin', 'hiver'], 'pingouin-hiver': ['pingouin', 'hiver'],
+  'corbeau-printemps': ['corbeau', 'printemps'], 'corbeau-ete': ['corbeau', 'ete'], 'corbeau-automne': ['corbeau', 'automne'], 'corbeau-hiver': ['corbeau', 'hiver'],
+  'axolotl-ete': ['axolotl', 'ete'], 'axolotl-automne': ['axolotl', 'automne'], 'axolotl-hiver': ['axolotl', 'hiver'],
+  'chouette-printemps': ['chouette', 'printemps'], 'chouette-ete': ['chouette', 'ete'], 'chouette-hiver': ['chouette', 'hiver'],
+  'capybara-printemps': ['capybara', 'printemps'], 'capybara-ete': ['capybara', 'ete'], 'capybara-automne': ['capybara', 'automne'],
+  'renardroux-printemps': ['renardroux', 'printemps'], 'renardroux-ete': ['renardroux', 'ete'], 'renardroux-automne': ['renardroux', 'automne'],
+  'loutre-ete': ['loutre', 'ete'], 'loutre-automne': ['loutre', 'automne'], 'loutre-hiver': ['loutre', 'hiver'],
+  'raton-printemps': ['raton', 'printemps'], 'raton-ete': ['raton', 'ete'], 'raton-automne': ['raton', 'automne'], 'raton-hiver': ['raton', 'hiver'],
+  'lynx-ete': ['lynx', 'ete'], 'lynx-hiver': ['lynx', 'hiver'],
+  'dragon-printemps': ['dragon', 'printemps'], 'dragon-printemps2': ['dragon', 'printemps'], 'dragon-automne': ['dragon', 'automne'],
+  'cameleon-printemps': ['cameleon', 'printemps'], 'cameleon-ete': ['cameleon', 'ete'], 'cameleon-automne': ['cameleon', 'automne'], 'cameleon-hiver': ['cameleon', 'hiver'], 'cameleon-hiver2': ['cameleon', 'hiver']
+};
+const FOND_DEFAUT = 'panda';
+const nomFond = (f) => `${COMPAGNONS_BUREAU[FONDS_BUREAU[f][0]]}, ${SAISONS[FONDS_BUREAU[f][1]]}`;
+// Les fonds de chaque compagnon, du printemps à l'hiver ; ceux du compagnon choisi en premier.
+function fondsParCompagnon() {
+  const ordre = Object.keys(SAISONS); const c = compagnonBureau();
+  const persos = Object.keys(COMPAGNONS_BUREAU).sort((a, b) => (b === c.id) - (a === c.id));
+  return persos.map((id) => [id, Object.keys(FONDS_BUREAU).filter((f) => FONDS_BUREAU[f][0] === id).sort((a, b) => ordre.indexOf(FONDS_BUREAU[a][1]) - ordre.indexOf(FONDS_BUREAU[b][1]))]).filter((g) => g[1].length);
+}
 // Teintes d'accent : texte blanc sur l'accent ET accent sur la crème du bureau, toujours ≥ 4,5:1
 // (tests/contrastes.test.js). Terracotta, bleu, sauge, nuit, ocre, lilas, assez foncés pour être lus.
 const TEINTES = ['#AD4A30', '#2867A8', '#2E7461', '#28415C', '#8F5B1A', '#7558A6'];
@@ -113,7 +158,7 @@ const TEINTES = ['#AD4A30', '#2867A8', '#2E7461', '#28415C', '#8F5B1A', '#7558A6
 const TEINTES_ANCIENNES = { '#C9573A': '#AD4A30', '#3F8C74': '#2E7461', '#C9852F': '#8F5B1A', '#8566B5': '#7558A6' };
 const TAILLES = { p: [60, 112, 116], m: [76, 128, 136], g: [96, 150, 160] }; // [image, largeur de l'icône, pas de la grille]
 const AUTOCOLLANTS = ['lila-06', 'moka-03', 'boulon-04', 'pistache-06', 'plume-05', 'zigo-05', 'tom-08', 'mamie-rose-02'];
-// Les fonds possibles : un des trois paysages, un de ses dessins (« d:url »), un monde de l'atelier (« t:aurore »,
+// Les fonds possibles : un des paysages, un de ses dessins (« d:url »), un monde de l'atelier (« t:aurore »,
 // dessiné par fonds.js) ou sa photo (« photo », choisie dans l'atelier ou dans Personnaliser).
 const CACHE_MONDES = {};
 function mondeCss(id) {
@@ -127,7 +172,7 @@ function fondCss(f) {
   if (typeof f === 'string' && f.startsWith('d:')) return `url("${f.slice(2)}") center 42%/auto 58% no-repeat, radial-gradient(circle at 50% 40%,#FFFDF6,#F3E7CF)`;
   if (typeof f === 'string' && f.startsWith('t:') && window.FONDS && FONDS.THEMES.some((t) => t.id === f.slice(2))) return mondeCss(f.slice(2));
   if (f === 'photo' && S.profil && S.profil.photoFond) return `#28415C url("${String(S.profil.photoFond).replace(/"/g, '%22')}") center/cover no-repeat`;
-  const id = FONDS_BUREAU[f] ? f : 'renard';
+  const id = Object.hasOwn(FONDS_BUREAU, String(f)) ? f : FOND_DEFAUT;
   return `#F8F3E8 url("${IMG_BUREAU}fonds/${id}.jpg") center top/auto calc(100% - ${HAUT_BARRE}px) no-repeat`;
 }
 const grandBureau = () => niveau() >= 3;
@@ -506,8 +551,8 @@ function fermerMenu() {
 const LOUPE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>`;
 const imgPoseMenu = (pose) => compagnonBureau().neuf ? imgCompagnonBureau(pose) : imgCompa(pose === 'reflechit' ? 'reflechir' : pose, null, 'salut');
 function avatarHtml() {
-  const c = compagnonBureau();
-  return S.profil.avatar ? `<img src="${esc(S.profil.avatar)}" alt="">` : `<img class="ava-compa" src="${esc(c.neuf ? imgCompagnonBureau('salut') : imgCompa('portrait', null, 'salut'))}" alt="">`;
+  const src = portraitSrc();
+  return src ? `<img src="${esc(src)}" alt="">` : `<img class="ava-compa" src="${esc(imgCompa('portrait', null, 'salut'))}" alt="">`;
 }
 function menuHtml() {
   const m = S.menu; const nom = prenom();
@@ -603,10 +648,10 @@ function vuePerso() {
       <label class="nom-compa">Son nom : <input class="champ" data-in="nomCompaBureau" maxlength="20" value="${esc(nomCompagnonBureau())}" ${c.neuf ? '' : 'disabled'}></label>
       <div class="rang"><button class="btn doux petit" data-a="basculerFlocon">${S.profil.floconVisible ? 'Le faire taire' : 'Qu’il me parle'}</button></div></div>
     <div class="panneau"><h3>Fond d’écran <small>un paysage, un monde, ta photo ou un de tes dessins</small></h3>
-      <div class="fonds-choix">${Object.keys(FONDS_BUREAU).map((f) => `<button class="${(p.fond || 'renard') === f ? 'on' : ''}" data-a="bFond" data-f="${f}" style="background:url('${IMG_BUREAU}fonds/${f}.jpg') center/cover" aria-label="${esc(FONDS_BUREAU[f])}"></button>`).join('')}
-      ${(window.FONDS ? FONDS.THEMES : []).map((t) => `<button class="monde ${p.fond === 't:' + t.id ? 'on' : ''}" data-a="bFond" data-f="t:${esc(t.id)}" style="background:${esc(FONDS.apercu(t))}" aria-label="Le monde ${esc(t.nom)}"><span>${esc(t.nom)}</span></button>`).join('')}
+      <div class="fonds-groupes">${fondsParCompagnon().map(([id, l]) => `<div class="fonds-perso"><h4>${esc(COMPAGNONS_BUREAU[id])}</h4><div class="fonds-choix">${l.map((f) => `<button class="paysage ${(Object.hasOwn(FONDS_BUREAU, String(p.fond)) ? p.fond : (p.fond ? '' : FOND_DEFAUT)) === f ? 'on' : ''}" data-a="bFond" data-f="${f}" aria-label="${esc(nomFond(f))}"><img src="${IMG_BUREAU}fonds/mini/${f}.jpg" alt="" loading="lazy" decoding="async"><span>${esc(SAISONS[FONDS_BUREAU[f][1]])}</span></button>`).join('')}</div></div>`).join('')}</div>
+      <div class="fonds-perso large"><h4>Les mondes, ta photo, tes dessins</h4><div class="fonds-choix">${(window.FONDS ? FONDS.THEMES : []).map((t) => `<button class="monde ${p.fond === 't:' + t.id ? 'on' : ''}" data-a="bFond" data-f="t:${esc(t.id)}" style="background:${esc(FONDS.apercu(t))}" aria-label="Le monde ${esc(t.nom)}"><span>${esc(t.nom)}</span></button>`).join('')}
       ${S.profil.photoFond ? `<button class="${p.fond === 'photo' ? 'on' : ''}" data-a="bFond" data-f="photo" style="background:${esc(fondCss('photo'))}" aria-label="Ma photo"></button>` : ''}
-      ${dessins.map((d) => { const v = 'd:' + d.url; return `<button class="${p.fond === v ? 'on' : ''}" data-a="bFond" data-f="${esc(v)}" style="background:${esc(fondCss(v))}" aria-label="${esc(d.nom)}"></button>`; }).join('')}</div>
+      ${dessins.map((d) => { const v = 'd:' + d.url; return `<button class="${p.fond === v ? 'on' : ''}" data-a="bFond" data-f="${esc(v)}" style="background:${esc(fondCss(v))}" aria-label="${esc(d.nom)}"></button>`; }).join('')}</div></div>
       <div class="rang"><button class="btn doux petit" data-a="photoFond">Mettre une de mes photos</button>${S.profil.photoFond ? '<button class="btn doux petit" data-a="sansPhoto">Enlever ma photo</button>' : ''}</div>
       ${dessins.length ? '' : '<p class="muet">Tes dessins enregistrés dans « Mes créations » apparaîtront ici : tu pourras les mettre en fond d’écran.</p>'}</div>
     <div class="panneau"><h3>Couleur <small>du menu et des boutons</small></h3>
@@ -616,7 +661,9 @@ function vuePerso() {
       ${p.autos.length ? `<div class="rang"><span class="muet">${p.autos.length} sur ton bureau. Clique dessus pour l’agrandir, le tourner ou le décoller.</span></div>` : ''}</div>
     <div class="panneau"><h3>Taille des icônes</h3>
       <div class="segm">${[['p', 'Petites'], ['m', 'Moyennes'], ['g', 'Grandes']].map(([k, n]) => `<button class="${tail === k ? 'on' : ''}" data-a="bTaille" data-t="${k}">${n}</button>`).join('')}</div></div>
-    <div class="panneau"><h3>Mon portrait</h3><div class="rang" style="align-items:flex-start"><canvas class="toile" id="toile-avatar" width="220" height="220"></canvas><div class="section">${paletteHtml()}<div class="rang"><button class="btn doux petit" data-a="effacerToile" data-id="toile-avatar">Tout effacer</button><button class="btn petit" data-a="garderPortrait">Garder ce portrait</button></div></div></div></div>
+    <div class="panneau"><h3>Mon portrait <small>choisis-en un, ou dessine le tien</small></h3>
+      <div class="portraits-choix">${S.profil.avatar ? `<button class="${portraitChoisi() === 'dessin' ? 'on' : ''}" data-a="bPortrait" data-id="dessin" title="Mon dessin"><img src="${esc(S.profil.avatar)}" alt="Mon dessin"></button>` : ''}${Object.keys(COMPAGNONS_BUREAU).map((id) => `<button class="${portraitChoisi() === id ? 'on' : ''}" data-a="bPortrait" data-id="${id}" title="${esc(COMPAGNONS_BUREAU[id])}"><img src="${imgPortrait(id)}" alt="${esc(COMPAGNONS_BUREAU[id])}"></button>`).join('')}</div>
+      <div class="rang" style="align-items:flex-start"><canvas class="toile" id="toile-avatar" width="220" height="220"></canvas><div class="section">${paletteHtml()}<div class="rang"><button class="btn doux petit" data-a="effacerToile" data-id="toile-avatar">Tout effacer</button><button class="btn petit" data-a="garderPortrait">Garder ce portrait</button></div></div></div></div>
     <div class="panneau"><h3>Mes envies <small>elles rangent les catégories du menu</small></h3><div class="rang">${ENVIES.map((e) => `<button class="puce ${S.profil.envies.includes(e.id) ? 'on' : ''}" data-a="basculerEnvie" data-id="${e.id}">${esc(e.texte)}</button>`).join('')}</div></div>
     <p class="muet">Tout est gratuit et à toi : rien à gagner, rien à acheter. Tu peux aussi faire un clic droit sur le bureau.</p>
     <div class="rang fin"><button class="btn doux petit" data-a="espaceParent">Espace parent</button></div>
@@ -668,6 +715,7 @@ Object.assign(A, {
     if (!S.profil.floconVisible) { S.profil.floconVisible = true; await sauverProfil(); }
     A.conseilSuivant();
   },
+  bPortrait: (d) => { if (d.id !== 'dessin' && !COMPAGNONS_BUREAU[d.id]) return; prefs().portrait = d.id; sauverBureau(true); render(); dire('Ton portrait est changé.'); },
   bComp: (d) => { const b = prefs(); b.compagnon = d.id; sauverBureau(true); render(); dire('C’est moi qui t’accompagne maintenant.'); $('#mascotte').innerHTML = vueMascotte(); },
   bFond: (d) => {
     prefs().fond = d.f;

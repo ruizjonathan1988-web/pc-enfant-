@@ -316,7 +316,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   await etape('Personnaliser : compagnon, nom, fond, couleur, taille, autocollant, relus après redémarrage', async () => {
     await page.click('#bureau-zone', { button: 'right', position: { x: 560, y: 420 } }); await clic('.menu-ctx [data-ctx="perso"]');
     await page.waitForSelector('[data-a="bComp"][data-id="phoque"]');
-    assert.strictEqual(await page.locator('[data-a="bComp"]').count(), 4, 'panda roux, renard blanc, phoque, pingouin');
+    assert.strictEqual(await page.locator('[data-a="bComp"]').count(), 14, 'les quatorze compagnons dessinés');
     assert.ok(await page.locator('[data-a="bComp"][data-id="renard"].on').count(), 'le renard polaire de l’atelier devient le renard blanc');
     await clic('[data-a="bComp"][data-id="phoque"]');
     await page.fill('[data-in="nomCompaBureau"]', 'Galet');
@@ -363,6 +363,33 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await clic('#pied'); await page.waitForSelector('.bulle-compa');
     for (let k = 0; k < 25 && profil().floconVisible !== true; k++) await pause(200);
     assert.strictEqual(profil().floconVisible, true, 'il reparle quand elle clique dessus');
+  });
+  await etape('Personnaliser : un des nouveaux compagnons (le lynx), sa bulle, son portrait, relus depuis le disque', async () => {
+    await page.click('#bureau-zone', { button: 'right', position: { x: 560, y: 420 } }); await clic('.menu-ctx [data-ctx="perso"]');
+    await page.waitForSelector('[data-a="bComp"][data-id="lynx"]');
+    const tuiles = await page.evaluate(() => [...document.querySelectorAll('[data-a="bComp"] img')].map((i) => [i.getAttribute('src'), i.complete && i.naturalWidth]));
+    assert.strictEqual(tuiles.length, 14); assert.ok(tuiles.every((t) => t[1] > 0), 'toutes les images des compagnons chargées : ' + JSON.stringify(tuiles.filter((t) => !t[1])));
+    await clic('[data-a="bComp"][data-id="lynx"]');
+    await page.fill('[data-in="nomCompaBureau"]', 'Pinceau');
+    await pause(1200);
+    assert.strictEqual(profil().bureau.compagnon, 'lynx'); assert.strictEqual(profil().bureau.noms.lynx, 'Pinceau');
+    // Son portrait dessiné (atelier) reste prioritaire ; elle choisit ensuite celui du lynx.
+    assert.ok(await page.locator('[data-a="bPortrait"][data-id="dessin"].on').count(), 'son dessin est son portrait');
+    await clic('[data-a="bPortrait"][data-id="lynx"]');
+    for (let k = 0; k < 25 && profil().bureau.portrait !== 'lynx'; k++) await pause(200);
+    assert.strictEqual(profil().bureau.portrait, 'lynx', 'portrait choisi enregistré');
+    await fermerFenetre('bureau:perso');
+    // La vue redémarre : le profil est relu depuis le disque.
+    await page.evaluate(async () => { await fermerOutil(); S.profil = Object.assign(profilParDefaut(), await F.profil()); render(); });
+    assert.ok((await page.textContent('#pied')).includes('Pinceau'), 'son nom dans la barre des tâches');
+    await clic('#pied'); await page.waitForSelector('.bulle-compa img');
+    await page.waitForFunction(() => { const i = document.querySelector('.bulle-compa img'); return i && i.complete; }, null, { timeout: 10000 });
+    const im = await page.evaluate(() => { const i = document.querySelector('.bulle-compa img'); return { src: i.getAttribute('src'), w: i.naturalWidth }; });
+    assert.match(im.src, /lynx-\d\.webp$/, 'le lynx dans sa bulle'); assert.ok(im.w > 0, 'image du lynx chargée : ' + JSON.stringify(im));
+    assert.ok((await page.textContent('.bulle-compa')).includes('Pinceau'));
+    await clic('#demarrer'); await page.waitForSelector('#menu');
+    await page.waitForFunction(() => { const i = document.querySelector('#menu .mprof img, #menu .mava img'); return i && i.complete && i.naturalWidth > 0 && /portraits\/lynx\.webp$/.test(i.getAttribute('src')); }, null, { timeout: 10000 });
+    await page.keyboard.press('Escape'); await page.waitForSelector('#menu', { state: 'detached' });
   });
   await etape('Exposé : créer, écrire, cocher, document Word', async () => {
     await rubrique('J’apprends'); await tuile('Mes exposés');
