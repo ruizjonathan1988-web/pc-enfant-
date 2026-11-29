@@ -239,7 +239,8 @@ function quandRouvre(iso) {
 function heureFermeture(finDans) { const d = new Date(Date.now() + finDans * 60000); return d.getHours() + ' h' + (d.getMinutes() ? ' ' + String(d.getMinutes()).padStart(2, '0') : ''); }
 function vueAccueil() {
   const a = S.accueil; const restants = jetonsRestants(); const max = Math.max(0, Math.min(S.config.maxParSeance, restants));
-  const portrait = S.profil.avatar ? `<img src="${S.profil.avatar}" alt="">` : `<img src="${imgCompa(restants === 0 ? 'attend' : 'portrait', null, 'salut')}" alt="">`;
+  const choisi = typeof portraitSrc === 'function' ? portraitSrc() : S.profil.avatar;
+  const portrait = choisi && (S.profil.avatar || (S.profil.bureau && S.profil.bureau.portrait)) ? `<img src="${esc(choisi)}" alt="">` : `<img src="${imgCompa(restants === 0 ? 'attend' : 'portrait', null, 'salut')}" alt="">`;
   const h = new Date(); const heure = String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0');
   let corps;
   const rappels = rappelsAccueil();
@@ -966,7 +967,7 @@ const A = {
   couleur: (d) => { S.crayon.couleur = d.c; document.querySelectorAll('.couleurs button').forEach((b) => b.classList.toggle('on', b.dataset.c === d.c)); },
   taille: (d) => { S.crayon.taille = Number(d.t); render(); },
   effacerToile: (d) => { const c = document.getElementById(d.id); const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); if (S.ecran === 'atelier') { S.profil.avatar = null; sauverProfil(); } else S.portraitBrouillon = null; },
-  garderPortrait: async () => { if (S.portraitBrouillon) { S.profil.avatar = S.portraitBrouillon; await sauverProfil(); dire('Ton portrait est enregistré. Tu le verras en allumant l’ordinateur.'); render(); } },
+  garderPortrait: async () => { if (S.portraitBrouillon) { S.profil.avatar = S.portraitBrouillon; if (typeof prefs === 'function') delete prefs().portrait; await sauverProfil(); dire('Ton portrait est enregistré. Tu le verras en allumant l’ordinateur.'); render(); } },
   basculerEnvie: async (d) => { const e = S.profil.envies; const i = e.indexOf(d.id); if (i >= 0) e.splice(i, 1); else e.push(d.id); await sauverProfil(); render(); },
   cocher: (d) => { S.pacte.coches[d.i] = !S.pacte.coches[d.i]; render(); },
   signerPacte: () => {

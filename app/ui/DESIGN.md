@@ -56,8 +56,13 @@ Depuis la version « vrai bureau », Flocon ressemble à Windows 11, en plus gra
   `--accent-pale` en est dérivé (`color-mix`). Les outils l'utilisent comme avant, sauf ceux qui ont leur propre accent.
 - **Variables propres au bureau** : `--barre` (76 px, hauteur de la barre des tâches), `--verre-bureau`,
   `--encre-bureau`, `--ligne`, `--ivoire`, `--creme` (couleurs « papier » de la maquette).
-- **Fond d'écran** (`prefs().fond`) : un paysage `img/bureau/fonds/*.jpg` (`renard`, `phoque`, `pingouin`), posé en
-  `center top/auto calc(100% - 76px)` sur `#F8F3E8` ; un monde de l'atelier (`t:<id>`, dessiné par `fonds.js` en SVG) ;
+- **Fond d'écran** (`prefs().fond`) : un paysage `img/bureau/fonds/<id>.jpg` (1376 px de large, JPEG qualité 88,
+  bande claire du bas retirée), rangé dans `FONDS_BUREAU` par compagnon et par saison (`id → [compagnon, saison]`),
+  posé en `center top/auto calc(100% - 76px)` sur `#F8F3E8`. Par défaut (aucun fond choisi) : `panda` (le panda roux
+  qui dessine en forêt d'automne, `FOND_DEFAUT`). Personnaliser ne charge que les miniatures `fonds/mini/<id>.jpg`
+  (320 px, `loading="lazy"`), en groupes `.fonds-perso` (compagnon choisi en premier), étiquette de saison sur chaque
+  vignette `.paysage` ; l'image en grand n'est chargée que pour le fond posé. Aucun logo dans les fonds (la pomme de
+  l'ordinateur de `pandabureau` a été effacée). Ou encore : un monde de l'atelier (`t:<id>`, dessiné par `fonds.js` en SVG) ;
   sa photo (`photo`, choisie par « Mettre une de mes photos ») ; un dessin de « Mes créations » (`d:<url>`).
   Le monde choisi à l'étape « Choisis ton monde » de l'atelier devient le fond du bureau.
 - **Icônes dessinées** : `img/bureau/icones/*.webp` (192 px, sans carré autour, WebP qualité 88), associées aux tuiles
@@ -66,6 +71,15 @@ Depuis la version « vrai bureau », Flocon ressemble à Windows 11, en plus gra
   `iconeLogiciel`, seulement les chemins du catalogue) ; à défaut, leur carré coloré et leur pictogramme au trait.
 - **Compagnons du bureau** : `img/bureau/compagnons/<id>-<n>.webp`, poses 1 salut, 2 lit, 3 réfléchit, 4 bravo,
   5 bâille, 6 montre, 7 attend, 8 au revoir (le pingouin n'a que les six premières).
+  Quatorze compagnons (`COMPAGNONS_BUREAU`) : panda roux, renard blanc, phoque, pingouin, corbeau, axolotl, chouette,
+  capybara, renard roux, loutre, raton laveur, lynx, dragon, caméléon. Découpés dans des planches 1408×768 (2 rangées
+  de 4 poses), fond blanc rendu transparent seulement depuis le bord (ventre et yeux restent opaques), blanc retiré de
+  la frange (pas de halo), 360 px de haut au plus, WebP qualité 86. Le compagnon choisi dans l'atelier devient celui
+  du bureau (`DEPUIS_ATELIER` : `hibou` → `chouette`, `renard` → `renardroux`, `renardpolaire` → `renard`…).
+- **Portraits** : `img/bureau/portraits/<id>.webp`, un par compagnon, ronds (256 px, fond crème `#F6ECD6`, WebP).
+  Choix dans Personnaliser, « Mon portrait » (`.portraits-choix`, `[data-a="bPortrait"]`, `prefs().portrait`).
+  Ordre : le portrait choisi, sinon son portrait dessiné (toujours prioritaire sur le portrait par défaut, et remis en
+  premier quand elle garde un nouveau dessin), sinon le portrait de son compagnon (`portraitSrc()`).
 
 ### Composants
 
