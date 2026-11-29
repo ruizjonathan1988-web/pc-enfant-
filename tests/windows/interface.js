@@ -603,6 +603,21 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(fs.existsSync(dehors), 'rien n’a bougé hors de ses dossiers'); fs.unlinkSync(dehors);
     await fermerFenetre('explo');
   });
+  // ---------- Le permis sur le bureau : les missions faites pour de vrai (niveau 1, vers le niveau 2) ----------
+  await etape('Permis : les missions du bureau faites pour de vrai sont cochées toutes seules', async () => {
+    // Plus haut, elle a rangé une icône, trouvé « kolorillage » avec la loupe, ouvert un dessin dans « Mes dessins »,
+    // jeté puis remis un dessin : personne n'a rien coché.
+    const m = profil().missions || {};
+    for (const id of ['icone', 'loupe', 'explo', 'corbeille']) assert.strictEqual(m['2-b-' + id], true, 'mission du bureau « ' + id + ' » vue toute seule : ' + JSON.stringify(m));
+    // Rien pour un niveau plus loin, même si elle a déjà réduit une fenêtre et fait un clic droit sur le bureau.
+    assert.ok(!Object.keys(m).some((k) => /^[34]-b-/.test(k)), 'seulement les missions du niveau suivant : ' + JSON.stringify(m));
+    assert.ok(Object.keys(m).filter((k) => k.includes('-b-')).every((k) => m[k] === true), 'seulement « fait » : rien d’autre n’est gardé');
+    await tuile('Mon permis'); await page.waitForSelector('.permis-niveau[data-n="2"] .permis-bureau');
+    for (const id of ['icone', 'loupe', 'explo', 'corbeille']) await page.waitForSelector(`[data-a="mission"][data-k="2-b-${id}"].on`);
+    assert.ok((await page.textContent('.permis-niveau[data-n="2"] .permis-bureau')).includes('Tu déplaces tes fenêtres'), 'ce que le niveau 2 change sur le bureau');
+    await page.waitForSelector('.encours-bureau:has-text("Toutes les missions du bureau sont faites")');
+    await retour(); await page.waitForFunction(() => !S.vue);
+  });
   // ---------- Mon studio de films ----------
   const dossierFilm = () => { const d = path.join(os.homedir(), 'Documents', 'Mes animations'); return path.join(d, fs.readdirSync(d).find((x) => fs.existsSync(path.join(d, x, 'film.json')))); };
   const nbImages = () => page.evaluate(() => FILM.p.images.length);
@@ -1206,6 +1221,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json')).badgeEcrans, 'badge enregistré');
     await retour();
   });
+  let bureauAvantNiveau3 = null; // le bureau d'avant le niveau 3 (icônes, épingles, pense-bêtes), comparé après
   // ---------- Niveau 2 : une fenêtre à la fois, qu'on déplace (validé par l'adulte, comme en vrai) ----------
   await etape('Niveau 2 : une fenêtre à la fois, qu’elle déplace, agrandit et redimensionne', async () => {
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
@@ -1245,6 +1261,41 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await fermerFenetre('interne:agenda');
     await clic('#taches-centre [data-k="interne:carnetLecture"]'); await fermerFenetre('interne:carnetLecture');
     await page.waitForFunction(() => !S.vue);
+  });
+  await etape('Niveau 2 : le compagnon annonce ce qui change sur le bureau, « Plus tard » ne la fait pas revenir', async () => {
+    await page.waitForSelector('#annonce-niveau:has-text("déplacer tes fenêtres")');
+    assert.match(await page.getAttribute('#annonce-niveau img', 'src'), /-4\.webp$/, 'le compagnon dans sa pose « bravo »');
+    assert.ok((await page.textContent('#annonce-niveau')).includes('niveau 2'), 'le niveau est dit');
+    await pause(800); assert.strictEqual(profil().permisVu, 2, 'annonce notée : elle ne revient pas à chaque séance');
+    await clic('[data-a="annoncePlusTard"]'); await page.waitForSelector('#annonce-niveau', { state: 'detached' });
+    await bulle('La visite t’attend dans « Mon permis »');
+    await page.evaluate(() => render()); assert.strictEqual(await page.locator('#annonce-niveau').count(), 0, 'elle ne revient pas');
+    bureauAvantNiveau3 = profil().bureau;
+  });
+  await etape('Niveau 2 : « Mon permis » montre ce que change le bureau, la mission en cours et « Montre-moi »', async () => {
+    // À l'étape « Niveau 2 », elle a déplacé l'agenda et changé sa taille pour de vrai : vu tout seul.
+    assert.strictEqual((profil().missions || {})['3-b-fenetre'], true, 'déplacer et redimensionner une fenêtre : ' + JSON.stringify(profil().missions));
+    await tuile('Mon permis'); await page.waitForSelector(fen('interne:permis') + '.active');
+    assert.ok((await page.textContent('.permis-niveau[data-n="3"] .permis-bureau')).includes('Plusieurs fenêtres'), 'ce que débloque le niveau 3');
+    assert.ok((await page.textContent('.permis-niveau[data-n="4"] .permis-bureau')).includes('Tu fermes Flocon toi-même'), 'ce que débloque le niveau 4');
+    await page.waitForSelector('[data-a="mission"][data-k="3-b-fenetre"].on');
+    await page.waitForSelector('.mission-encours [data-a="montrerMission"][data-k="3-b-reduire"]');
+    assert.ok((await page.textContent('.encours-bureau')).includes('Je réduis une fenêtre'), 'la mission en cours');
+    // « Montre-moi » : une bulle montre le vrai bouton « Réduire » de la fenêtre, puis la barre des tâches.
+    await clic('.mission-encours [data-a="montrerMission"]');
+    await page.waitForSelector('#visite-bureau .visite-bulle:has-text("Réduire")');
+    const trou = await page.locator('#visite-bureau .visite-trou').boundingBox(); const bouton = await page.locator(fen('interne:permis') + ' [data-a="fenReduire"]').boundingBox();
+    assert.ok(Math.abs(trou.x + 8 - bouton.x) <= 3 && Math.abs(trou.y + 8 - bouton.y) <= 3, 'la bulle montre le bouton Réduire : ' + JSON.stringify([trou, bouton]));
+    assert.ok(await page.locator('#visite-bureau [data-v="passer"]').isVisible(), '« Passer » visible');
+    await clic('#visite-bureau [data-v="suivant"]'); await page.waitForSelector('#visite-bureau .visite-bulle:has-text("barre des tâches")');
+    await clic('#visite-bureau [data-v="suivant"]'); await page.waitForSelector('#visite-bureau', { state: 'detached' });
+    // Elle le fait pour de vrai : la mission se coche toute seule.
+    await clic(fen('interne:permis') + ' [data-a="fenReduire"]'); await page.waitForSelector(fen('interne:permis') + '.cache', { state: 'attached' });
+    await clic('#taches-centre [data-k="interne:permis"]'); await page.waitForSelector(fen('interne:permis') + '.active:not(.cache)');
+    await page.waitForSelector('[data-a="mission"][data-k="3-b-reduire"].on');
+    assert.strictEqual((profil().missions || {})['3-b-reduire'], true, 'réduire puis retrouver : vu tout seul');
+    await page.waitForSelector('.mission-encours [data-k="3-b-epingle"]');
+    await fermerFenetre('interne:permis'); await page.waitForFunction(() => !S.vue);
   });
   await etape('Espace parent : mauvais code refusé', async () => {
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]');
@@ -1329,6 +1380,30 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.strictEqual(await fenetresVisibles(), 3, 'les trois sont encore là');
     await fermerFenetre('interne:agenda'); await fermerFenetre('explo'); await fermerFenetre('interne:carnetLecture');
     assert.strictEqual(await page.locator('.fen').count(), 0);
+  });
+  await etape('Niveau 3 : l’annonce du vrai menu, la visite qui le montre, puis « Passer »', async () => {
+    await page.waitForSelector('#annonce-niveau:has-text("le vrai menu")');
+    assert.match(await page.getAttribute('#annonce-niveau img', 'src'), /-4\.webp$/, 'le compagnon dans sa pose « bravo »');
+    await clic('[data-a="annonceVisite"]');
+    await page.waitForSelector('#menu.compact'); await page.waitForSelector('#visite-bureau .visite-bulle:has-text("le vrai menu")');
+    assert.ok(await page.locator('#visite-bureau [data-v="passer"]').isVisible(), '« Passer » toujours visible');
+    await clic('#visite-bureau [data-v="suivant"]'); await page.waitForSelector('#visite-bureau .visite-bulle:has-text("épinglées")');
+    assert.ok(await page.locator('#menu.compact').count(), 'le menu reste ouvert pendant la visite');
+    assert.ok(await page.locator('#visite-bureau [data-v="passer"]').isVisible(), '« Passer » toujours visible');
+    await clic('#visite-bureau [data-v="passer"]');
+    await page.waitForSelector('#visite-bureau', { state: 'detached' }); await page.waitForSelector('#menu', { state: 'detached' });
+    assert.strictEqual(await page.locator('#annonce-niveau').count(), 0, 'l’annonce est partie');
+    await pause(800); assert.strictEqual(profil().permisVu, 3, 'annonce du niveau 3 notée');
+    // Rien n'est perdu au changement de niveau : icônes, épingles, pense-bêtes.
+    const b = profil().bureau;
+    assert.deepStrictEqual([b.icones, b.epingles, b.postits], [bureauAvantNiveau3.icones, bureauAvantNiveau3.epingles, bureauAvantNiveau3.postits], 'le bureau est resté le sien');
+    // La visite se revoit plus tard, depuis « Mon permis » (sa fenêtre est rangée dans la barre, pas fermée).
+    await tuile('Mon permis'); await clic('[data-a="revoirVisiteNiveau"]');
+    await page.waitForSelector('#visite-bureau .visite-bulle:has-text("le vrai menu")');
+    await page.waitForSelector(fen('interne:permis') + '.cache', { state: 'attached' });
+    await clic('#visite-bureau [data-v="passer"]'); await page.waitForSelector('#visite-bureau', { state: 'detached' });
+    await clic('#taches-centre [data-k="interne:permis"]'); await page.waitForSelector(fen('interne:permis') + '.active:not(.cache)');
+    await fermerFenetre('interne:permis'); await page.waitForFunction(() => !S.vue);
   });
   await etape('Espace parent : code faux envoyé en douce, refusé par le gardien', async () => {
     fs.writeFileSync(path.join(BASE, 'boite', 'test', 'parent.json'), JSON.stringify({ pin: '0000', changements: { jetonsSemaine: 40 } }));

@@ -853,6 +853,31 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 .bulle-compa .txt b{font-size:14px;color:var(--accent)}
 .bulle-compa .chut{pointer-events:auto;align-self:flex-end;font-size:14px;color:var(--douce);min-height:36px;padding:4px 12px;border-radius:var(--r-rond)}
 .bulle-compa .chut:hover{background:rgba(0,0,0,.06)}
+/* une mission du permis vue sur le bureau : une ligne sous ce que dit le compagnon */
+.bulle-compa .note-permis{font-size:14px;color:var(--accent);font-weight:800}
+
+/* le passage de niveau (permis-bureau.js) : le compagnon annonce ce qui change, sans trophée */
+.annonce-niveau{position:absolute;bottom:18px;z-index:6;display:flex;align-items:flex-end;gap:12px;padding:16px 18px 16px 10px;border-radius:var(--r-xl);animation:annonce-arrive .5s var(--courbe)}
+.annonce-niveau>img{height:150px;width:auto;flex:none;margin-bottom:-6px;filter:drop-shadow(0 4px 6px rgba(80,50,20,.2))}
+.annonce-niveau .an-corps{display:flex;flex-direction:column;gap:6px;min-width:0}
+.annonce-niveau small{font-size:14px;font-weight:800;color:var(--accent)}
+.annonce-niveau h3{margin:0;font:900 21px/1.2 'Nunito',sans-serif;color:var(--encre-bureau)}
+.annonce-niveau ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:2px;font-size:var(--t-m);line-height:1.35}
+.annonce-niveau .rang{margin-top:4px}
+.annonce-niveau .an-note{font-size:14px;color:var(--douce)}
+body.menu-flocon .annonce-niveau{display:none}
+@keyframes annonce-arrive{from{opacity:0;transform:translateY(18px)}}
+/* la visite du bureau : mêmes bulles que les visites des outils, avec le compagnon qui montre */
+#visite-bureau{position:fixed;inset:0;z-index:950;font-family:'Nunito',sans-serif}
+#visite-bureau .vb-haut{flex-wrap:nowrap;align-items:center}
+#visite-bureau .vb-haut img{height:76px;width:auto;flex:none}
+#visite-bureau .visite-bulle p{font-family:'Nunito',sans-serif;color:#333D50}
+#visite-bureau .muet{font-size:14px}
+/* Mon permis : ce que chaque niveau change sur le bureau, la mission du bureau en cours */
+.permis-bureau{display:block;margin-top:4px;font-size:var(--t-m);color:var(--douce)}
+.permis-niveau .btn{margin-top:6px}
+.encours-bureau{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:var(--r-m);background:var(--bleu-pale);font-size:var(--t-m)}
+.mission-encours .coche{box-shadow:0 0 0 3px var(--bleu)}
 
 /* Personnaliser */
 .perso h3 small{font-weight:700;color:var(--douce);font-size:var(--t-s);margin-left:6px;font-family:'Jakarta',sans-serif}

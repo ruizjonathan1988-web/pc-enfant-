@@ -108,6 +108,29 @@ Depuis la version « vrai bureau », Flocon ressemble à Windows 11, en plus gra
 - **Corbeille** : « Mettre à la corbeille » déplace le fichier dans `AppData\Roaming\Flocon\Corbeille\<id>` (main.js,
   chemins vérifiés), « Remettre » le ramène à sa place. Rien ne s'efface définitivement depuis la session de l'enfant.
 
+### Le permis sur le bureau (`permis-bureau.js`)
+
+- **Missions du bureau** (`MISSIONS_BUREAU`, catalogue.js) : vers le niveau 2, ranger une icône, ouvrir un dessin dans
+  « Mes dessins », jeter puis remettre un fichier, trouver une appli avec la loupe ; vers le niveau 3, déplacer ET
+  redimensionner une fenêtre, réduire une fenêtre puis la retrouver par la barre, épingler une appli ; vers le niveau 4,
+  deux fenêtres côte à côte, une appli ouverte depuis « Toutes les applis », le clic droit sur le bureau.
+  Les fichiers du bureau appellent `signalerBureau('geste')` ; seule la mission du niveau suivant est cochée
+  (`S.profil.missions['3-b-reduire'] = true`), rien d'autre n'est gardé. Elles comptent avec les autres missions pour
+  « Je le montre à un adulte » ; elle peut aussi les cocher elle-même. Le compagnon ajoute une ligne
+  (`.note-permis`) sous ce qu'il dit.
+- **Passage de niveau** : `#annonce-niveau` (`.annonce-niveau`, dans `#bureau-zone`, sous les fenêtres, caché quand le
+  menu est ouvert) au premier bureau dégagé après le changement ; compagnon en pose « bravo », deux phrases sur ce qui
+  change, « Fais-moi visiter » / « Plus tard ». `S.profil.permisVu` = dernier niveau annoncé (pas de répétition d'une
+  séance à l'autre ; un niveau qui baisse ne s'annonce pas).
+- **Visites du bureau** : `#visite-bureau` (mêmes `.visite-trou` / `.visite-bulle` que les visites des outils, avec le
+  compagnon qui montre), `[data-v="passer"]` toujours visible, `[data-v="suivant"]`. Elles s'ouvrent après la fin du
+  clic (sinon le clic referme le menu qu'elles montrent). « Montre-moi » d'une mission du bureau ouvre le bon endroit
+  (explorateur, menu, bureau dégagé) puis lance une visite d'une ou deux bulles.
+- **Rien n'est perdu** : un niveau qui baisse (`changementNiveau`, appelé par `sonder`) range les fenêtres en trop dans
+  la barre, sans en fermer aucune ; icônes, épingles et pense-bêtes ne dépendent pas du niveau.
+- **Mon permis** : chaque niveau dit ce qu'il change sur le bureau (`.permis-niveau[data-n] .permis-bureau`), la
+  mission du bureau en cours (`.encours-bureau`, `.mission-encours`), « Revoir la visite de mon bureau ».
+
 ### Crochets utilisés par le robot (ne pas renommer)
 
 `#demarrer`, `#loupe`, `#menu`, `#menu.compact`, `#q`, `#m-titre`, `#m-apps`, `#m-tous`, `#m-compa`, `#pied`,
@@ -116,7 +139,9 @@ Depuis la version « vrai bureau », Flocon ressemble à Windows 11, en plus gra
 `[data-ctx]`, `[data-a="fermerOutil"]` (aussi le Fermer de chaque fenêtre, avec `data-id`), `.fen[data-k]`, `.fen[data-type="explo"]`,
 `[data-a="fenReduire|fenAgrandir"]`, `.poignee`, `.contenu.garee`, `[data-a="exploLieu|exploOuvrir|exploJeter|exploRemettre|exploRetour"]`, `.explo-adresse`, `[data-a="jaiFini"]`, `[data-a="bComp|bFond|bTeinte|bTaille|bAuto"]`,
 `[data-in="nomCompaBureau"]`, `.bulle-compa`, `.chut`, `.postit [data-pdel]`, `[data-pannuler]`, `[data-a="photoFond"]`,
-`[data-k="cat:jeux"]`.
+`[data-k="cat:jeux"]`,
+`#annonce-niveau`, `[data-a="annonceVisite|annoncePlusTard|montrerMission|revoirVisiteNiveau"]`, `#visite-bureau`, `[data-v="passer|suivant"]`,
+`.permis-niveau[data-n]`, `.permis-bureau`, `.encours-bureau`, `.mission-encours`, `[data-a="mission"][data-k="3-b-reduire"]`.
 
 ### Recherche
 

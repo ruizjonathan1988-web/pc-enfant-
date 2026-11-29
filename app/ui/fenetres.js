@@ -21,7 +21,7 @@
    L'explorateur (« Mes dessins », explorateur.js) et le site web (#site, une webview qui ne doit jamais être
    recréée) sont des fenêtres vivantes à part, qui peuvent rester ouvertes à côté d'un outil. */
 /* global S, D, A, $, esc, ic, render, niveau, dire, vueMascotte, entree, iconeTuile, imgIcone, cleOuverte, vueInterne, fermerOutil,
-   ouvrirVue, fermerSite, fermerMenu, HAUT_BARRE, sauverToutDeSuite, tachesCentreHtml, vueExplo, nomExplo, ICONES_DESSINEES, toast,
+   ouvrirVue, fermerSite, fermerMenu, signalerBureau, fenetresCoteACote, HAUT_BARRE, sauverToutDeSuite, tachesCentreHtml, vueExplo, nomExplo, ICONES_DESSINEES, toast,
    arreterTout, couperCamBD, coldCouperCam, histCouperCam, qdCamCouper, couperCamMains, pxArreterApercu, FILM, BD, COLD, HIST, QD, MAINS */
 
 // Ces outils supposent le plein écran (caméra, grande toile, 3D) : au niveau 2 et plus, ils s'ouvrent agrandis d'office.
@@ -234,7 +234,7 @@ async function fenMontrer(f) {
   if (f.red || garee) await fairePlace(f, f.type);
   if (!fenEtat().l.includes(f)) return;
   if (fenActive() && fenActive().type === 'site' && f.type !== 'site') await capturerSite();
-  f.red = false; fenAuDessus(f);
+  f.red = false; f.reduiteParElle = false; fenAuDessus(f);
   if (f.type === 'site') siteSon(true);
   if (garee) {
     f.vivant = true; f.apercu = '';
@@ -243,8 +243,10 @@ async function fenMontrer(f) {
   }
   render();
 }
+// Réduite par elle (bouton « Réduire » ou icône de la barre) : la retrouver par la barre est une mission du permis.
 async function fenReduire(f) {
   if (!f) return;
+  f.reduiteParElle = true; if (typeof signalerBureau === 'function') signalerBureau('fenetre-reduite');
   const cam = f.vivant && cameraAllumee();
   if (f.type === 'outil' && f.vivant) await garer(f, true);
   else { if (f.type === 'site') siteSon(false); f.red = true; render(); }
@@ -307,6 +309,11 @@ document.addEventListener('pointermove', (e) => {
 document.addEventListener('pointerup', () => {
   if (!geste) return; const g = geste; geste = null;
   if (g.m === 't') window.dispatchEvent(new Event('resize'));
+  // Le permis (permis-bureau.js) : déplacée, redimensionnée, posée à côté d'une autre.
+  if (typeof signalerBureau === 'function' && (g.m === 'b' || g.m === 't')) {
+    const f = g.f; const bouge = g.m === 'b' ? Math.hypot(f.x - g.ox, f.y - g.oy) > 20 : Math.hypot(f.w - g.ow, f.h - g.oh) > 20;
+    if (bouge) { signalerBureau(g.m === 'b' ? 'fenetre-deplacee' : 'fenetre-taille'); if (fenetresCoteACote()) signalerBureau('fenetres-cote'); }
+  }
 });
 document.addEventListener('dblclick', (e) => {
   if (S.ecran !== 'bureau' || !e.target.closest || e.target.closest('button')) return;

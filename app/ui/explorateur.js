@@ -7,7 +7,7 @@
    fichier, « Remettre » le ramène à sa place. Rien ne s'efface définitivement depuis la session de l'enfant.
    C'est une fenêtre à part (fenetres.js) : elle reste ouverte à côté d'un outil. */
 /* global S, F, A, esc, render, prenom, dire, toast, vueMascotte, $, imgIcone, ilYa, prefs, sauverBureau, chargerRecents, fenExplo, fenNouvelle,
-   fenAuDessus, fenEtat, ouvrirDoc, entree */
+   fenAuDessus, fenEtat, ouvrirDoc, entree, signalerBureau */
 
 const LIEUX_EXPLO = [
   ['dessins', 'Mes dessins', '#F4C76B'], ['bd', 'Mes BD', '#EE9C86'], ['films', 'Mes films', '#F2B27A'], ['textes', 'Mes textes', '#9CC3E6'],
@@ -108,7 +108,7 @@ Object.assign(A, {
   exploRetour: () => { S.explo.voir = null; majExplo(); },
   exploOuvrir: async (d) => {
     const f = S.explo.l[S.explo.dossier][Number(d.i)]; if (!f) return;
-    if (f.voir) { S.explo.voir = { i: Number(d.i) }; majExplo(); return; }
+    if (f.voir) { S.explo.voir = { i: Number(d.i) }; majExplo(); if (f.voir === 'image' && S.explo.dossier === 'dessins') signalerBureau('dessin-ouvert'); return; }
     await ouvrirDoc(f.ouvrir);
   },
   exploJeter: async (d) => {
@@ -126,6 +126,7 @@ Object.assign(A, {
     if (!r || !r.ok) { toast('Je n’ai pas pu le remettre.'); return; }
     await chargerExplo(); majExplo(); chargerRecents(true);
     parlerExplo('Remis à sa place !');
+    signalerBureau('corbeille-remis');
   },
   exploImprimer: async (d) => { const f = S.explo.l[S.explo.dossier][Number(d.i)]; const r = f && await F.imprimer(f.chemin); toast(r && r.ok ? 'La fenêtre d’impression s’ouvre.' : 'Impossible d’imprimer ce fichier.'); },
   exploFond: (d) => {

@@ -8,7 +8,7 @@
 /* global S, D, F, A, SAISIES, $, esc, ic, render, niveau, prenom, resteMinutes, jetonsRestants, ouvrirVue, lancer, tuilesRubrique,
    sauverProfil, dire, toast, palier, tuilesConnues, cleBadge, PALIERS, ENVIES, fermerSite, COMPAGNONS, aujourdhuiHtml, chargerAujourdhui,
    paletteHtml, vueMascotte, fenetresHtml, fenEtat, fenDeCle, fenMontrer, fenReduire, fenFermer, fenActive, fenTrouver, fairePlace, cleFen,
-   infoCle, reouvrir, ouvrirExplorateur, fenExplo, toutReduire, apresRenduFenetres */
+   infoCle, reouvrir, ouvrirExplorateur, fenExplo, toutReduire, apresRenduFenetres, signalerBureau, annonceHtml */
 
 const IMG_BUREAU = 'img/bureau/';
 const HAUT_BARRE = 76; // hauteur de la barre des tâches (le fond d'écran s'arrête au-dessus)
@@ -199,6 +199,11 @@ async function ouvrirEntree(k) {
   if (t.type === 'bureau') { await ouvrirVue(t.ref); return; }
   await lancer(t);
 }
+// Le permis (permis-bureau.js) : une appli ouverte depuis la recherche, ou depuis « Toutes les applis » du vrai menu.
+function gesteMenu() {
+  const m = S.menu; if (!m || typeof signalerBureau !== 'function') return;
+  if (m.q.trim()) signalerBureau('recherche-ouverte'); else if (grandBureau() && (m.tous || m.filtre)) signalerBureau('toutes-applis');
+}
 // L'explorateur, d'où qu'on l'ouvre (icône, menu, « Aujourd'hui », « Le regarder » du studio).
 async function ouvrirExplorateurDepuis(dossier) {
   const f = fenExplo();
@@ -279,12 +284,15 @@ function ideeDuJour() {
 function vueBureauFlocon() {
   const p = prefs(); const grand = grandBureau();
   chargerRecents(); chargerIconesLogiciels();
+  // Les fenêtres d'abord (elles suivent S.vue) : l'annonce d'un nouveau niveau ne vient que sur un bureau dégagé.
+  const fens = typeof fenetresHtml === 'function' ? fenetresHtml() : '';
   return `<div class="bureau-flocon ${grand ? 'grand' : ''}" id="ecran-bureau" style="--accent:${esc(accentBureau())};background:${esc(fondCss(p.fond))}">
     <div class="bureau-zone" id="bureau-zone">
       <div class="bureau-icones" id="bureau-icones">${iconesHtml()}</div>
       <div class="bureau-droite" id="bureau-droite">${droiteHtml()}</div>
+      ${typeof annonceHtml === 'function' ? annonceHtml() : ''}
     </div>
-    ${typeof fenetresHtml === 'function' ? fenetresHtml() : ''}
+    ${fens}
     ${S.menu ? menuHtml() : ''}
     <div class="taches verre" id="taches">
       <button class="taches-compa" id="pied" data-a="compagnonBarre" title="${esc(nomCompagnonBureau())} · ${jetonsRestants()} jeton${jetonsRestants() > 1 ? 's' : ''} dans la tirelire">${piedHtml()}</button>
@@ -620,7 +628,7 @@ function gaucheBulle() {
 function bulleBureauHtml(texte, pose) {
   const c = compagnonBureau();
   const im = c.neuf ? imgCompagnonBureau(pose) : imgCompa(pose === 'reflechit' ? 'reflechir' : pose === 'lit' ? 'lire' : pose, null, 'salut');
-  return `<div class="bulle-compa" style="--accent:${esc(accentBureau())};left:${gaucheBulle()}px"><img src="${esc(im)}" alt=""><div class="txt verre"><b>${esc(nomCompagnonBureau())}</b><span>${esc(texte)}</span><button class="chut" data-a="taire">Chut, ${esc(nomCompagnonBureau())}</button></div></div>`;
+  return `<div class="bulle-compa" style="--accent:${esc(accentBureau())};left:${gaucheBulle()}px"><img src="${esc(im)}" alt=""><div class="txt verre"><b>${esc(nomCompagnonBureau())}</b><span>${esc(texte)}</span>${S.notePermis && S.notePermis !== texte ? `<small class="note-permis">${esc(S.notePermis)}</small>` : ''}<button class="chut" data-a="taire">Chut, ${esc(nomCompagnonBureau())}</button></div></div>`;
 }
 function poseBureau(texte) {
   if (/^(Bravo|Super|Rangée|Collé|Ton dessin|C’est sur|Remis|Épinglée|Sans faute|Défi réussi|Une étape|Bienvenue|C’est moi)/.test(texte)) return 'bravo';
@@ -640,9 +648,9 @@ Object.assign(A, {
   menuCat: (d) => { S.menu.cat = d.id; S.menu.q = ''; const q = document.getElementById('q'); if (q) q.value = ''; if (d.id === 'tout') { majMenu(); chargerAujourdhui(); } else { const a = document.getElementById('aujourdhui'); if (a) a.remove(); menuListe(); } },
   menuTous: () => { S.menu.tous = S.menu.filtre ? false : !S.menu.tous; S.menu.filtre = null; S.menu.q = ''; const q = document.getElementById('q'); if (q) q.value = ''; const b = document.getElementById('m-tous'); if (b) { b.textContent = S.menu.tous ? '‹ Retour' : 'Toutes les applis ›'; b.classList.toggle('on', S.menu.tous); } menuListe(); },
   menuOuvrir: (d) => ouvrirEntree(d.k),
-  tuile: (d) => ouvrirEntree(d.k),
+  tuile: (d) => { gesteMenu(); return ouvrirEntree(d.k); },
   // L'icône d'une appli ouverte : la fenêtre active se réduit, une autre revient au premier plan.
-  tache: (d) => { const f = fenDeCle(d.k); if (!f) return ouvrirEntree(d.k); if (f === fenActive()) return fenReduire(f); return fenMontrer(f); },
+  tache: (d) => { const f = fenDeCle(d.k); if (!f) return ouvrirEntree(d.k); if (f === fenActive()) return fenReduire(f); if (f.red && f.reduiteParElle) { f.reduiteParElle = false; signalerBureau('fenetre-retrouvee'); } return fenMontrer(f); },
   ouvrirRecent: (d) => ouvrirRecentIdx(Number(d.i), d.tous === '1'),
   ideePenseBete: () => { fermerMenu(); nouveauPostit('L’idée du jour', [[ideeDuJour(), 0]]); },
   fermerOutil: (d) => (d && d.id ? fenFermer(fenTrouver(d.id)) : fermerOutil()),
@@ -701,7 +709,7 @@ document.addEventListener('pointerup', (e) => {
   if (t.bouge) {
     const g = grilleBureau(); const r = document.getElementById('bureau-zone').getBoundingClientRect();
     const c = Math.max(0, Math.min(g.colonnes - 1, Math.round((e.clientX - r.left - X0 - g.iw / 2) / g.pas))), ro = Math.max(0, Math.min(g.lignes - 1, Math.round((e.clientY - r.top - Y0 - g.iw / 2) / g.pas)));
-    if (caseLibre(c, ro, t.id)) { p.icones[t.id] = [c, ro]; sauverBureau(); dire('Rangée ! Ton bureau est comme tu veux.'); } else dire('Cette place est prise : pose-la sur une place vide.');
+    if (caseLibre(c, ro, t.id)) { p.icones[t.id] = [c, ro]; sauverBureau(); dire('Rangée ! Ton bureau est comme tu veux.'); signalerBureau('icone-rangee'); } else dire('Cette place est prise : pose-la sur une place vide.');
     S.sel = null; majIcones(); $('#mascotte').innerHTML = vueMascotte(); return;
   }
   const m = Date.now();
@@ -722,7 +730,7 @@ document.addEventListener('click', (e) => {
   const o = e.target.closest('[data-ouvrir]'); if (o) { ouvrirIcone(o.dataset.ouvrir); return; }
   const dp = e.target.closest('[data-deplacer]'); if (dp) { S.deplace = dp.dataset.deplacer; majIcones(); dire('Clique sur une place en pointillés pour y poser l’icône.'); $('#mascotte').innerHTML = vueMascotte(); return; }
   const cs = e.target.closest('[data-case]');
-  if (cs) { const [c, r] = cs.dataset.case.split(',').map(Number); prefs().icones[S.deplace] = [c, r]; S.deplace = null; S.sel = null; sauverBureau(); majIcones(); dire('Rangée ! Ton bureau est comme tu veux.'); $('#mascotte').innerHTML = vueMascotte(); return; }
+  if (cs) { const [c, r] = cs.dataset.case.split(',').map(Number); prefs().icones[S.deplace] = [c, r]; S.deplace = null; S.sel = null; sauverBureau(); majIcones(); dire('Rangée ! Ton bureau est comme tu veux.'); $('#mascotte').innerHTML = vueMascotte(); signalerBureau('icone-rangee'); return; }
   const pd = e.target.closest('[data-pdel]'); if (pd) { enleverPostit(Number(pd.dataset.pdel)); return; }
   if (e.target.closest('[data-pannuler]')) { annulerPostit(); return; }
   // Menu contextuel
@@ -731,7 +739,7 @@ document.addEventListener('click', (e) => {
   if (cx) { menu.remove(); actionCtx(cx.dataset.ctx, cx.dataset.id); return; }
   if (menu && !e.target.closest('.menu-ctx')) menu.remove();
   // Un clic hors du menu Flocon le ferme ; un bouton du menu qui ouvre quelque chose aussi (« Aujourd'hui »…).
-  if (S.menu && !e.target.closest('#menu,#demarrer,#loupe,#voile,.voile')) fermerMenu();
+  if (S.menu && !e.target.closest('#menu,#demarrer,#loupe,#voile,.voile,#visite-bureau')) fermerMenu();
   const act = e.target.closest('#menu [data-a]');
   if (S.menu && act && !['menuCat', 'menuTous'].includes(act.dataset.a)) fermerMenu();
 });
@@ -761,11 +769,12 @@ document.addEventListener('contextmenu', (e) => {
 });
 function actionCtx(k, id) {
   const p = prefs();
+  signalerBureau('clic-droit');
   if (k === 'ouvrir') ouvrirIcone(id);
   if (k === 'deplacer') { S.deplace = id; majIcones(); dire('Clique sur une place en pointillés pour y poser l’icône.'); $('#mascotte').innerHTML = vueMascotte(); }
   if (k === 'epingler') {
     const i = ICONES_BUREAU.find((x) => x.id === id); const ep = (Array.isArray(p.epingles) ? p.epingles : EPINGLEES_DEFAUT).slice(); const n = ep.indexOf(i.k);
-    if (n >= 0) ep.splice(n, 1); else ep.push(i.k); p.epingles = ep; sauverBureau();
+    if (n >= 0) ep.splice(n, 1); else { ep.push(i.k); signalerBureau('epingle'); } p.epingles = ep; sauverBureau();
     const c = document.getElementById('taches-centre'); if (c) c.innerHTML = tachesCentreHtml();
     dire(n >= 0 ? 'Retirée de la barre des tâches.' : 'Épinglée : elle est maintenant dans la barre du bas.'); $('#mascotte').innerHTML = vueMascotte();
   }
@@ -778,7 +787,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Meta' || (e.key === 'Escape' && e.ctrlKey)) { e.preventDefault(); A.menuBascule(); return; }
   if (e.key === 'Escape' && S.menu) { fermerMenu(); return; }
   if (e.key === 'Escape' && (S.deplace || S.sel)) { S.deplace = null; S.sel = null; majIcones(); return; }
-  if (e.key === 'Enter' && S.menu && e.target && e.target.id === 'q') { const c = document.querySelector('#m-apps .m-crea .mrep'); if (c && document.getElementById('m-titre').textContent === 'Dans tes créations :') { c.click(); return; } const p = (S.menuListe || [])[0]; if (p && S.menuTrouve) ouvrirEntree(p.k); else if (p) parlerBureau('Je n’ai pas trouvé exactement. Regarde mes idées, et clique sur celle que tu veux.'); }
+  if (e.key === 'Enter' && S.menu && e.target && e.target.id === 'q') { const c = document.querySelector('#m-apps .m-crea .mrep'); if (c && document.getElementById('m-titre').textContent === 'Dans tes créations :') { c.click(); return; } const p = (S.menuListe || [])[0]; if (p && S.menuTrouve) { gesteMenu(); ouvrirEntree(p.k); } else if (p) parlerBureau('Je n’ai pas trouvé exactement. Regarde mes idées, et clique sur celle que tu veux.'); }
 });
 window.addEventListener('resize', () => { if (S.ecran === 'bureau') majIcones(); });
 // L'heure de la barre des tâches.

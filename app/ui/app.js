@@ -1,5 +1,5 @@
 'use strict';
-/* global FONDS, fenSiteOuvert, fenSiteFerme, fenReinit, ouvrirExplorateurDepuis */
+/* global FONDS, fenSiteOuvert, fenSiteFerme, fenReinit, ouvrirExplorateurDepuis, changementNiveau */
 const F = window.flocon;
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -118,6 +118,8 @@ async function sonder() {
     const ancien = niveau(); const anciensJeux = JSON.stringify((S.config && S.config.jeux) || []);
     S.etat = r.etat; S.config = r.config;
     // Le parent a changé le niveau ou les jeux : on redessine (bouton de fermeture, tuile Internet, Mes jeux).
+    // Un niveau qui baisse range d'abord les fenêtres en trop (permis-bureau.js) : rien n'est fermé ni perdu.
+    if (niveau() !== ancien && typeof changementNiveau === 'function') await changementNiveau(ancien, niveau());
     if (S.ecran === 'bureau' && !S.voile && (niveau() !== ancien || JSON.stringify(S.config.jeux || []) !== anciensJeux)) render();
     // Plage horaire qui ouvre ou ferme pendant qu'elle est sur l'accueil.
     if (S.ecran === 'accueil' && !S.voile && S.accueil.etape === 'tirelire' && JSON.stringify(S.config.plage && S.config.plage.ouverte) !== S.plageVue) { S.plageVue = JSON.stringify(S.config.plage && S.config.plage.ouverte); render(); }
@@ -488,15 +490,25 @@ function vueExposes() {
 function vuePermis() {
   const n = niveau(); const P = D.catalogue.PERMIS; const suivant = P.find((x) => x.n === n + 1);
   const m = S.profil.missions || {};
-  const niveaux = P.map((x) => `<div class="ligne" style="${x.n === n ? 'box-shadow:0 0 0 3px var(--bleu)' : ''}${x.n > n ? ';opacity:.6' : ''}"><span class="etiquette" style="${x.n <= n ? 'background:var(--bleu);color:#fff' : ''}">Niveau ${x.n}</span><span class="grow"><b>${esc(x.nom)}</b><br><span class="muet">${esc(x.ouvre)}</span></span>${x.n < n ? '<b style="color:var(--vert)">✓</b>' : x.n === n ? '<b style="color:var(--bleu)">Tu es ici</b>' : ''}</div>`).join('');
+  // Chaque niveau : ce qu'il ouvre, et ce qu'il change sur le bureau (en mots simples).
+  const niveaux = P.map((x) => `<div class="ligne permis-niveau" data-n="${x.n}" style="${x.n === n ? 'box-shadow:0 0 0 3px var(--bleu)' : ''}${x.n > n ? ';opacity:.6' : ''}"><span class="etiquette" style="${x.n <= n ? 'background:var(--bleu);color:#fff' : ''}">Niveau ${x.n}</span><span class="grow"><b>${esc(x.nom)}</b><br><span class="muet">${esc(x.ouvre)}</span>${(x.bureau || []).length ? `<span class="permis-bureau"><b>Sur ton bureau :</b> ${x.bureau.map(esc).join(' ')}</span>` : ''}${x.n === n && n >= 2 ? '<button class="btn doux petit" data-a="revoirVisiteNiveau">Revoir la visite de mon bureau</button>' : ''}</span>${x.n < n ? '<b style="color:var(--vert)">✓</b>' : x.n === n ? '<b style="color:var(--bleu)">Tu es ici</b>' : ''}</div>`).join('');
   let missions = '';
   if (suivant) {
-    const faites = suivant.missions.filter((_, i) => m[suivant.n + '-' + i]).length;
+    const mb = suivant.missionsBureau || [];
+    const total = suivant.missions.length + mb.length;
+    const faites = suivant.missions.filter((_, i) => m[suivant.n + '-' + i]).length + mb.filter((x) => m[suivant.n + '-b-' + x.id]).length;
+    // La mission du bureau en cours : la première pas encore faite.
+    const enCours = mb.find((x) => !m[suivant.n + '-b-' + x.id]);
+    const ligneBureau = (x) => { const k = suivant.n + '-b-' + x.id; return `<div class="mission-ligne ${enCours === x ? 'mission-encours' : ''}"><button class="coche grow ${m[k] ? 'on' : ''}" data-a="mission" data-k="${k}"><span class="case">${m[k] ? '✓' : ''}</span>${esc(x.texte)}</button><button class="btn doux petit" data-a="montrerMission" data-k="${k}">👀 Montre-moi</button></div>`; };
+    const bureau = mb.length ? `<h3 style="margin-top:6px">Sur le vrai bureau</h3><p class="muet" style="margin:0">Fais-le pour de vrai sur ton bureau : je le vois tout seul, et je le coche.</p>
+      ${enCours ? `<div class="encours-bureau"><span class="etiquette">Ta mission en cours</span>${esc(enCours.texte)}</div>` : '<div class="encours-bureau"><b>Toutes les missions du bureau sont faites.</b></div>'}
+      <div class="section" style="gap:8px">${mb.map(ligneBureau).join('')}</div>` : '';
     missions = `<div class="panneau"><h3>Pour passer au niveau ${suivant.n} : ${esc(suivant.nom)}</h3><p class="muet" style="margin:0">Coche ce que tu sais faire, puis montre-le à un adulte. C’est lui qui valide le passage avec son code.</p>
       <div class="section" style="gap:8px">${suivant.missions.map((t, i) => { const k = suivant.n + '-' + i; const g = (suivant.guides || [])[i]; const ouvert = S.vue && S.vue.guide === k;
         return `<div class="mission-ligne"><button class="coche grow ${m[k] ? 'on' : ''}" data-a="mission" data-k="${k}"><span class="case">${m[k] ? '✓' : ''}</span>${esc(t)}</button>${g ? `<button class="btn doux petit" data-a="guideMission" data-k="${k}">${ouvert ? 'Fermer' : '👀 Montre-moi'}</button>` : ''}</div>
         ${g && ouvert ? `<div class="guide-mission"><ol class="etapes-pause">${g.etapes.map((e, j) => `<li class="on"><span class="num">${j + 1}</span><span>${esc(e)}</span></li>`).join('')}</ol><p class="pouce">💡 ${esc(g.astuce)}</p>${g.entrainement ? '<div class="rang"><button class="btn" style="background:var(--vert)" data-a="entrainement">📂 Ouvrir mon dossier d’entraînement</button><span class="muet">Tu peux tout y essayer : rien de grave ne peut arriver.</span></div>' : ''}</div>` : ''}`; }).join('')}</div>
-      <div class="rang entre"><span class="etiquette">${faites} sur ${suivant.missions.length}</span><button class="btn" data-a="passerNiveau" ${faites === suivant.missions.length ? '' : 'disabled'}>Je le montre à un adulte</button></div></div>`;
+      ${bureau}
+      <div class="rang entre"><span class="etiquette">${faites} sur ${total}</span><button class="btn" data-a="passerNiveau" ${faites === total ? '' : 'disabled'}>Je le montre à un adulte</button></div></div>`;
   } else missions = '<div class="panneau"><b>Tu as ton permis complet.</b><span class="muet">Bravo : tu sais te servir d’un ordinateur, et t’arrêter quand tu as fini.</span></div>';
   const ne = typeof nbEcole === 'function' ? nbEcole() : 0; const te = typeof ECOLE !== 'undefined' ? ECOLE.length : 10;
   const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits. Bravo !' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
@@ -732,7 +744,7 @@ function vueMascotte() {
   const texte = CONSEILS[S.conseil % CONSEILS.length]();
   return bulleBureauHtml(texte, poseBureau(texte));
 }
-function dire(t) { S.bulle = t; clearTimeout(dire.t); dire.t = setTimeout(() => { S.bulle = null; if (S.ecran === 'bureau') $('#mascotte').innerHTML = vueMascotte(); }, 8000); }
+function dire(t) { S.bulle = t; S.notePermis = null; clearTimeout(dire.t); dire.t = setTimeout(() => { S.bulle = null; if (S.ecran === 'bureau') $('#mascotte').innerHTML = vueMascotte(); }, 8000); }
 
 // ======================================================================
 // APRÈS RENDU : toiles de dessin

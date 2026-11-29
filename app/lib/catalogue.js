@@ -276,6 +276,35 @@ const GUIDES_PERMIS = {
 };
 PERMIS.forEach((p) => { if (GUIDES_PERMIS[p.n]) p.guides = GUIDES_PERMIS[p.n]; });
 
+// Ce que chaque niveau change sur le bureau de Flocon (affiché dans « Mon permis » et annoncé au passage de niveau).
+const BUREAU_PERMIS = {
+  1: ['Une fenêtre à la fois, toujours en grand.', 'Le menu « Bonjour », rangé selon tes envies.', 'Tes icônes, tes pense-bêtes, ton fond d’écran et la corbeille.'],
+  2: ['Tu déplaces tes fenêtres et tu changes leur taille (une à la fois).', 'De nouvelles applis : l’Atelier 3D, la Peinture, la Mise en page et l’Explorateur de fichiers.'],
+  3: ['Le vrai menu, comme sur tous les ordinateurs : épinglées, « Toutes les applis », recherche.', 'Plusieurs fenêtres en même temps.', 'Internet, avec ses vrais onglets, seulement sur tes sites.'],
+  4: ['Tu fermes Flocon toi-même, avec la croix de la barre des tâches.', 'Quand ton temps est fini, tu as cinq minutes pour terminer tranquillement.']
+};
+// Les missions du bureau : faites pour de vrai, vues toutes seules par le bureau (bureau.js, fenetres.js,
+// explorateur.js) pendant qu'on est au niveau d'avant. Stockées comme les autres (« 2-b-icone » : fait ou pas fait).
+const MISSIONS_BUREAU = {
+  2: [
+    { id: 'icone', texte: 'Je range une icône ailleurs sur mon bureau.' },
+    { id: 'explo', texte: 'Je retrouve un de mes dessins dans « Mes dessins » et je l’ouvre.' },
+    { id: 'corbeille', texte: 'Je mets un fichier à la corbeille, puis je le remets à sa place.' },
+    { id: 'loupe', texte: 'Je trouve une appli avec la loupe, en tapant son nom.' }
+  ],
+  3: [
+    { id: 'fenetre', texte: 'Je déplace une fenêtre par sa barre du haut et je change sa taille avec son coin.' },
+    { id: 'reduire', texte: 'Je réduis une fenêtre, puis je la retrouve dans la barre des tâches.' },
+    { id: 'epingle', texte: 'J’épingle une appli dans la barre des tâches (clic droit sur son icône).' }
+  ],
+  4: [
+    { id: 'cote', texte: 'J’ouvre deux fenêtres côte à côte, sans qu’elles se cachent.' },
+    { id: 'tous', texte: 'J’ouvre une appli depuis « Toutes les applis » du menu.' },
+    { id: 'clicdroit', texte: 'J’utilise le clic droit sur le bureau : pour ranger mes icônes ou ajouter un pense-bête.' }
+  ]
+};
+PERMIS.forEach((p) => { p.bureau = BUREAU_PERMIS[p.n] || []; p.missionsBureau = MISSIONS_BUREAU[p.n] || []; });
+
 const EXPOSE_ETAPES = [
   { nom: 'Mon sujet', titre: 'Choisir et cerner mon sujet', consigne: 'Un sujet trop grand, c’est un exposé qui déborde. Écris trois questions auxquelles ton exposé va répondre.', astuce: 'Pas « Les loups », mais « Comment vivent les loups, et pourquoi en a-t-on peur ? »', outils: [] },
   { nom: 'Chercher', titre: 'Chercher dans plusieurs sources', consigne: 'Lis au moins deux sources différentes, et un livre de la bibliothèque si tu peux. Pour chaque info, note d’où elle vient.', astuce: 'Si deux sources disent la même chose, l’info est solide. Si elles se contredisent, demande à un adulte.', outils: [['site', 'vikidia'], ['site', 'wikimini'], ['site', 'unjour']] },
