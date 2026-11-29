@@ -469,7 +469,11 @@ poser('imprimer', (chemin) => {
     const tmp = path.join(os.tmpdir(), 'flocon-image-' + Date.now() + '.html');
     const url = require('url').pathToFileURL(c).href;
     fs.writeFileSync(tmp, `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:10mm}html,body{margin:0;height:100%}img{display:block;max-width:100%;max-height:277mm;margin:auto;object-fit:contain}</style></head><body><img src="${url}"></body></html>`, 'utf8');
-    const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, partition: 'flocon-pdf' } });
+    // Pour imprimer, la fenêtre est un aperçu posé au-dessus de Flocon : cachée, sa fenêtre d'impression Windows
+  // s'ouvrait derrière Flocon (plein écran, toujours devant), et rien ne semblait se passer.
+  const apercu = !!o.imprimer && !process.env.FLOCON_CAMERA_FACTICE && fen && !fen.isDestroyed();
+  const w = new BrowserWindow(Object.assign({ show: false, webPreferences: { javascript: false, sandbox: true, partition: 'flocon-pdf' } },
+    apercu ? { parent: fen, modal: true, width: 820, height: 940, title: 'Impression', autoHideMenuBar: true, minimizable: false, alwaysOnTop: true } : {}));
     w.loadFile(tmp).then(() => w.webContents.print({ silent: false, printBackground: true }, () => { w.destroy(); try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } }));
     return { ok: true, dialogue: true };
   }
@@ -647,7 +651,11 @@ poser('fairePdf', async (titre, html, options) => {
   const o = options || {};
   const tmp = path.join(os.tmpdir(), 'flocon-pdf-' + process.pid + '-' + Date.now() + '.html');
   fs.writeFileSync(tmp, String(html || ''), 'utf8');
-  const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, partition: 'flocon-pdf' } });
+  // Pour imprimer, la fenêtre est un aperçu posé au-dessus de Flocon : cachée, sa fenêtre d'impression Windows
+  // s'ouvrait derrière Flocon (plein écran, toujours devant), et rien ne semblait se passer.
+  const apercu = !!o.imprimer && !process.env.FLOCON_CAMERA_FACTICE && fen && !fen.isDestroyed();
+  const w = new BrowserWindow(Object.assign({ show: false, webPreferences: { javascript: false, sandbox: true, partition: 'flocon-pdf' } },
+    apercu ? { parent: fen, modal: true, width: 820, height: 940, title: 'Impression', autoHideMenuBar: true, minimizable: false, alwaysOnTop: true } : {}));
   let garder = false;
   try {
     w.webContents.session.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file|data):/.test(d.url) }));
@@ -661,6 +669,7 @@ poser('fairePdf', async (titre, html, options) => {
     if (o.imprimer && !process.env.FLOCON_CAMERA_FACTICE) {
       garder = true;
       const fin = () => { try { w.destroy(); } catch (e) { /* rien */ } try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } };
+      if (apercu) { w.show(); w.focus(); }
       setTimeout(() => w.webContents.print({ silent: false, printBackground: true, landscape: !!o.paysage, pageSize: o.format === 'A5' ? 'A5' : 'A4', margins: { marginType: 'none' } }, (ok, raison) => { if (!ok && raison && raison !== 'Print job canceled') console.error('impression : ' + raison); fin(); }), 50);
     }
     return { ok: true, nom: path.basename(cible), chemin: cible, imprime: !!o.imprimer };

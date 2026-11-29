@@ -121,7 +121,10 @@ function vueQdAccueil() {
     <div class="panneau"><h3>1. Choisis ton modèle</h3>
       ${s ? `<div class="onglets-outil">${groupes.map(([k, nom, l]) => `<button class="${k === onglet ? 'on' : ''}" data-a="qdSource" data-s="${k}">${esc(nom)} (${l.length})</button>`).join('')}</div>
       <div class="choix-photos qd-choix">${liste.map((f) => `<button data-a="qdChoisir" data-c="${esc(f.chemin || '')}" data-u="${esc(f.url)}" data-n="${esc(f.nom || '')}" title="${esc(f.nom || '')}"><img src="${esc(f.url)}" alt="" loading="lazy"></button>`).join('') || '<p class="muet">Rien ici pour l’instant.</p>'}</div>` : '<p class="muet">Je cherche tes images…</p>'}
-    </div></div>`;
+    </div></div>
+    <div class="panneau"><h3>Ou juste une grille vide</h3>
+      <p class="muet" style="margin:4px 0 8px">Pour dessiner ce que tu veux, d’après un livre, une carte ou un objet posé devant toi.</p>
+      <div class="rang wrap">${QD_NIVEAUX.map(([k, nom, n]) => `<button class="btn doux" data-a="qdGrilleVide" data-n="${n}">🖨 ${nom} · ${n} cases</button>`).join('')}</div></div>`;
 }
 function vueQdReglages() {
   const v = S.vue; const { cols, rows } = qdDims(); const t = QD_TAILLES[v.taille || 'feuille'];
@@ -307,6 +310,17 @@ Object.assign(A, {
         <div class="pied">Traits légers : gomme-les quand ton dessin est fini. Dessiné par : ______________________</div></div></body></html>`;
     const r = await F.fairePdf('Quadrillage ' + titre, html, { imprimer: true });
     toast(r && r.ok ? 'La fenêtre de l’imprimante s’ouvre. Le modèle et la grille sont aussi dans ta galerie, en PDF.' : 'Je n’ai pas pu préparer l’impression.', 6000);
+  },
+  qdGrilleVide: async (d) => {
+    const t = QD_TAILLES.feuille; const n = Math.max(2, Number(d.n) || 8);
+    const H = Math.min(t.H, 255); const lignes = Math.max(2, Math.round(n * H / t.L));
+    const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>@page{size:A4;margin:0}body{margin:0;font-family:Arial,sans-serif;color:#1b2a4a}
+      .page{width:210mm;height:297mm;box-sizing:border-box;padding:12mm;display:flex;flex-direction:column;align-items:center;gap:4mm}
+      h1{font-size:14pt;margin:0}.pied{font-size:10pt;color:#777;margin-top:auto}</style></head><body>
+      <div class="page"><h1>Ma grille · ${n} × ${lignes} cases</h1>${qdGrilleVideHtml({ colonnes: n, lignes, largeurMm: t.L, hauteurMm: H })}
+        <div class="pied">Traits légers : gomme-les quand ton dessin est fini. Dessiné par : ______________________</div></div></body></html>`;
+    const r = await F.fairePdf('Grille vide ' + n + ' cases', html, { imprimer: true });
+    toast(r && r.ok ? 'La fenêtre de l’imprimante s’ouvre. La grille est aussi dans ta galerie, en PDF.' : 'Je n’ai pas pu préparer l’impression.', 6000);
   },
   qdCam: () => { QD.cam = {}; render(); },
   qdCamFermer: () => { qdCamCouper(); render(); },
