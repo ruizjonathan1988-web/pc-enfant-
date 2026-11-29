@@ -1572,6 +1572,14 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); }); await page.waitForFunction(() => !S.vue);
     const b = profil().bureau;
     assert.deepStrictEqual([b.icones, b.epingles, b.postits], [bureauAvant.icones, bureauAvant.epingles, bureauAvant.postits], 'le bureau est resté le sien');
+    // Retour au niveau 4 : la suite du scénario (verrous) vérifie les réglages de Test au niveau 4.
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
+    await page.waitForSelector('[data-in="pJetons"]'); await clic('[data-a="pNiveau"][data-n="4"]'); await clic('[data-a="pEnregistrer"]');
+    tic(); assert.strictEqual(enfant('Test').niveau, 4);
+    await page.waitForSelector('[data-a="fermerFlocon"]', { timeout: 25000 });
+    await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); });
+    await page.evaluate(() => render());
+    if (await page.locator('#annonce-niveau').count()) { await clic('[data-a="annoncePlusTard"]'); await page.waitForSelector('#annonce-niveau', { state: 'detached' }); }
   });
   await etape('Espace parent : refaire l’atelier', async () => {
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
