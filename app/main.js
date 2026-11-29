@@ -507,16 +507,16 @@ function exeIncredibox() {
   } catch (e) { /* pas de copie locale */ }
   return null;
 }
-const cacheIcones = {};
+const cacheIcones = new Map();
 poser('iconeLogiciel', async (ref) => {
   if (process.platform !== 'win32' || typeof ref !== 'string') return null;
-  if (ref in cacheIcones) return cacheIcones[ref];
+  if (cacheIcones.has(ref)) return cacheIcones.get(ref);
   let exe = null;
   if (ref === 'incredibox') exe = exeIncredibox();
   else if (LOGICIELS_A_ICONE.includes(ref) && CAT.LOGICIELS[ref]) exe = (CAT.LOGICIELS[ref].chemins || []).map(developper).find((c) => /\.exe$/i.test(c) && fs.existsSync(c)) || null;
   let url = null;
   if (exe) { try { const im = await app.getFileIcon(exe, { size: 'large' }); if (im && !im.isEmpty()) url = im.toDataURL(); } catch (e) { /* icône illisible */ } }
-  cacheIcones[ref] = url;
+  cacheIcones.set(ref, url);
   return url;
 });
 poser('lancer', async (t) => {
@@ -700,6 +700,19 @@ const INDEX_CORBEILLE = path.join(DOSSIER_CORBEILLE, 'corbeille.json');
 const ORIGINES_CORBEILLE = ['creations', 'bd', 'textes', 'histoires', 'cubes', 'animations'];
 const EXT_CREATIONS = /\.(jpe?g|png|gif|webp|bmp|mp4|webm|m4v|mov|mp3|m4a|ogg|wav|pdf|mid|midi)$/i;
 const dedans = (base, p) => { const b = path.resolve(base), c = path.resolve(p); return c !== b && c.startsWith(b + path.sep); };
+// Le vrai chemin, raccourcis et jonctions de dossier suivis (fs.realpathSync) ; pour un chemin qui n'existe pas
+// encore, celui de son plus proche dossier existant, suivi du reste.
+function cheminReel(p) {
+  let q = path.resolve(p); const reste = [];
+  for (;;) {
+    try { return path.join(fs.realpathSync(q), ...reste.reverse()); } catch (e) {
+      const parent = path.dirname(q); if (parent === q) return path.resolve(p);
+      reste.push(path.basename(q)); q = parent;
+    }
+  }
+}
+// Dans ses dossiers, en apparence ET en vrai : une jonction ne permet pas d'en sortir.
+const dedansReel = (base, p) => dedans(base, p) && dedans(cheminReel(base), cheminReel(p));
 function lireCorbeille() { const l = lireJson(INDEX_CORBEILLE, []); return Array.isArray(l) ? l : []; }
 // Déplacer un fichier ou un dossier ; d'un disque à l'autre, copier puis retirer l'original.
 function deplacer(de, vers) {
@@ -717,7 +730,7 @@ function aJeter(origine, ref) {
   if (origine === 'creations') p = path.resolve(String(ref || ''));
   else if (origine === 'animations') p = dossierAnim(ref);
   else { if (!/^[^\\/]{1,120}\.json$/.test(String(ref || ''))) throw new Error('fichier refusé'); p = path.join(base, path.basename(String(ref))); }
-  if (!dedans(base, p)) throw new Error('hors de ses dossiers');
+  if (!dedansReel(base, p)) throw new Error('hors de ses dossiers');
   const st = fs.lstatSync(p);
   if (st.isSymbolicLink()) throw new Error('lien refusé');
   if (origine === 'animations' ? !st.isDirectory() : !st.isFile()) throw new Error('élément refusé');
@@ -750,7 +763,7 @@ poser('corbeilleRemettre', (id) => {
   if (!x || !ORIGINES_CORBEILLE.includes(x.origine)) return { ok: false };
   const base = dossiers()[x.origine]; const d = path.join(DOSSIER_CORBEILLE, id);
   const cible0 = path.join(base, String(x.rel || ''));
-  if (!dedans(base, cible0)) return { ok: false };
+  if (!dedansReel(base, cible0)) return { ok: false };
   // Le nom est pris (elle a refait un dessin du même nom) : « Mon dessin (2).png ».
   const ext = x.origine === 'animations' ? '' : path.extname(cible0);
   let cible = cible0;
@@ -764,7 +777,7 @@ poser('corbeilleRemettre', (id) => {
   });
   try { fs.rmdirSync(d); } catch (e) { /* pas vide : rien n'est jamais effacé */ }
   ecrireJson(INDEX_CORBEILLE, l.filter((e) => e !== x));
-  return { ok: true, nom: path.basename(cible) };
+  return { ok: true, nom: path.basename(cible), origine: x.origine };
 });
 poser('casque', () => ({ dossier: dossierCasque() }));
 poser('copierCasque', (chemins) => {
