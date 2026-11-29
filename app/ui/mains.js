@@ -193,6 +193,8 @@ A.fermerVue = async (d) => {
   if (S.vue && S.vue.ref === 'mains') {
     if (S.vue.pause || MAINS.chrono) await finPause();
     couperCamMains(); MAINS.photo = null;
+    // Pendant la fin de la pause (attente du gardien), l'outil a pu être fermé ou remplacé : rien de plus à faire.
+    if (!S.vue || S.vue.ref !== 'mains') return;
     if (S.vue.photo) { S.vue = Object.assign({}, S.vue, { photo: false }); render(); return; }
     if (S.vue.id || S.vue.placard) { S.vue = S.vue.depuis && !S.vue.depuis.id ? S.vue.depuis : { ref: 'mains' }; render(); return; }
   }

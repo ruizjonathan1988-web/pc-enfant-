@@ -93,7 +93,7 @@ const I = {
 const RUBRIQUES = [
   { id: 'creer', nom: 'Je crée', tuiles: [
     { type: 'interne', ref: 'idee', nom: 'Une idée ?', sous: 'Quand je ne sais pas quoi faire', icone: I.etoile, couleur: '#F2B33D' },
-    { type: 'interne', ref: 'galerie', nom: 'Ma galerie', sous: 'Et la première en famille', icone: I.photo, couleur: '#E0457B' },
+    { type: 'interne', ref: 'galerie', nom: 'Mes dessins', sous: 'Mes dessins, mes créations et la première en famille', icone: I.photo, couleur: '#E0457B' },
     { type: 'logiciel', ref: 'scratch', nom: 'Scratch', sous: 'Jeux et animations', icone: I.code, couleur: '#F28C28' },
     { type: 'interne', ref: 'animation', nom: 'Mon film', sous: 'Mon studio d\u2019animation', icone: I.film, couleur: '#E0457B' },
     { type: 'logiciel', ref: 'tuxpaint', nom: 'Dessin', sous: 'Tux Paint', icone: I.pinceau, couleur: '#FF7A45' },
@@ -252,7 +252,7 @@ const GUIDES_PERMIS = {
   2: [
     { etapes: ['Ouvre « Mes outils », puis « Mes dossiers », puis « Mes créations ».', 'Fais un clic droit dans un espace vide de la fenêtre (pas sur un fichier).', 'Choisis « Nouveau », puis « Dossier ».', 'Tape le nom de ton dossier (par exemple « Mes dessins »), puis appuie sur Entrée.'], astuce: 'Si le nom est resté « Nouveau dossier » : clic droit dessus, puis « Renommer ».', entrainement: true },
     { etapes: ['Fais un clic droit sur le fichier, puis choisis « Renommer » (ou appuie sur la touche F2).', 'Seul le nom est sélectionné, pas la fin après le point (.png, .jpg…) : c’est l’extension.', 'Tape le nouveau nom sans toucher au point ni à ce qui suit.', 'Appuie sur Entrée.'], astuce: 'L’extension dit à l’ordinateur quel logiciel doit ouvrir le fichier. Si tu l’effaces, il ne saura plus l’ouvrir !', entrainement: true },
-    { etapes: ['Dans ton logiciel de dessin, ouvre le menu « Fichier », puis « Enregistrer sous » (ou « Exporter »).', 'Dans la fenêtre qui s’ouvre, choisis à gauche « Documents », puis « Mes créations ».', 'Donne un nom à ton dessin.', 'Clique sur « Enregistrer ». Va ensuite dans « Ma galerie » : ton dessin doit y être !'], astuce: 'Avant de cliquer sur « Enregistrer », regarde toujours en haut de la fenêtre dans quel dossier tu es.' },
+    { etapes: ['Dans ton logiciel de dessin, ouvre le menu « Fichier », puis « Enregistrer sous » (ou « Exporter »).', 'Dans la fenêtre qui s’ouvre, choisis à gauche « Documents », puis « Mes créations ».', 'Donne un nom à ton dessin.', 'Clique sur « Enregistrer ». Va ensuite dans « Mes dessins » : ton dessin doit y être !'], astuce: 'Avant de cliquer sur « Enregistrer », regarde toujours en haut de la fenêtre dans quel dossier tu es.' },
     { etapes: ['Appuie sur la touche Windows (le petit drapeau en bas à gauche du clavier) ou clique sur la loupe en bas de l’écran.', 'Tape le début du nom du fichier que tu cherches.', 'Clique sur le bon résultat pour l’ouvrir.'], astuce: 'Pas besoin d’écrire tout le nom : les premières lettres suffisent souvent.', entrainement: true },
     { etapes: ['Branche la clé USB.', 'Dans « Mes dossiers », fais un clic droit sur ta création, puis « Copier ».', 'Ouvre la clé : dans la fenêtre, clique à gauche sur « Ce PC », puis sur la clé.', 'Fais un clic droit dans un espace vide de la clé, puis « Coller ».', 'Pour retirer la clé : en bas à droite de l’écran, clique sur la petite flèche ^, puis sur l’icône de la clé, puis « Éjecter ». Attends le message « Le matériel peut être retiré ».'], astuce: '« Copier » garde le fichier sur l’ordinateur ET le met sur la clé. Si tu retires la clé trop tôt, le fichier peut être abîmé.', entrainement: true },
     { etapes: ['Ouvre ta création, puis appuie sur Ctrl + P (ou « Fichier », puis « Imprimer »).', 'Vérifie le nom de l’imprimante et le nombre de copies (1, c’est souvent assez !).', 'Clique sur « Imprimer ».', 'Va voir l’imprimante : du papier ? allumée ?'], astuce: 'Dans Flocon, tes livrets, BD et coloriages ont déjà un bouton « Imprimer ».' }
@@ -275,6 +275,35 @@ const GUIDES_PERMIS = {
   ]
 };
 PERMIS.forEach((p) => { if (GUIDES_PERMIS[p.n]) p.guides = GUIDES_PERMIS[p.n]; });
+
+// Ce que chaque niveau change sur le bureau de Flocon (affiché dans « Mon permis » et annoncé au passage de niveau).
+const BUREAU_PERMIS = {
+  1: ['Une fenêtre à la fois, toujours en grand.', 'Le menu « Bonjour », rangé selon tes envies.', 'Tes icônes, tes pense-bêtes, ton fond d’écran et la corbeille.'],
+  2: ['Tu déplaces tes fenêtres et tu changes leur taille (une à la fois).', 'De nouvelles applis : l’Atelier 3D, la Peinture, la Mise en page et l’Explorateur de fichiers.'],
+  3: ['Le vrai menu, comme sur tous les ordinateurs : épinglées, « Toutes les applis », recherche.', 'Plusieurs fenêtres en même temps.', 'Internet, avec ses vrais onglets, seulement sur tes sites.'],
+  4: ['Tu fermes Flocon toi-même, avec la croix de la barre des tâches.', 'Quand ton temps est fini, tu as cinq minutes pour terminer tranquillement.']
+};
+// Les missions du bureau : faites pour de vrai, vues toutes seules par le bureau (bureau.js, fenetres.js,
+// explorateur.js) pendant qu'on est au niveau d'avant. Stockées comme les autres (« 2-b-icone » : fait ou pas fait).
+const MISSIONS_BUREAU = {
+  2: [
+    { id: 'icone', texte: 'Je range une icône ailleurs sur mon bureau.' },
+    { id: 'explo', texte: 'Je retrouve un de mes dessins dans « Mes dessins » et je l’ouvre.' },
+    { id: 'corbeille', texte: 'Je mets un fichier à la corbeille, puis je le remets à sa place.' },
+    { id: 'loupe', texte: 'Je trouve une appli avec la loupe, en tapant son nom.' }
+  ],
+  3: [
+    { id: 'fenetre', texte: 'Je déplace une fenêtre par sa barre du haut et je change sa taille avec son coin.' },
+    { id: 'reduire', texte: 'Je réduis une fenêtre, puis je la retrouve dans la barre des tâches.' },
+    { id: 'epingle', texte: 'J’épingle une appli dans la barre des tâches (clic droit sur son icône).' }
+  ],
+  4: [
+    { id: 'cote', texte: 'J’ouvre deux fenêtres côte à côte, sans qu’elles se cachent.' },
+    { id: 'tous', texte: 'J’ouvre une appli depuis « Toutes les applis » du menu.' },
+    { id: 'clicdroit', texte: 'J’utilise le clic droit sur le bureau : pour ranger mes icônes ou ajouter un pense-bête.' }
+  ]
+};
+PERMIS.forEach((p) => { p.bureau = BUREAU_PERMIS[p.n] || []; p.missionsBureau = MISSIONS_BUREAU[p.n] || []; });
 
 const EXPOSE_ETAPES = [
   { nom: 'Mon sujet', titre: 'Choisir et cerner mon sujet', consigne: 'Un sujet trop grand, c’est un exposé qui déborde. Écris trois questions auxquelles ton exposé va répondre.', astuce: 'Pas « Les loups », mais « Comment vivent les loups, et pourquoi en a-t-on peur ? »', outils: [] },

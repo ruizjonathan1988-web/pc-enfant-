@@ -1,5 +1,5 @@
 'use strict';
-/* global FONDS */
+/* global FONDS, fenSiteOuvert, fenSiteFerme, fenReinit, ouvrirExplorateurDepuis, changementNiveau */
 const F = window.flocon;
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,10 +44,13 @@ function profilParDefaut() {
   return { prenom: (D.config.enfant && D.config.enfant.prenom) || '', compagnon: { id: 'pingouin', nom: 'Flocon' }, theme: 'saisons', photoFond: null, avatar: null, envies: [], signatures: {}, floconVisible: true, atelierFait: false };
 }
 function sauverProfil() { return F.profil(S.profil); }
-function nomCompa() { return (S.profil && S.profil.compagnon && S.profil.compagnon.nom) || 'Flocon'; }
+// Sur le bureau, le compagnon est celui de Personnaliser (bureau.js) ; pendant l'atelier, celui qu'elle est en train de choisir.
+function nomCompa() { if (S.ecran !== 'atelier' && typeof nomCompagnonBureau === 'function' && S.profil) return nomCompagnonBureau(); return (S.profil && S.profil.compagnon && S.profil.compagnon.nom) || 'Flocon'; }
 function prenom() { return (S.profil && S.profil.prenom) || ''; }
 
 function imgCompa(pose, id, repli) {
+  // Hors atelier, le compagnon dessiné pour le bureau (s'il en a un) remplace l'ancien partout.
+  if (!id && S.ecran !== 'atelier' && S.profil && typeof compagnonBureau === 'function' && compagnonBureau().neuf) return imgCompagnonBureau(pose === 'reflechir' ? 'reflechit' : pose === 'lire' ? 'lit' : pose);
   const cid = id || (S.profil && S.profil.compagnon.id) || 'pingouin';
   const c = D.compagnons.find((x) => x.id === cid) || D.compagnons.find((x) => x.id === 'pingouin') || D.compagnons[0];
   if (!c) return '';
@@ -115,6 +118,8 @@ async function sonder() {
     const ancien = niveau(); const anciensJeux = JSON.stringify((S.config && S.config.jeux) || []);
     S.etat = r.etat; S.config = r.config;
     // Le parent a changé le niveau ou les jeux : on redessine (bouton de fermeture, tuile Internet, Mes jeux).
+    // Un niveau qui baisse range d'abord les fenêtres en trop (permis-bureau.js) : rien n'est fermé ni perdu.
+    if (niveau() !== ancien && typeof changementNiveau === 'function') await changementNiveau(ancien, niveau());
     if (S.ecran === 'bureau' && !S.voile && (niveau() !== ancien || JSON.stringify(S.config.jeux || []) !== anciensJeux)) render();
     // Plage horaire qui ouvre ou ferme pendant qu'elle est sur l'accueil.
     if (S.ecran === 'accueil' && !S.voile && S.accueil.etape === 'tirelire' && JSON.stringify(S.config.plage && S.config.plage.ouverte) !== S.plageVue) { S.plageVue = JSON.stringify(S.config.plage && S.config.plage.ouverte); render(); }
@@ -147,7 +152,7 @@ function render() {
   if (cle !== render.cle) { render.cle = cle; r.classList.add('arrivee'); clearTimeout(render.t); render.t = setTimeout(() => r.classList.remove('arrivee'), 400); }
   if (S.ecran === 'atelier') r.innerHTML = vueAtelier();
   else if (S.ecran === 'accueil') r.innerHTML = vueAccueil();
-  else if (S.ecran === 'bureau') r.innerHTML = vueBureau();
+  else if (S.ecran === 'bureau') r.innerHTML = vueBureauFlocon();
   else if (S.ecran === 'fin') r.innerHTML = vueFin();
   else r.innerHTML = '';
   $('#voile').innerHTML = S.voile ? vueVoile() : vueOuverture();
@@ -177,7 +182,7 @@ function vueAtelier() {
   } else if (nom === 'portrait') {
     corps = `<h1>Dessine ton portrait</h1><p class="chapo">Il apparaîtra quand tu allumes l’ordinateur. Tu peux aussi passer : ${esc(nomCompa())} prendra ta place.</p><div class="rang" style="align-items:flex-start;gap:20px"><canvas class="toile" id="toile-avatar" width="320" height="320"></canvas><div class="section">${paletteHtml()}<button class="btn doux petit" data-a="effacerToile" data-id="toile-avatar">Tout effacer</button></div></div>${nav(true, p.avatar ? 'Suivant' : 'Suivant')}`;
   } else if (nom === 'envies') {
-    const ordre = ordreRubriques().map((r) => r.nom).slice(0, 4).join(', ');
+    const ordre = categoriesMenu().slice(1, 5).map((c) => c[1]).join(', ');
     corps = `<h1>Qu’est-ce qui te donne le plus envie ?</h1><p class="chapo">Choisis autant que tu veux. Ton ordinateur rangera ces choses en premier.</p><div class="rang">${ENVIES.map((e) => `<button class="puce ${p.envies.includes(e.id) ? 'on' : ''}" data-a="basculerEnvie" data-id="${e.id}">${esc(e.texte)}</button>`).join('')}</div><div class="astuce"><b>Ton ordinateur commencera par</b><span>${esc(ordre)}</span></div>${nav(true)}`;
   } else if (nom === 'pacte') {
     const c = S.config; const pa = S.pacte || (S.pacte = { coches: [false, false, false] });
@@ -269,28 +274,7 @@ function vueAccueil() {
   return `<div class="plein"><div class="rang" style="gap:48px;align-items:center;flex-wrap:nowrap"><div class="section" style="align-items:center"><span class="heure">${heure}</span><div class="compagnon" style="width:200px;height:200px">${portrait}</div></div><div class="carte verre" style="width:min(640px,60vw)">${corps}</div></div></div>`;
 }
 
-// ---------- BUREAU ----------
-function vueBureau() {
-  const rubs = ordreRubriques();
-  if (!S.rubrique) S.rubrique = rubs[0].id;
-  return `<div class="fenetre">
-    <div class="barre-titre"><span style="flex:1">${esc(nomCompa())} · l’ordinateur de ${esc(prenom())}</span><button class="reduire" data-a="reduire" aria-label="Réduire">—</button>${niveau() >= 4 ? '<button class="reduire" data-a="fermerFlocon" aria-label="Fermer Flocon">×</button>' : ''}</div>
-    <div class="corps verre">
-      <div class="onglets" role="tablist">${rubs.map((r) => `<button role="tab" class="${S.rubrique === r.id && !S.vue ? 'on' : ''}" data-a="rubrique" data-id="${r.id}">${esc(r.nom)}</button>`).join('')}</div>
-      <div class="contenu">${S.vue ? vueInterne() : vueRubrique(rubs.find((r) => r.id === S.rubrique) || rubs[0])}</div>
-    </div>
-    <div class="pied verre" id="pied">${piedHtml()}</div>
-  </div>`;
-}
-
-function piedHtml() {
-  const reste = resteMinutes(); const total = S.seance ? S.seance.prevu : 1;
-  const pc = reste === null ? 100 : Math.max(0, Math.min(100, Math.round(reste / total * 100)));
-  const texte = S.seance && S.seance.aDeux ? 'Séance à deux' : reste === null ? '' : 'Il te reste ' + reste + ' min';
-  return `<div class="temps">${ic('M12 8v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'var(--encre)', 22)}<span>${texte}</span><div class="jauge ${reste !== null && reste <= 5 ? 'bas' : ''}"><i style="width:${pc}%"></i></div><span class="muet">${jetonsRestants()} jeton${jetonsRestants() > 1 ? 's' : ''} dans la tirelire</span></div>
-    <button class="btn doux petit" data-a="basculerFlocon">${S.profil.floconVisible ? 'Cacher ' : 'Appeler '}${esc(nomCompa())}</button>
-    <button class="btn petit btn-fini" data-a="jaiFini">J’ai fini</button>`;
-}
+// ---------- BUREAU : voir bureau.js (bureau, barre des tâches, menu Flocon, Personnaliser) ----------
 function majPied() { const p = $('#pied'); if (p) p.innerHTML = piedHtml(); }
 
 // ---------- Badges : un logiciel ou un site utilisé des jours différents (pas le temps passé, pas les clics) ----------
@@ -323,11 +307,6 @@ function tuilesConnues() {
   return S.profil.tuilesConnues;
 }
 function noterTuileVue(t) { const k = cleBadge(t); const l = tuilesConnues(); if (!l.includes(k)) { l.push(k); sauverProfil(); } }
-function tuileHtml(t, i) {
-  const p = palier(t);
-  const badge = p ? `<span class="badge-tuile" title="${esc(PALIERS[p - 1].nom)}">${'★'.repeat(p)}</span>` : !tuilesConnues().includes(cleBadge(t)) ? '<span class="badge-nouveau">Nouveau</span>' : '';
-  return `<button class="tuile" data-a="tuile" data-i="${i}">${badge}<span class="ic" style="background:${t.couleur}">${ic(t.icone)}</span><span><span class="n">${esc(t.nom)}</span><br><span class="s">${esc(t.sous || '')}</span></span></button>`;
-}
 function vueBadges() {
   const toutes = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles);
   const vus = toutes.filter((t, i) => palier(t) && toutes.findIndex((x) => cleBadge(x) === cleBadge(t)) === i);
@@ -343,17 +322,7 @@ function tuilesRubrique(r) {
   return r.tuiles.filter((t) => (!t.niveau || t.niveau <= niveau()) && !(t.type === 'logiciel' && (D.absents || []).includes(t.ref)));
 }
 
-function vueRubrique(r) {
-  if (r.id === 'style') return vueStyle();
-  const t = tuilesRubrique(r);
-  S.tuilesAffichees = t;
-  const note = r.id === 'jeux' && !(S.config.jeux || []).length ? '<p class="muet">Tes autres jeux seront choisis avec un adulte, dans l’espace parent.</p>' : '';
-  const ouverture = r.id === ordreRubriques()[0].id;
-  if (ouverture) chargerAujourdhui();
-  return `<div class="section">${ouverture ? `<div id="aujourdhui">${aujourdhuiHtml()}</div>` : ''}${note}<div class="tuiles">${t.map(tuileHtml).join('')}</div></div>`;
-}
-
-// ---------- Aujourd'hui : une bande sobre en haut de la première rubrique ----------
+// ---------- Aujourd'hui : une bande sobre en haut du menu Flocon, catégorie « Tout » (niveaux 1 et 2) ----------
 // Au plus trois choses utiles : une idée, sa dernière création, ce qui l'attend (des cartes à revoir,
 // une dictée de l'adulte). Pas de compteur ni de points : rien qui pousse à rester sur l'écran.
 function aujourdhuiHtml() {
@@ -383,23 +352,20 @@ async function chargerAujourdhui() {
   const z = document.getElementById('aujourdhui'); if (z) z.innerHTML = aujourdhuiHtml();
 }
 
-function vueStyle() {
-  const p = S.profil;
-  return `<div class="section">
-    <div class="panneau"><h3>Mon monde</h3>${grilleThemes()}<div class="rang"><button class="btn doux petit" data-a="photoFond">Mettre une de mes photos</button>${p.photoFond ? '<button class="btn doux petit" data-a="sansPhoto">Enlever ma photo</button>' : ''}</div></div>
-    <div class="panneau"><h3>Mon compagnon</h3><div class="rang"><div class="compagnon" style="width:84px;height:84px"><img src="${imgCompa('portrait', null, 'salut')}" alt=""></div><input class="champ" style="max-width:260px" data-in="nomCompaStyle" maxlength="20" value="${esc(p.compagnon.nom)}"><button class="btn doux petit" data-a="basculerFlocon">${p.floconVisible ? 'Le cacher' : 'Le montrer'}</button></div></div>
-    <div class="panneau"><h3>Mon portrait</h3><div class="rang" style="align-items:flex-start"><canvas class="toile" id="toile-avatar" width="220" height="220"></canvas><div class="section">${paletteHtml()}<div class="rang"><button class="btn doux petit" data-a="effacerToile" data-id="toile-avatar">Tout effacer</button><button class="btn petit" data-a="garderPortrait">Garder ce portrait</button></div></div></div></div>
-    <div class="panneau"><h3>Mes envies</h3><div class="rang">${ENVIES.map((e) => `<button class="puce ${p.envies.includes(e.id) ? 'on' : ''}" data-a="basculerEnvie" data-id="${e.id}">${esc(e.texte)}</button>`).join('')}</div></div>
-    <div class="rang fin"><button class="btn doux petit" data-a="espaceParent">Espace parent</button></div>
-  </div>`;
-}
-
 // ---------- vues internes ----------
-function entete(titre, extra) { return `<div class="entete"><button class="retour" data-a="fermerVue" aria-label="Retour">‹</button><h2>${esc(titre)}</h2>${extra || ''}</div>`; }
+// Dans une fenêtre du bureau, la barre de titre a déjà « Fermer » : l'outil n'ajoute son « ‹ » que pour revenir
+// en arrière à l'intérieur (un texte → la liste du cahier). Seulement pour les outils simples, dont tout l'état
+// est dans S.vue (ceux qui ont leurs propres étapes, comme la BD ou les coloriages, gardent toujours leur « ‹ »).
+const OUTILS_SIMPLES = ['permis', 'semaine', 'agenda', 'idee', 'projet', 'exposes', 'cahier', 'fiches', 'ecrans', 'pourquoi', 'carnetLecture', 'journal', 'photos', 'musique', 'livresAudio', 'films', 'minuteur', 'dossiers', 'perso'];
+function retourFermerait() {
+  const v = S.vue; if (S.ecran !== 'bureau' || !v || !OUTILS_SIMPLES.includes(v.ref)) return false;
+  return !((v.fichier && (v.ref === 'cahier' || v.ref === 'exposes')) || (v.id && (v.ref === 'fiches' || v.ref === 'ecrans')));
+}
+function entete(titre, extra) { return `<div class="entete">${retourFermerait() ? '' : '<button class="retour" data-a="fermerVue" aria-label="Retour">‹</button>'}<h2>${esc(titre)}</h2>${extra || ''}</div>`; }
 
 function vueInterne() {
   const v = S.vue;
-  const fn = { permis: vuePermis, semaine: vueSemaine, agenda: vueAgenda, idee: vueIdee, galerie: vueGalerie, projet: vueProjet, exposes: vueExposes, cahier: vueCahier, fiches: vueFiches, revisions: () => vueRevisions(), ecrans: vueEcrans, pourquoi: vuePourquoi, carnetLecture: vueLectures, journal: vueJournal, photos: vuePhotos, musique: () => vueMusique('Ma musique', 'musique', 'Pas encore de musique. Un adulte peut en ajouter dans le dossier Musique.'), livresAudio: () => vueMusique('Mes livres audio', 'livresAudio', 'Pas encore de livre audio. Un adulte peut en déposer dans Musique, « Mes livres audio ».'), films: vueFilms, animation: () => vueAnimation(), mains: () => vueMains(), histoires: () => vueHistoires(), bd: () => vueBD(), coloriages: () => vueColoriages(), ecole: () => vueEcole(), clavier: () => vueClavier(), quadrillage: () => vueQuadrillage(), cubes: () => (window.vueCubes ? window.vueCubes() : ''), minuteur: vueMinuteur, dossiers: vueDossiers }[v.ref];
+  const fn = { permis: vuePermis, semaine: vueSemaine, agenda: vueAgenda, idee: vueIdee, projet: vueProjet, exposes: vueExposes, cahier: vueCahier, fiches: vueFiches, revisions: () => vueRevisions(), ecrans: vueEcrans, pourquoi: vuePourquoi, carnetLecture: vueLectures, journal: vueJournal, photos: vuePhotos, musique: () => vueMusique('Ma musique', 'musique', 'Pas encore de musique. Un adulte peut en ajouter dans le dossier Musique.'), livresAudio: () => vueMusique('Mes livres audio', 'livresAudio', 'Pas encore de livre audio. Un adulte peut en déposer dans Musique, « Mes livres audio ».'), films: vueFilms, animation: () => vueAnimation(), mains: () => vueMains(), histoires: () => vueHistoires(), bd: () => vueBD(), coloriages: () => vueColoriages(), ecole: () => vueEcole(), clavier: () => vueClavier(), quadrillage: () => vueQuadrillage(), cubes: () => (window.vueCubes ? window.vueCubes() : ''), minuteur: vueMinuteur, dossiers: vueDossiers, perso: () => vuePerso() }[v.ref];
   return fn ? fn() : entete('Bientôt');
 }
 
@@ -499,7 +465,7 @@ function vueCahier() {
 function sauverTexte() {
   const x = (S.docs.textes || []).find((e) => e.fichier === S.vue.fichier); if (!x) return;
   x.modifie = new Date().toISOString();
-  const { fichier, ...c } = x; sauverPlusTard(() => F.ecrireDoc('textes', fichier, c));
+  const { fichier, ...c } = x; sauverPlusTard(() => F.ecrireDoc('textes', fichier, c), 'textes:' + fichier);
 }
 
 function vueExposes() {
@@ -524,15 +490,25 @@ function vueExposes() {
 function vuePermis() {
   const n = niveau(); const P = D.catalogue.PERMIS; const suivant = P.find((x) => x.n === n + 1);
   const m = S.profil.missions || {};
-  const niveaux = P.map((x) => `<div class="ligne" style="${x.n === n ? 'box-shadow:0 0 0 3px var(--bleu)' : ''}${x.n > n ? ';opacity:.6' : ''}"><span class="etiquette" style="${x.n <= n ? 'background:var(--bleu);color:#fff' : ''}">Niveau ${x.n}</span><span class="grow"><b>${esc(x.nom)}</b><br><span class="muet">${esc(x.ouvre)}</span></span>${x.n < n ? '<b style="color:var(--vert)">✓</b>' : x.n === n ? '<b style="color:var(--bleu)">Tu es ici</b>' : ''}</div>`).join('');
+  // Chaque niveau : ce qu'il ouvre, et ce qu'il change sur le bureau (en mots simples).
+  const niveaux = P.map((x) => `<div class="ligne permis-niveau" data-n="${x.n}" style="${x.n === n ? 'box-shadow:0 0 0 3px var(--bleu)' : ''}${x.n > n ? ';opacity:.6' : ''}"><span class="etiquette" style="${x.n <= n ? 'background:var(--bleu);color:#fff' : ''}">Niveau ${x.n}</span><span class="grow"><b>${esc(x.nom)}</b><br><span class="muet">${esc(x.ouvre)}</span>${(x.bureau || []).length ? `<span class="permis-bureau"><b>Sur ton bureau :</b> ${x.bureau.map(esc).join(' ')}</span>` : ''}${x.n === n && n >= 2 ? '<button class="btn doux petit" data-a="revoirVisiteNiveau">Revoir la visite de mon bureau</button>' : ''}</span>${x.n < n ? '<b style="color:var(--vert)">✓</b>' : x.n === n ? '<b style="color:var(--bleu)">Tu es ici</b>' : ''}</div>`).join('');
   let missions = '';
   if (suivant) {
-    const faites = suivant.missions.filter((_, i) => m[suivant.n + '-' + i]).length;
+    const mb = suivant.missionsBureau || [];
+    const total = suivant.missions.length + mb.length;
+    const faites = suivant.missions.filter((_, i) => m[suivant.n + '-' + i]).length + mb.filter((x) => m[suivant.n + '-b-' + x.id]).length;
+    // La mission du bureau en cours : la première pas encore faite.
+    const enCours = mb.find((x) => !m[suivant.n + '-b-' + x.id]);
+    const ligneBureau = (x) => { const k = suivant.n + '-b-' + x.id; return `<div class="mission-ligne ${enCours === x ? 'mission-encours' : ''}"><button class="coche grow ${m[k] ? 'on' : ''}" data-a="mission" data-k="${k}"><span class="case">${m[k] ? '✓' : ''}</span>${esc(x.texte)}</button><button class="btn doux petit" data-a="montrerMission" data-k="${k}">👀 Montre-moi</button></div>`; };
+    const bureau = mb.length ? `<h3 style="margin-top:6px">Sur le vrai bureau</h3><p class="muet" style="margin:0">Fais-le pour de vrai sur ton bureau : je le vois tout seul, et je le coche.</p>
+      ${enCours ? `<div class="encours-bureau"><span class="etiquette">Ta mission en cours</span>${esc(enCours.texte)}</div>` : '<div class="encours-bureau"><b>Toutes les missions du bureau sont faites.</b></div>'}
+      <div class="section" style="gap:8px">${mb.map(ligneBureau).join('')}</div>` : '';
     missions = `<div class="panneau"><h3>Pour passer au niveau ${suivant.n} : ${esc(suivant.nom)}</h3><p class="muet" style="margin:0">Coche ce que tu sais faire, puis montre-le à un adulte. C’est lui qui valide le passage avec son code.</p>
       <div class="section" style="gap:8px">${suivant.missions.map((t, i) => { const k = suivant.n + '-' + i; const g = (suivant.guides || [])[i]; const ouvert = S.vue && S.vue.guide === k;
         return `<div class="mission-ligne"><button class="coche grow ${m[k] ? 'on' : ''}" data-a="mission" data-k="${k}"><span class="case">${m[k] ? '✓' : ''}</span>${esc(t)}</button>${g ? `<button class="btn doux petit" data-a="guideMission" data-k="${k}">${ouvert ? 'Fermer' : '👀 Montre-moi'}</button>` : ''}</div>
         ${g && ouvert ? `<div class="guide-mission"><ol class="etapes-pause">${g.etapes.map((e, j) => `<li class="on"><span class="num">${j + 1}</span><span>${esc(e)}</span></li>`).join('')}</ol><p class="pouce">💡 ${esc(g.astuce)}</p>${g.entrainement ? '<div class="rang"><button class="btn" style="background:var(--vert)" data-a="entrainement">📂 Ouvrir mon dossier d’entraînement</button><span class="muet">Tu peux tout y essayer : rien de grave ne peut arriver.</span></div>' : ''}</div>` : ''}`; }).join('')}</div>
-      <div class="rang entre"><span class="etiquette">${faites} sur ${suivant.missions.length}</span><button class="btn" data-a="passerNiveau" ${faites === suivant.missions.length ? '' : 'disabled'}>Je le montre à un adulte</button></div></div>`;
+      ${bureau}
+      <div class="rang entre"><span class="etiquette">${faites} sur ${total}</span><button class="btn" data-a="passerNiveau" ${faites === total ? '' : 'disabled'}>Je le montre à un adulte</button></div></div>`;
   } else missions = '<div class="panneau"><b>Tu as ton permis complet.</b><span class="muet">Bravo : tu sais te servir d’un ordinateur, et t’arrêter quand tu as fini.</span></div>';
   const ne = typeof nbEcole === 'function' ? nbEcole() : 0; const te = typeof ECOLE !== 'undefined' ? ECOLE.length : 10;
   const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits. Bravo !' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
@@ -621,14 +597,6 @@ function outilsPourIdee(idee) {
   OUTILS_IDEES.forEach(([re, l]) => { if (re.test(idee)) l.forEach((k) => { if (!cles.includes(k)) cles.push(k); }); });
   if (!cles.length) cles.push('logiciel:tuxpaint', 'interne:cahier');
   return cles.map((k) => toutes.find((t) => t.type + ':' + t.ref === k)).filter(Boolean).slice(0, 4);
-}
-
-function vueGalerie() {
-  const l = S.docs.creations || [];
-  const carte = (o, i) => o.type === 'image' ? `<div class="oeuvre" style="position:relative"><img src="${esc(o.url)}" alt="${esc(o.nom)}" loading="lazy"><button class="btn doux petit" style="position:absolute;bottom:6px;right:6px;height:28px;font-size:12px" data-a="imprimerOeuvre" data-i="${i}">Imprimer</button></div>` : o.type === 'video' ? `<div class="oeuvre"><video src="${esc(o.url)}" muted preload="metadata"></video></div>` : `<div class="oeuvre">${ic(D.catalogue.ICONES.note, '#7C5CFA', 40)}<span>${esc(o.nom)}</span></div>`;
-  return `<div class="section">${entete('Ma galerie', `<button class="btn petit" data-a="premiere" ${l.length ? '' : 'disabled'}>Première en famille</button><button class="btn doux petit" data-a="ouvrirDossier" data-d="creations">Ouvrir Mes créations</button>`)}
-    <p class="muet" style="margin:0">Tout ce que tu enregistres dans Documents, « Mes créations », arrive ici : dessins, films, musiques, émissions.</p>
-    ${l.length ? `<div class="galerie">${l.map(carte).join('')}</div>` : '<div class="panneau"><b>Ta galerie est encore vide.</b><span class="muet">Quand tu enregistres un dessin, un film ou un son, choisis le dossier Documents, puis « Mes créations ». C’est un geste à apprendre : il sert sur tous les ordinateurs.</span></div>'}</div>`;
 }
 
 function vueProjet() {
@@ -756,36 +724,27 @@ function panneauPlages(v) {
 // ---------- compagnon ----------
 const CONSEILS = [
   () => 'Coucou ! Si tu te perds, clique sur moi.',
-  () => 'Tu peux réduire cette fenêtre avec le tiret en haut à droite. Elle t’attend dans la barre des tâches.',
-  () => 'Dans « Mon style », tu peux changer de monde ou mettre ta propre photo en fond d’écran.',
+  () => 'Le flocon, en bas au milieu, ouvre ton menu : toutes tes applis sont dedans.',
+  () => 'Clic droit sur le bureau, puis « Personnaliser » : tu peux changer de compagnon, de fond d’écran et de couleur.',
+  () => 'Tu peux déplacer les icônes de ton bureau : glisse-les, ou clique dessus puis « Déplacer ».',
   () => 'Une question te trotte dans la tête ? Note-la dans le Grand Pourquoi, dans « J’apprends ».',
   () => 'Tes yeux ont besoin d’une pause de temps en temps : regarde loin par la fenêtre.',
   () => 'Un livre t’a plu ? Range-le dans ton carnet de lecture.',
-  () => 'Pas d’idée ? Clique sur « Une idée ? » dans Je crée.',
+  () => 'Pas d’idée ? Regarde « L’idée du jour » dans ton menu.',
   () => 'Tes créations enregistrées dans « Mes créations » apparaissent dans ta galerie.'
 ];
-function poseCompa() {
-  if (S.bulle && /Bravo|Une étape|fier|Bienvenue|Super/.test(S.bulle)) return 'bravo';
-  if (S.vue && (S.vue.ref === 'exposes' || S.vue.ref === 'pourquoi' || S.vue.ref === 'idee')) return 'reflechir';
-  if (S.vue && S.vue.ref === 'galerie') return 'bravo';
-  if (S.rubrique === 'lire' || (S.vue && (S.vue.ref === 'carnetLecture' || S.vue.ref === 'journal'))) return 'lire';
-  const texte = S.bulle || CONSEILS[S.conseil % CONSEILS.length]();
-  if (/pause|yeux/.test(texte)) return 'baille';
-  return S.conseil % CONSEILS.length === 0 && !S.bulle ? 'salut' : 'montre';
-}
+// La bulle du compagnon, en bas à gauche au-dessus de la barre des tâches. Rien ne reste collé à l'écran :
+// un message part au bout de 8 s, un conseil (quand elle clique sur le compagnon) au bout de 12 s.
 function vueMascotte() {
   if (S.ecran !== 'bureau' || !S.profil || !S.profil.floconVisible) return '';
-  const texte = S.bulle || CONSEILS[S.conseil % CONSEILS.length]();
-  // Les conseils ne restent pas collés sur l'écran : ils s'effacent au bout de 12 s (un clic sur le compagnon les rappelle).
-  let cache = false;
-  if (!S.bulle) {
-    if (S.conseilAffiche !== S.conseil) { S.conseilAffiche = S.conseil; S.conseilDepuis = Date.now(); clearTimeout(vueMascotte.t); vueMascotte.t = setTimeout(() => { const m = $('#mascotte'); if (S.ecran === 'bureau' && m) m.innerHTML = vueMascotte(); }, 12500); }
-    cache = Date.now() - (S.conseilDepuis || 0) > 12000;
-  }
-  if (cache) return `<div class="mascotte"><button class="compagnon" data-a="conseilSuivant" aria-label="${esc(nomCompa())}, ton compagnon"><img src="${imgCompa(poseCompa())}" alt=""></button></div>`;
-  return `<div class="mascotte"><div class="dire"><span>${esc(texte)}</span><button class="btn doux petit" style="align-self:flex-end;height:28px" data-a="taire">Chut, ${esc(nomCompa())}</button></div><button class="compagnon" data-a="conseilSuivant" aria-label="${esc(nomCompa())}, ton compagnon"><img src="${imgCompa(poseCompa())}" alt=""></button></div>`;
+  if (S.bulle) return bulleBureauHtml(S.bulle, poseBureau(S.bulle));
+  if (!S.conseilDemande) return '';
+  if (S.conseilAffiche !== S.conseil) { S.conseilAffiche = S.conseil; S.conseilDepuis = Date.now(); clearTimeout(vueMascotte.t); vueMascotte.t = setTimeout(() => { const m = $('#mascotte'); if (m) m.innerHTML = vueMascotte(); }, 12500); }
+  if (Date.now() - (S.conseilDepuis || 0) > 12000) return '';
+  const texte = CONSEILS[S.conseil % CONSEILS.length]();
+  return bulleBureauHtml(texte, poseBureau(texte));
 }
-function dire(t) { S.bulle = t; clearTimeout(dire.t); dire.t = setTimeout(() => { S.bulle = null; if (S.ecran === 'bureau') $('#mascotte').innerHTML = vueMascotte(); }, 8000); }
+function dire(t) { S.bulle = t; S.notePermis = null; clearTimeout(dire.t); dire.t = setTimeout(() => { S.bulle = null; if (S.ecran === 'bureau') $('#mascotte').innerHTML = vueMascotte(); }, 8000); }
 
 // ======================================================================
 // APRÈS RENDU : toiles de dessin
@@ -817,6 +776,7 @@ function apresRendu() {
   if (window.cubesApresRendu) window.cubesApresRendu();
   if (typeof clavApresRendu === 'function') clavApresRendu();
   if (typeof visitesApresRendu === 'function') visitesApresRendu();
+  if (typeof apresRenduBureau === 'function') apresRenduBureau();
 }
 function sauverToile(id) {
   const c = document.getElementById(id); if (!c) return;
@@ -829,16 +789,28 @@ function sauverToile(id) {
 // ======================================================================
 async function chargerDoc(nom, fichier, defaut) { const d = await F.lireDoc('carnets', fichier); S.docs[nom] = d || defaut; }
 async function ecrireCarnet(nom, fichier) { await F.ecrireDoc('carnets', fichier, S.docs[nom]); }
-let minuterieSauver = null;
-function sauverPlusTard(fn) { clearTimeout(minuterieSauver); minuterieSauver = setTimeout(fn, 600); }
+// Une minuterie par document (clé « textes:t1.json », « profil »…) : passer d'un texte ou d'un outil à l'autre
+// n'annule jamais l'enregistrement du premier. sauverToutDeSuite() les vide toutes (changement de fenêtre).
+const enAttente = new Map();
+function sauverPlusTard(fn, cle) {
+  const k = cle || 'autre'; const x = enAttente.get(k); if (x) clearTimeout(x.t);
+  enAttente.set(k, { fn, t: setTimeout(() => { enAttente.delete(k); fn(); }, 600) });
+}
+function sauverToutDeSuite() {
+  const l = [...enAttente.values()]; enAttente.clear();
+  return Promise.all(l.map((x) => { clearTimeout(x.t); try { return Promise.resolve(x.fn()).catch(() => null); } catch (e) { return null; } }));
+}
 // Avant d'imprimer : on n'attend pas la minuterie, on enregistre tout de suite.
 async function sauverTexteMaintenant() {
-  clearTimeout(minuterieSauver);
+  const x0 = (S.docs.textes || []).find((e) => e.fichier === S.vue.fichier); if (x0) { const a = enAttente.get('textes:' + x0.fichier); if (a) { clearTimeout(a.t); enAttente.delete('textes:' + x0.fichier); } }
   const x = (S.docs.textes || []).find((e) => e.fichier === S.vue.fichier); if (!x) return;
   const { fichier, ...c } = x; await F.ecrireDoc('textes', fichier, c);
 }
 
-async function ouvrirVue(ref) {
+async function ouvrirVue(ref, dossier) {
+  if (S.menu && typeof fermerMenu === 'function') fermerMenu();
+  // « Ma galerie » et la corbeille sont l'explorateur de fichiers du bureau (explorateur.js), une fenêtre à part.
+  if (ref === 'galerie' || ref === 'corbeille') return ouvrirExplorateurDepuis(dossier || (ref === 'corbeille' ? 'corbeille' : 'dessins'));
   if (ref === 'journal' && S.profil.codeJournal && !S.journalOuvert) return demanderCodeJournal(() => { S.journalOuvert = true; ouvrirVue('journal'); });
   S.vue = { ref };
   if (ref === 'exposes') S.docs.exposes = await F.listerDocs('exposes');
@@ -851,7 +823,7 @@ async function ouvrirVue(ref) {
   if (ref === 'carnetLecture') await chargerDoc('lectures', 'lectures.json', { livres: [] });
   if (ref === 'journal') await chargerDoc('journal', 'journal.json', { pages: [] });
   if (ref === 'photos') S.docs.photos = await F.photos();
-  if (ref === 'galerie') S.docs.creations = await F.creations();
+  if (ref === 'perso') S.docs.creations = await F.creations();
   if (ref === 'agenda') { await chargerDoc('agenda', 'agenda.json', { evenements: [] }); S.vue.date = isoJour(new Date()); S.vue.type = 'École'; }
   if (ref === 'semaine') { await chargerDoc('seances', 'mes-seances.json', { seances: [] }); try { const r2 = await F.etat(); S.etat = r2.etat; } catch (e) { /* rien */ } }
   if (ref === 'idee') { S.idee = tirerIdee(); }
@@ -907,7 +879,10 @@ async function ouvrirSite(url, nom, recherche) {
   // Un site qui a une recherche (Vikidia) : un champ dans la barre de Flocon, plus parlant que celui caché dans la page.
   recherche = recherche || (Object.values(D.catalogue.SITES).find((x) => x.recherche && url.startsWith(x.url)) || {}).recherche;
   const s = $('#site');
-  s.innerHTML = `<div class="outils"><button class="btn doux petit" id="site-retour">‹ Page précédente</button><button class="btn doux petit" id="site-accueil">Accueil</button>${recherche ? `<form id="site-cherche" class="cherche"><input class="champ" id="site-q" placeholder="Que cherches-tu ? Par exemple : les loups" autocomplete="off"><button class="btn petit">Chercher</button></form>` : ''}<span class="adresse" id="site-adresse">${esc(nom)}</span><button class="btn petit" id="site-fermer">Fermer ${esc(nom)}</button></div><webview id="vue-site" src="${esc(url)}" partition="persist:sites" allowpopups="false"></webview>`;
+  // Sur le bureau, le site est une fenêtre (fenetres.js) : sa barre de titre vient d'abord.
+  const cle = 'site:' + ((Object.entries(D.catalogue.SITES).find(([, x]) => x.url && url.startsWith(x.url)) || [])[0] || 'web');
+  const titre = typeof fenSiteOuvert === 'function' ? fenSiteOuvert(nom, cle) : '';
+  s.innerHTML = titre + `<div class="outils"><button class="btn doux petit" id="site-retour">‹ Page précédente</button><button class="btn doux petit" id="site-accueil">Accueil</button>${recherche ? `<form id="site-cherche" class="cherche"><input class="champ" id="site-q" placeholder="Que cherches-tu ? Par exemple : les loups" autocomplete="off"><button class="btn petit">Chercher</button></form>` : ''}<span class="adresse" id="site-adresse">${esc(nom)}</span><button class="btn petit" id="site-fermer">Fermer ${esc(nom)}</button></div><webview id="vue-site" src="${esc(url)}" partition="persist:sites" allowpopups="false"></webview>`;
   s.classList.add('ouvert');
   const w = $('#vue-site');
   $('#site-retour').onclick = () => { if (w.canGoBack()) w.goBack(); };
@@ -922,7 +897,7 @@ async function ouvrirSite(url, nom, recherche) {
   });
 }
 
-function fermerSite() { const s = $('#site'); s.classList.remove('ouvert'); s.innerHTML = ''; }
+function fermerSite() { const s = $('#site'); s.classList.remove('ouvert'); s.innerHTML = ''; if (typeof fenSiteFerme === 'function') fenSiteFerme(); }
 
 async function commencer() {
   const a = S.accueil;
@@ -933,11 +908,13 @@ async function commencer() {
   F.seance(id);
   await F.demande({ sessionId: id, jetons: a.aDeuxPin ? 0 : a.jetons, aDeuxPin: a.aDeuxPin || null, fini: false, intention: a.intention, libre: a.libre });
   const vers = { creer: ['creer'], expose: ['apprendre', 'exposes'], devoirs: ['apprendre'], question: ['apprendre', 'pourquoi'], jouer: ['jeux'], ecouter: ['medias', 'musique'] }[a.intention] || [ordreRubriques()[0].id];
-  S.rubrique = vers[0]; S.vue = null;
+  S.rubrique = vers[0]; S.vue = null; S.menu = null; S.sel = null; fenReinit();
   S.ecran = 'bureau';
   await F.mode(false);
   S.bulle = null; S.conseil = 0;
   if (vers[1]) await ouvrirVue(vers[1]); else render();
+  // « Je viens jouer », « créer »… : le menu s'ouvre sur la catégorie qui correspond.
+  if (!vers[1] && a.intention && typeof INTENTION_VERS_CAT !== 'undefined' && INTENTION_VERS_CAT[a.intention]) ouvrirMenu(INTENTION_VERS_CAT[a.intention]);
   dire(a.libre.trim() ? 'Aujourd’hui, tu viens pour : ' + a.libre.trim() + '. Bonne séance !' : 'Bienvenue ! Bonne séance, ' + prenom() + '.');
   $('#mascotte').innerHTML = vueMascotte();
 }
@@ -945,7 +922,7 @@ async function commencer() {
 async function allerFin(temps) {
   fermerSite();
   S.fin = { choix: [], texte: '', temps: !!temps };
-  S.ecran = 'fin'; S.vue = null;
+  S.ecran = 'fin'; S.vue = null; fenReinit();
   await F.mode(true);
   render();
 }
@@ -980,9 +957,10 @@ const A = {
     if (!S.profil.compagnon.nom || S.profil.compagnon.nom === ancien.idee) S.profil.compagnon.nom = (COMPAGNONS[d.id] || {}).idee || S.profil.compagnon.nom;
     S.profil.compagnon.id = d.id; sauverProfil(); render();
   },
-  choisirTheme: (d) => { S.profil.theme = d.id; S.profil.photoFond = null; appliquerFond(); sauverProfil(); render(); if (S.ecran === 'bureau') dire('Bienvenue dans le monde ' + (FONDS.THEMES.find((t) => t.id === d.id) || {}).nom + ' !'); },
-  photoFond: async () => { const u = await F.choisirFond(); if (u) { S.profil.photoFond = u; appliquerFond(); await sauverProfil(); render(); } },
-  sansPhoto: async () => { S.profil.photoFond = null; appliquerFond(); await sauverProfil(); render(); },
+  choisirTheme: (d) => { S.profil.theme = d.id; S.profil.photoFond = null; if (typeof prefs === 'function') prefs().fond = 't:' + d.id; appliquerFond(); sauverProfil(); render(); if (S.ecran === 'bureau') dire('Bienvenue dans le monde ' + (FONDS.THEMES.find((t) => t.id === d.id) || {}).nom + ' !'); },
+  // Sa photo : fond de l'atelier et du bureau (« photo », bureau.js).
+  photoFond: async () => { const u = await F.choisirFond(); if (typeof u === 'string' && u) { S.profil.photoFond = u; if (typeof prefs === 'function') prefs().fond = 'photo'; appliquerFond(); await sauverProfil(); render(); if (S.ecran === 'bureau') { dire('Ta photo est en fond d’écran !'); $('#mascotte').innerHTML = vueMascotte(); } } },
+  sansPhoto: async () => { S.profil.photoFond = null; if (typeof prefs === 'function' && prefs().fond === 'photo') prefs().fond = 't:' + (S.profil.theme || 'saisons'); appliquerFond(); await sauverProfil(); render(); },
   couleur: (d) => { S.crayon.couleur = d.c; document.querySelectorAll('.couleurs button').forEach((b) => b.classList.toggle('on', b.dataset.c === d.c)); },
   taille: (d) => { S.crayon.taille = Number(d.t); render(); },
   effacerToile: (d) => { const c = document.getElementById(d.id); const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); if (S.ecran === 'atelier') { S.profil.avatar = null; sauverProfil(); } else S.portraitBrouillon = null; },
@@ -1009,8 +987,6 @@ const A = {
   eteindre: () => F.finir(),
   // bureau
   reduire: () => F.reduire(),
-  rubrique: (d) => { S.rubrique = d.id; S.vue = null; render(); },
-  tuile: (d) => lancer(S.tuilesAffichees[Number(d.i)]),
   ouvrirEcole: () => ouvrirVue('ecole'),
   guideMission: (d) => { S.vue.guide = S.vue.guide === d.k ? null : d.k; render(); },
   entrainement: async () => { const r = await F.entrainement(); toast(r && r.ok ? 'Ton dossier d’entraînement s’ouvre : essaie tout ce que tu veux !' : 'Je n’ai pas pu ouvrir le dossier.'); },
@@ -1032,7 +1008,7 @@ const A = {
   fermerVue: () => { const v = S.vue; S.vue = v && ((v.fichier && (v.ref === 'cahier' || v.ref === 'exposes')) || (v.id && (v.ref === 'fiches' || v.ref === 'ecrans'))) ? { ref: v.ref, matiere: v.matiere } : null; render(); },
   basculerFlocon: async () => { S.profil.floconVisible = !S.profil.floconVisible; await sauverProfil(); render(); },
   taire: async () => { S.profil.floconVisible = false; await sauverProfil(); render(); },
-  conseilSuivant: () => { S.bulle = null; S.conseil++; $('#mascotte').innerHTML = vueMascotte(); },
+  conseilSuivant: () => { S.bulle = null; if (S.conseilDemande) S.conseil++; S.conseilDemande = true; $('#mascotte').innerHTML = vueMascotte(); },
   jaiFini: () => allerFin(false),
   // exposés
   creerExpose: async () => {
@@ -1203,15 +1179,15 @@ const A = {
 const SAISIES = {
   prenom: (v) => { S.profil.prenom = v; majBouton(!!v.trim()); },
   nomCompa: (v) => { S.profil.compagnon.nom = v; majBouton(!!v.trim()); },
-  nomCompaStyle: (v) => { S.profil.compagnon.nom = v; sauverPlusTard(sauverProfil); },
+  nomCompaStyle: (v) => { S.profil.compagnon.nom = v; sauverPlusTard(sauverProfil, 'profil'); },
   libre: (v) => { S.accueil.libre = v; majBouton(!!(S.accueil.intention || v.trim())); },
   nouveauSujet: (v) => { S.vue.sujet = v; }, nouveauQuand: (v) => { S.vue.quand = v; },
   nouveauTexte: (v) => { S.vue.titre = v; },
   texteTitre: (v) => { const x = S.docs.textes.find((e) => e.fichier === S.vue.fichier); x.titre = v; sauverTexte(); },
   texteCorps: (v) => { const x = S.docs.textes.find((e) => e.fichier === S.vue.fichier); x.texte = v; sauverTexte(); const n = String(v).trim().split(/\s+/).filter(Boolean).length; const et = document.querySelector('.cahier .entete .etiquette'); if (et) et.textContent = n + ' mot' + (n > 1 ? 's' : ''); },
-  noteExpose: (v) => { const x = S.docs.exposes.find((e) => e.fichier === S.vue.fichier); const i = S.vue.etape; x.etapes[i] = Object.assign({}, x.etapes[i], { notes: v }); sauverPlusTard(() => { const { fichier, ...c } = x; F.ecrireDoc('exposes', fichier, c); }); },
+  noteExpose: (v) => { const x = S.docs.exposes.find((e) => e.fichier === S.vue.fichier); const i = S.vue.etape; x.etapes[i] = Object.assign({}, x.etapes[i], { notes: v }); sauverPlusTard(() => { const { fichier, ...c } = x; return F.ecrireDoc('exposes', fichier, c); }, 'exposes:' + x.fichier); },
   nouvelleQuestion: (v) => { S.vue.q = v; },
-  reponse: (v, el) => { S.docs.pourquoi.questions[Number(el.dataset.i)].r = v; sauverPlusTard(() => ecrireCarnet('pourquoi', 'grand-pourquoi.json')); },
+  reponse: (v, el) => { S.docs.pourquoi.questions[Number(el.dataset.i)].r = v; sauverPlusTard(() => ecrireCarnet('pourquoi', 'grand-pourquoi.json'), 'pourquoi'); },
   livreTitre: (v) => { S.vue.n = Object.assign({}, S.vue.n, { titre: v }); }, livreAuteur: (v) => { S.vue.n = Object.assign({}, S.vue.n, { auteur: v }); }, livreAvis: (v) => { S.vue.n = Object.assign({}, S.vue.n, { avis: v }); },
   pageJournal: (v) => { S.vue.texte = v; },
   fierteTexte: (v) => { S.fin.texte = v; },
@@ -1280,4 +1256,7 @@ async function demarrer() {
   setInterval(sonder, 15000);
   setInterval(() => { if (S.ecran === 'accueil') { const h = document.querySelector('.heure'); if (h) { const d = new Date(); h.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); } } }, 20000);
 }
-demarrer();
+// Après le chargement de TOUS les scripts (bureau.js, fenetres.js… sont lus après app.js) : sinon, si la réponse
+// d'init arrive pendant leur lecture, le premier rendu (reprise de séance au bureau) appelle des fonctions qui
+// n'existent pas encore (« fenEtat is not defined », vu au robot Windows).
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => demarrer()); else demarrer();
