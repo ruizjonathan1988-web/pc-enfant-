@@ -28,7 +28,7 @@ function vueEcole() {
   if (!m) {
     const n = nbEcole();
     return `<div class="section ecole">${entete('L’école de l’ordinateur', `<span class="etiquette">${n} sur ${ECOLE.length} ★</span>`)}
-      <div class="panneau affiche-ecole"><div class="grow"><h3>${n === ECOLE.length ? '🎓 Bravo, tu as tous tes premiers pas !' : 'Apprends à te servir de l’ordinateur, en jouant'}</h3><p class="muet" style="margin:4px 0 0">${n === ECOLE.length ? 'Montre ton permis à un adulte : tu es prête pour le niveau 2.' : 'Dix petits jeux de deux minutes. Chaque jeu réussi te donne une étoile sur ton permis.'}</p></div><div class="grande-e">${n === ECOLE.length ? '🎓' : '🖱️'}</div></div>
+      <div class="panneau affiche-ecole"><div class="grow"><h3>${n === ECOLE.length ? 'Tous tes premiers pas sont faits.' : 'Apprends à te servir de l’ordinateur, en jouant'}</h3><p class="muet" style="margin:4px 0 0">${n === ECOLE.length ? 'Montre ton permis à un adulte : tu es prête pour le niveau 2.' : 'Dix petits jeux de deux minutes. Chaque jeu réussi te donne une étoile sur ton permis.'}</p></div><div class="grande-e">${n === ECOLE.length ? '🎓' : '🖱️'}</div></div>
       <div class="grille-ecole">${ECOLE.map((x, i) => `<button class="carte-ecole ${faitE(x.id) ? 'fait' : ''}" data-a="ecoleJeu" data-id="${x.id}"><span class="num">${faitE(x.id) ? '★' : i + 1}</span><span class="e">${esc(x.e)}</span><b>${esc(x.titre)}</b></button>`).join('')}</div></div>`;
   }
   const i = ECOLE.indexOf(m); const suivant = ECOLE[i + 1];

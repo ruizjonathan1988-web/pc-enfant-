@@ -300,6 +300,18 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await clic('[data-pannuler]'); await page.waitForFunction(() => document.querySelectorAll('#bureau-droite .postit').length === 4);
     await pause(800);
     assert.strictEqual(JSON.stringify(profil().bureau.postits), avant, '« Annuler » l’a remis à sa place');
+    // La croix, puis tout de suite un nouveau pense-bête : « Annuler » disparaît (il ne pourrait plus le remettre).
+    const premier = JSON.parse(avant)[0];
+    await clic('#bureau-droite .postit [data-pdel]'); await page.waitForSelector('[data-pannuler]');
+    await page.click('#bureau-zone', { button: 'right', position: { x: 560, y: 420 } }); await clic('.menu-ctx [data-ctx="postit"]');
+    await page.waitForFunction(() => document.querySelectorAll('#bureau-droite .postit').length === 4);
+    await bulle('Écris ce que tu veux sur ton pense-bête');
+    assert.strictEqual(await page.locator('[data-pannuler]').count(), 0, '« Annuler » n’est plus proposé');
+    assert.ok(!/revenu|remis/i.test(await page.evaluate(() => String(S.bulle || ''))), 'aucune remise annoncée');
+    // Elle réécrit ce qu'elle avait enlevé (le bureau reste celui des étapes suivantes).
+    if (premier.libre !== undefined) await page.locator('#bureau-droite textarea').last().fill(premier.libre);
+    await pause(1200);
+    assert.strictEqual(profil().bureau.postits.length, 4, 'quatre pense-bêtes enregistrés');
   });
   await etape('Personnaliser : compagnon, nom, fond, couleur, taille, autocollant, relus après redémarrage', async () => {
     await page.click('#bureau-zone', { button: 'right', position: { x: 560, y: 420 } }); await clic('.menu-ctx [data-ctx="perso"]');
@@ -592,7 +604,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.dblclick('[data-ico="corbeille"]'); await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo ancien") [data-a="exploRemettre"]');
     assert.ok((await page.textContent(fen('explo') + ' .fen-titre')).includes('Corbeille'));
     await clic(fen('explo') + ' .fic:has-text("Explo ancien") [data-a="exploRemettre"]');
-    await bulle('Remis à sa place');
+    await bulle('Il est de retour dans « Mes dessins »');
     assert.ok(fs.existsSync(f), 'revenu dans Mes créations');
     assert.ok(!fs.existsSync(path.join(CORBEILLE, x.id, 'Explo ancien.png')), 'plus dans la corbeille');
     assert.ok(!lire(path.join(CORBEILLE, 'corbeille.json')).some((e) => e.id === x.id), 'retiré de la liste de la corbeille');
@@ -695,6 +707,24 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await bulle('éteint la caméra');
     await clic('#taches-centre [data-k="interne:animation"]');
     await page.waitForFunction(() => FILM.flux && FILM.p && FILM.p.titre === 'La grande évasion' && document.getElementById('anim-video').readyState >= 2, null, { timeout: 15000 });
+    await fermerFenetre('interne:animation'); await page.waitForFunction(() => !S.vue && !FILM.flux);
+  });
+  await etape('Mon film : « Réduire » pendant le 3-2-1 de « Ma voix » coupe le micro', async () => {
+    // Chaque flux du micro est noté, pour vérifier qu'il est bien coupé (toutes ses pistes « ended »).
+    await page.evaluate(() => { if (window.fluxMicro) return; window.fluxMicro = []; const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (c) => { const f = await gum(c); if (c && c.audio) window.fluxMicro.push(f); return f; }; });
+    await rubrique('Je crée'); await tuile('Mon film'); await clic('[data-a="filmOuvrir"] >> nth=0');
+    await page.waitForFunction(() => FILM.flux && FILM.p && document.getElementById('anim-video').readyState >= 2, null, { timeout: 15000 });
+    const voixAvant = await page.evaluate(() => FILM.p.voix);
+    await clic('[data-a="filmOnglet"][data-o="voix"]'); await clic('[data-a="filmVoix"]');
+    await page.waitForFunction(() => FILM.voix && FILM.voix.etat === 'compte' && window.fluxMicro.length);
+    await clic(fen('interne:animation') + ' [data-a="fenReduire"]');
+    await page.waitForFunction(() => !document.getElementById('anim-video'));
+    await pause(4500); // le 3-2-1 est passé
+    const r = await page.evaluate(() => ({ voix: FILM.voix, lecture: !!FILM.lecture, actives: window.fluxMicro.flatMap((f) => f.getTracks()).filter((t) => t.readyState !== 'ended').length }));
+    assert.deepStrictEqual(r, { voix: null, lecture: false, actives: 0 }, 'micro coupé, rien n’enregistre fenêtre cachée');
+    await clic('#taches-centre [data-k="interne:animation"]');
+    await page.waitForFunction(() => FILM.flux && FILM.p && document.getElementById('anim-video'), null, { timeout: 15000 });
+    assert.strictEqual(await page.evaluate(() => FILM.p.voix), voixAvant, 'sa voix d’avant est gardée');
     await fermerFenetre('interne:animation'); await page.waitForFunction(() => !S.vue && !FILM.flux);
   });
   // ---------- Mes mains ----------
@@ -1191,7 +1221,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('text=À retenir'); await clic('[data-a="quizCommencer"]');
     // Première question : une erreur volontaire, la correction doit s'afficher.
     await clic(`[data-a="quizRepondre"][data-i="${1 - f.questions[0].bonne}"]`); await page.waitForSelector('text=Pas tout à fait.'); await clic('[data-a="quizSuivant"]');
-    for (let i = 1; i < f.questions.length; i++) { await clic(`[data-a="quizRepondre"][data-i="${f.questions[i].bonne}"]`); await page.waitForSelector('text=Bravo !'); await clic('[data-a="quizSuivant"]'); }
+    for (let i = 1; i < f.questions.length; i++) { await clic(`[data-a="quizRepondre"][data-i="${f.questions[i].bonne}"]`); await page.waitForSelector('text=C’est juste.'); await clic('[data-a="quizSuivant"]'); }
     await page.waitForSelector(`text=${f.questions.length - 1} sur ${f.questions.length}`);
     await pause(800);
     assert.strictEqual(lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json')).quiz['f-a'].meilleur, f.questions.length - 1, 'score gardé');
@@ -1264,8 +1294,8 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   });
   await etape('Niveau 2 : le compagnon annonce ce qui change sur le bureau, « Plus tard » ne la fait pas revenir', async () => {
     await page.waitForSelector('#annonce-niveau:has-text("déplacer tes fenêtres")');
-    assert.match(await page.getAttribute('#annonce-niveau img', 'src'), /-4\.webp$/, 'le compagnon dans sa pose « bravo »');
-    assert.ok((await page.textContent('#annonce-niveau')).includes('niveau 2'), 'le niveau est dit');
+    assert.match(await page.getAttribute('#annonce-niveau img', 'src'), /-6\.webp$/, 'le compagnon dans sa pose « montre »');
+    assert.ok((await page.textContent('#annonce-niveau h3')).includes('ton permis passe au niveau 2 : voici ce qui change'), 'le niveau est dit, sans « Bravo »');
     await pause(800); assert.strictEqual(profil().permisVu, 2, 'annonce notée : elle ne revient pas à chaque séance');
     await clic('[data-a="annoncePlusTard"]'); await page.waitForSelector('#annonce-niveau', { state: 'detached' });
     await bulle('La visite t’attend dans « Mon permis »');
@@ -1383,7 +1413,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   });
   await etape('Niveau 3 : l’annonce du vrai menu, la visite qui le montre, puis « Passer »', async () => {
     await page.waitForSelector('#annonce-niveau:has-text("le vrai menu")');
-    assert.match(await page.getAttribute('#annonce-niveau img', 'src'), /-4\.webp$/, 'le compagnon dans sa pose « bravo »');
+    assert.match(await page.getAttribute('#annonce-niveau img', 'src'), /-6\.webp$/, 'le compagnon dans sa pose « montre »');
     await clic('[data-a="annonceVisite"]');
     await page.waitForSelector('#menu.compact'); await page.waitForSelector('#visite-bureau .visite-bulle:has-text("le vrai menu")');
     assert.ok(await page.locator('#visite-bureau [data-v="passer"]').isVisible(), '« Passer » toujours visible');
@@ -1404,6 +1434,28 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await clic('#visite-bureau [data-v="passer"]'); await page.waitForSelector('#visite-bureau', { state: 'detached' });
     await clic('#taches-centre [data-k="interne:permis"]'); await page.waitForSelector(fen('interne:permis') + '.active:not(.cache)');
     await fermerFenetre('interne:permis'); await page.waitForFunction(() => !S.vue);
+  });
+  await etape('Niveau 3 → 2 : pas de croix pour fermer Flocon, une seule fenêtre ensuite, rien n’est perdu', async () => {
+    assert.strictEqual(await page.locator('[data-a="fermerFlocon"]').count(), 0, 'pas de croix pour fermer Flocon au niveau 3');
+    const bureauAvant = profil().bureau;
+    await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); });
+    await tuile('Mon agenda'); await page.waitForSelector(fen('interne:agenda') + '.active');
+    await page.fill('[data-in="evTitre"]', 'Goûter chez Lou');
+    await tuile('Mon carnet de lecture'); await page.waitForSelector(fen('interne:carnetLecture') + '.active');
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
+    await page.waitForSelector('[data-in="pJetons"]'); await clic('[data-a="pNiveau"][data-n="2"]'); await clic('[data-a="pEnregistrer"]');
+    tic(); assert.strictEqual(enfant('Test').niveau, 2);
+    await page.waitForFunction(() => niveau() === 2, null, { timeout: 25000 });
+    await page.waitForFunction(() => document.querySelectorAll('.fen:not(.cache)').length === 1);
+    for (const k of ['interne:agenda', 'interne:carnetLecture']) await page.waitForSelector(`#taches-centre .tb.ouvert[data-k="${k}"]`);
+    await clic('#taches-centre [data-k="interne:agenda"]'); await page.waitForSelector(fen('interne:agenda') + '.active:not(.cache)');
+    assert.strictEqual(await fenetresVisibles(), 1, 'une seule fenêtre visible au niveau 2');
+    assert.strictEqual(await page.inputValue('[data-in="evTitre"]'), 'Goûter chez Lou', 'ce qu’elle avait écrit est encore là');
+    await page.waitForSelector('#taches-centre .tb.ouvert[data-k="interne:carnetLecture"]');
+    await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); }); await page.waitForFunction(() => !S.vue);
+    assert.strictEqual(await page.locator('#annonce-niveau').count(), 0, 'pas d’annonce pour un niveau qui baisse');
+    const b = profil().bureau;
+    assert.deepStrictEqual([b.icones, b.epingles, b.postits], [bureauAvant.icones, bureauAvant.epingles, bureauAvant.postits], 'le bureau est resté le sien');
   });
   await etape('Espace parent : code faux envoyé en douce, refusé par le gardien', async () => {
     fs.writeFileSync(path.join(BASE, 'boite', 'test', 'parent.json'), JSON.stringify({ pin: '0000', changements: { jetonsSemaine: 40 } }));
@@ -1457,6 +1509,19 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('[data-in="pJetons"]'); await clic('[data-a="pNiveau"][data-n="4"]'); await clic('[data-a="pEnregistrer"]');
     tic(); assert.strictEqual(enfant('Test').niveau, 4);
     await page.waitForSelector('[data-a="fermerFlocon"]', { timeout: 25000 });
+    // L'annonce du niveau 4, au retour au bureau, et sa visite.
+    await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); }); // Personnaliser, ouvert pour l'espace parent
+    await page.evaluate(() => render());
+    await page.waitForSelector('#annonce-niveau:has-text("fermer Flocon toi-même")');
+    assert.ok((await page.textContent('#annonce-niveau h3')).includes('ton permis passe au niveau 4 : voici ce qui change'), 'le niveau 4 est dit');
+    assert.match(await page.getAttribute('#annonce-niveau img', 'src'), /-6\.webp$/, 'le compagnon dans sa pose « montre »');
+    await clic('[data-a="annonceVisite"]');
+    await page.waitForSelector('#visite-bureau .visite-bulle:has-text("Cette croix ferme Flocon")');
+    const trou = await page.locator('#visite-bureau .visite-trou').boundingBox(); const croix = await page.locator('[data-a="fermerFlocon"]').boundingBox();
+    assert.ok(Math.abs(trou.x + 8 - croix.x) <= 3 && Math.abs(trou.y + 8 - croix.y) <= 3, 'la bulle montre la croix : ' + JSON.stringify([trou, croix]));
+    await clic('#visite-bureau [data-v="suivant"]'); await page.waitForSelector('#visite-bureau .visite-bulle:has-text("cinq minutes")');
+    await clic('#visite-bureau [data-v="suivant"]'); await page.waitForSelector('#visite-bureau', { state: 'detached' });
+    await pause(800); assert.strictEqual(profil().permisVu, 4, 'annonce du niveau 4 notée');
     const proc = appli.process(); const fin = new Promise((r) => proc.once('exit', r));
     await clic('[data-a="fermerFlocon"]');
     await Promise.race([fin, pause(15000).then(() => { throw new Error('Flocon ne s’est pas fermé'); })]);
@@ -1483,6 +1548,30 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await code('0000'); await page.waitForSelector('text=Ce n’est pas le bon code');
     await code('1357'); await page.waitForSelector('[data-in="pageJournal"]');
     await retour();
+  });
+  await etape('Niveau 4 → 1 : une seule fenêtre visible, les autres restent dans la barre, rien n’est perdu', async () => {
+    const bureauAvant = profil().bureau;
+    await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); });
+    await tuile('Mon agenda'); await page.waitForSelector(fen('interne:agenda') + '.active');
+    await page.fill('[data-in="evTitre"]', 'Atelier poterie');
+    await tuile('Mon carnet de lecture'); await page.waitForSelector(fen('interne:carnetLecture') + '.active');
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
+    await page.waitForSelector('[data-in="pJetons"]'); await clic('[data-a="pNiveau"][data-n="1"]'); await clic('[data-a="pEnregistrer"]');
+    tic(); assert.strictEqual(enfant('Test').niveau, 1);
+    await page.waitForFunction(() => niveau() === 1, null, { timeout: 25000 });
+    await page.waitForSelector('[data-a="fermerFlocon"]', { state: 'detached' });
+    await page.waitForFunction(() => document.querySelectorAll('.fen:not(.cache)').length === 1);
+    for (const k of ['interne:agenda', 'interne:carnetLecture']) await page.waitForSelector(`#taches-centre .tb.ouvert[data-k="${k}"]`);
+    // Au niveau 1, la fenêtre visible se ferme quand une autre s'ouvre ; celles rangées dans la barre y restent.
+    await clic('#taches-centre [data-k="interne:carnetLecture"]'); await page.waitForSelector(fen('interne:carnetLecture') + '.active:not(.cache)');
+    assert.strictEqual(await fenetresVisibles(), 1, 'une seule fenêtre visible au niveau 1');
+    await page.waitForSelector('#taches-centre .tb.ouvert[data-k="interne:agenda"]');
+    await clic('#taches-centre [data-k="interne:agenda"]'); await page.waitForSelector(fen('interne:agenda') + '.active:not(.cache)');
+    assert.strictEqual(await page.inputValue('[data-in="evTitre"]'), 'Atelier poterie', 'ce qu’elle avait écrit est encore là');
+    assert.strictEqual(await fenetresVisibles(), 1, 'toujours une seule fenêtre visible');
+    await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); }); await page.waitForFunction(() => !S.vue);
+    const b = profil().bureau;
+    assert.deepStrictEqual([b.icones, b.epingles, b.postits], [bureauAvant.icones, bureauAvant.epingles, bureauAvant.postits], 'le bureau est resté le sien');
   });
   await etape('Espace parent : refaire l’atelier', async () => {
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');

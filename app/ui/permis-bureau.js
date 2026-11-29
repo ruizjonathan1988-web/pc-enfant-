@@ -8,7 +8,8 @@
       et propose une courte visite qui montre les vrais éléments (« Passer » toujours visible).
       S.profil.permisVu garde le dernier niveau annoncé : l'annonce ne revient pas à chaque séance.
    3. « Montre-moi » d'une mission du bureau : ouvre le bon endroit, puis une bulle montre où cliquer.
-   4. Un niveau qui baisse (le parent le change) : les fenêtres en trop sont rangées dans la barre, rien n'est fermé. */
+   4. Un niveau qui baisse (le parent le change) : les fenêtres en trop sont rangées dans la barre, rien n'est fermé
+      (au niveau 1 aussi, fairePlace les y laisse). */
 /* global S, D, A, $, esc, render, niveau, prenom, dire, sauverProfil, vueMascotte, fenEtat, fenActive, fenMax, garer, siteSon,
    toutReduire, ouvrirMenu, fermerMenu, ouvrirExplorateurDepuis, imgPoseMenu, grilleBureau, iconesVisibles, HAUT_BARRE, X0 */
 
@@ -42,6 +43,8 @@ function signalerBureau(geste) {
     sauverProfil();
     // Après le geste lui-même (qui a peut-être fait parler le compagnon) : une ligne sous ce qu'il dit.
     setTimeout(() => {
+      // « Mon permis » ouvert à l'écran : la coche suffit, le compagnon ne parle pas par-dessus la liste.
+      if (S.vue && S.vue.ref === 'permis' && !S.voile) { S.bulle = null; S.notePermis = null; const ma = $('#mascotte'); if (ma) ma.innerHTML = vueMascotte(); render(); return; }
       if (S.bulle) { S.notePermis = NOTE_PERMIS; clearTimeout(signalerBureau.t); signalerBureau.t = setTimeout(() => { S.notePermis = null; }, 8000); } else dire(NOTE_PERMIS);
       const ma = $('#mascotte'); if (ma) ma.innerHTML = vueMascotte();
       // « Mon permis » ouvert à l'écran : la coche apparaît.
@@ -88,9 +91,9 @@ function annonceHtml() {
   const w = Math.min(540, W - 32); let x = Math.max(Math.round((W - w) / 2), finIcones + 8);
   if (x + w > W - 16) x = Math.max(16, W - 16 - w);
   return `<div id="annonce-niveau" class="annonce-niveau verre" role="dialog" aria-label="Ton nouveau niveau du permis" style="left:${x}px;width:${w}px">
-    <img src="${esc(imgPoseMenu('bravo'))}" alt="">
+    <img src="${esc(imgPoseMenu('montre'))}" alt="">
     <div class="an-corps"><small>Ton permis · niveau ${n} · ${esc(niv.nom)}</small>
-      <h3>Bravo ${esc(prenom())}, tu passes au niveau ${n} !</h3>
+      <h3>${esc(prenom())}, ton permis passe au niveau ${n} : voici ce qui change.</h3>
       <ul>${ANNONCES_NIVEAU[n].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       <div class="rang"><button class="btn" data-a="annonceVisite">Fais-moi visiter</button><button class="btn doux" data-a="annoncePlusTard">Plus tard</button></div>
       <span class="an-note">Tu pourras revoir la visite dans « Mon permis ».</span></div></div>`;
@@ -108,7 +111,7 @@ const VISITES_NIVEAU = {
     { avant: () => { if (!S.menu) ouvrirMenu(); }, sel: '#menu.compact .qbox', texte: 'Voici le vrai menu, comme sur tous les ordinateurs. En haut, tu tapes le nom de ce que tu cherches.' },
     { avant: () => { if (!S.menu) ouvrirMenu(); }, sel: '#menu.compact #m-apps', texte: 'Tes applis préférées sont épinglées ici.' },
     { avant: () => { if (!S.menu) ouvrirMenu(); }, sel: '#menu.compact #m-tous', texte: '« Toutes les applis » : la liste complète, de A à Z.' },
-    { avant: () => { if (!S.menu) ouvrirMenu(); }, sel: '#menu.compact .mpied2', texte: 'En bas : ton prénom pour personnaliser, ton permis, et « J’ai fini ». Et maintenant, tu peux ouvrir plusieurs fenêtres à la fois !' }
+    { avant: () => { if (!S.menu) ouvrirMenu(); }, sel: '#menu.compact .mpied2', texte: 'En bas : ton prénom pour personnaliser, ton permis, et « J’ai fini ». Tu peux aussi ouvrir plusieurs fenêtres à la fois.' }
   ],
   4: [
     { sel: '[data-a="fermerFlocon"]', texte: 'Cette croix ferme Flocon : tu t’arrêtes quand tu as fini.' },

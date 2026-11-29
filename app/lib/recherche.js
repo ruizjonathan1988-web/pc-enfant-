@@ -29,15 +29,15 @@
     'interne:carnetLecture': ['livre', 'lecture', 'lire', 'roman'],
     // « écouter » : Mes livres audio plutôt que Ma radio (on y FABRIQUE une émission) ou Ma musique (rangée
     // derrière les applis où l'on crée, voir RECULS).
-    'interne:livresAudio': ['écouter', 'histoire audio', 'casque', 'audio'],
+    'interne:livresAudio': ['écouter', 'histoire audio', 'livre audio', 'casque', 'audio'],
     'site:vikidia': ['chercher', 'encyclopédie', 'savoir', 'wikipédia', 'recherche'],
     'site:wikimini': ['encyclopédie', 'wiki'],
     'site:unjour': ['1 jour 1 actu', 'un jour une actu', 'actu', 'actualité', 'actualités', 'info', 'infos', 'journal des enfants'],
     'site:vinz': ['dessin animé', 'internet', 'écrans'],
     'site:calcul': ['maths', 'math', 'mathématiques', 'calcul', 'calculer', 'compter'],
     'interne:clavier': ['clavier', 'taper', 'dactylo', 'doigts', 'touches'],
-    'interne:revisions': ['réviser', 'révision', 'révisions', 'cartes', 'leçon', 'leçons', 'mémoriser', 'dictée', 'table', 'tables', 'multiplication'],
-    'interne:fiches': ['maths', 'français', 'sciences', 'exercice', 'quiz', 'conjugaison'],
+    'interne:revisions': ['orthographe', 'réviser', 'révision', 'révisions', 'cartes', 'leçon', 'leçons', 'mémoriser', 'dictée', 'table', 'tables', 'multiplication'],
+    'interne:fiches': ['orthographe', 'maths', 'français', 'sciences', 'exercice', 'quiz', 'conjugaison'],
     'interne:exposes': ['exposé', 'présentation', 'oral'],
     'interne:pourquoi': ['question', 'pourquoi', 'curieux'],
     'bureau:corbeille': ['poubelle', 'jeter', 'effacer', 'supprimer'],
@@ -61,8 +61,9 @@
     'interne:musique': ['musique', 'chanson'],
     'interne:films': ['film', 'regarder'],
     'interne:ecole': ['souris', 'apprendre l’ordinateur', 'clic'],
-    'interne:dossiers': ['dossier', 'fichier', 'ranger'],
-    'site:dicoado': ['dictionnaire', 'dico', 'mot', 'définition'],
+    // « imprimer » : on imprime ses fichiers depuis ses dossiers (pas l'imprimante 3D de l'Atelier 3D).
+    'interne:dossiers': ['dossier', 'fichier', 'ranger', 'imprimer', 'impression', 'clé usb', 'usb', 'clé'],
+    'site:dicoado': ['dictionnaire', 'dico', 'mot', 'définition', 'orthographe'],
     'site:terre': ['terre', 'carte', 'pays', 'globe'],
     'site:etoiles': ['ciel', 'planète', 'espace', 'astronomie']
   };

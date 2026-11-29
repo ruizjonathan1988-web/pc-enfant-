@@ -74,9 +74,13 @@ function prefs() {
   if (!b.noms || typeof b.noms !== 'object') b.noms = {};
   return b;
 }
-let minuterieBureau = null;
-// Une minuterie à part : celle de l'app (sauverPlusTard) sert aux outils, il ne faut pas l'écraser.
-function sauverBureau(tout) { clearTimeout(minuterieBureau); if (tout) return sauverProfil(); minuterieBureau = setTimeout(() => sauverProfil(), 500); return null; }
+// Sa propre clé dans la minuterie de l'app (sauverPlusTard) : elle n'écrase pas celle des outils, et
+// sauverToutDeSuite (changement de fenêtre, « J'ai fini ») l'enregistre tout de suite.
+function sauverBureau(tout) {
+  const x = enAttente.get('bureau'); if (x) { clearTimeout(x.t); enAttente.delete('bureau'); }
+  if (tout) return sauverProfil();
+  sauverPlusTard(() => sauverProfil(), 'bureau'); return null;
+}
 
 // { neuf: true, id: 'panda' } (dessiné pour le bureau) ou { neuf: false, id: 'loutre' } (compagnon de l'atelier, gardé tel quel).
 function compagnonBureau() {
@@ -422,6 +426,8 @@ function nouveauPostit(titre, items) {
     if (vide < 0) { parlerBureau('Tu as déjà quatre pense-bêtes. Enlève-en un avec sa croix avant d’en ajouter un autre : je ne veux rien effacer à ta place.'); return; }
     p.postits.splice(vide, 1);
   }
+  // Un nouveau pense-bête prend la place : « Annuler » ne pourrait plus remettre celui qui vient d'être enlevé.
+  finAnnulerPostit();
   p.postits.push(items ? { c: '', r: '-1.5deg', titre, items } : { c: ['vert', 'rose', ''][p.postits.length % 3], r: (Math.random() * 4 - 2).toFixed(1) + 'deg', titre: 'Mon pense-bête', libre: '' });
   sauverBureau(true);
   // Le bureau doit se voir : les fenêtres ouvertes sont rangées dans la barre (rien n'est perdu).
@@ -437,10 +443,13 @@ function enleverPostit(i) {
   enleverPostit.t = setTimeout(() => { S.postitAnnuler = null; const b = document.querySelector('.postit-annuler'); if (b) b.remove(); }, 6000);
   majDroite(true);
 }
+function finAnnulerPostit() { clearTimeout(enleverPostit.t); S.postitAnnuler = null; const b = document.querySelector('.postit-annuler'); if (b) b.remove(); }
 function annulerPostit() {
-  const a = S.postitAnnuler; if (!a) return; clearTimeout(enleverPostit.t); S.postitAnnuler = null;
-  const p = prefs(); if (p.postits.length < MAX_POSTITS) p.postits.splice(Math.min(a.i, p.postits.length), 0, a.x);
-  sauverBureau(true); majDroite(true); parlerBureau('Remis à sa place.');
+  const a = S.postitAnnuler; if (!a) return; finAnnulerPostit();
+  const p = prefs();
+  if (p.postits.length >= MAX_POSTITS) { majDroite(true); parlerBureau('Je n’ai pas pu le remettre : tu as déjà quatre pense-bêtes.'); return; }
+  p.postits.splice(Math.min(a.i, p.postits.length), 0, a.x);
+  sauverBureau(true); majDroite(true); parlerBureau('Il est revenu sur ton bureau.');
 }
 function apresPostit(ecrire) {
   render();
@@ -631,7 +640,8 @@ function bulleBureauHtml(texte, pose) {
   return `<div class="bulle-compa" style="--accent:${esc(accentBureau())};left:${gaucheBulle()}px"><img src="${esc(im)}" alt=""><div class="txt verre"><b>${esc(nomCompagnonBureau())}</b><span>${esc(texte)}</span>${S.notePermis && S.notePermis !== texte ? `<small class="note-permis">${esc(S.notePermis)}</small>` : ''}<button class="chut" data-a="taire">Chut, ${esc(nomCompagnonBureau())}</button></div></div>`;
 }
 function poseBureau(texte) {
-  if (/^(Bravo|Super|Rangée|Collé|Ton dessin|C’est sur|Remis|Épinglée|Sans faute|Défi réussi|Une étape|Bienvenue|C’est moi)/.test(texte)) return 'bravo';
+  // Une vraie réussite, décrite (« Une chose de faite », « L'icône est à sa nouvelle place »…).
+  if (/^(Une chose de faite|L’icône est à sa nouvelle place|Il est sur ton bureau|Il est revenu|Il est de retour|Ton dessin est en|Ta photo est en|C’est sur|Épinglée|Sans faute|Défi réussi|Une étape|Un livre de plus|Ton portrait est|Ta première est|C’est juste|Exactement|Bien vu|Bienvenue|C’est moi)/.test(texte)) return 'bravo';
   if (/^(Je n|Cette place|Pas cette fois|Presque|Pas grave)/.test(texte) || /pas encore installé|pas réussi/.test(texte)) return 'reflechit';
   if (/pause|yeux/.test(texte)) return 'baille';
   if (/^(Coucou|Salut|On reprend)/.test(texte)) return 'salut';
@@ -658,19 +668,19 @@ Object.assign(A, {
     if (!S.profil.floconVisible) { S.profil.floconVisible = true; await sauverProfil(); }
     A.conseilSuivant();
   },
-  bComp: (d) => { const b = prefs(); b.compagnon = d.id; sauverBureau(true); render(); dire('C’est moi qui t’accompagne maintenant !'); $('#mascotte').innerHTML = vueMascotte(); },
+  bComp: (d) => { const b = prefs(); b.compagnon = d.id; sauverBureau(true); render(); dire('C’est moi qui t’accompagne maintenant.'); $('#mascotte').innerHTML = vueMascotte(); },
   bFond: (d) => {
     prefs().fond = d.f;
     // Un monde de l'atelier : c'est aussi son thème (le fond de l'accueil et de l'atelier).
     if (String(d.f).startsWith('t:')) { S.profil.theme = d.f.slice(2); appliquerFond(); }
-    sauverBureau(true); render(); dire(String(d.f).startsWith('d:') ? 'Ton dessin est en fond d’écran !' : d.f === 'photo' ? 'Ta photo est en fond d’écran !' : 'Fond d’écran changé.'); $('#mascotte').innerHTML = vueMascotte();
+    sauverBureau(true); render(); dire(String(d.f).startsWith('d:') ? 'Ton dessin est en fond d’écran.' : d.f === 'photo' ? 'Ta photo est en fond d’écran.' : 'Fond d’écran changé.'); $('#mascotte').innerHTML = vueMascotte();
   },
   bTeinte: (d) => { prefs().accent = d.t; sauverBureau(true); render(); },
   bTaille: (d) => { prefs().taille = d.t; sauverBureau(true); render(); },
   bAuto: (d) => {
     const p = prefs(); if (p.autos.length >= 12) { toast('Douze autocollants, c’est déjà beaucoup : décolles-en un avant d’en ajouter.'); return; }
     p.autos.push({ img: d.img, x: Math.round(330 + Math.random() * Math.max(40, window.innerWidth - 760)), y: Math.round(40 + Math.random() * Math.max(40, window.innerHeight - 420)), t: 130, r: Math.round(Math.random() * 16 - 8) });
-    sauverBureau(true); render(); dire('Collé sur ton bureau ! Déplace-le où tu veux.'); $('#mascotte').innerHTML = vueMascotte();
+    sauverBureau(true); render(); dire('Il est sur ton bureau. Tu peux le déplacer avec la souris.'); $('#mascotte').innerHTML = vueMascotte();
   }
 });
 const jaiFiniAvantBureau = A.jaiFini;
@@ -709,7 +719,7 @@ document.addEventListener('pointerup', (e) => {
   if (t.bouge) {
     const g = grilleBureau(); const r = document.getElementById('bureau-zone').getBoundingClientRect();
     const c = Math.max(0, Math.min(g.colonnes - 1, Math.round((e.clientX - r.left - X0 - g.iw / 2) / g.pas))), ro = Math.max(0, Math.min(g.lignes - 1, Math.round((e.clientY - r.top - Y0 - g.iw / 2) / g.pas)));
-    if (caseLibre(c, ro, t.id)) { p.icones[t.id] = [c, ro]; sauverBureau(); dire('Rangée ! Ton bureau est comme tu veux.'); signalerBureau('icone-rangee'); } else dire('Cette place est prise : pose-la sur une place vide.');
+    if (caseLibre(c, ro, t.id)) { p.icones[t.id] = [c, ro]; sauverBureau(); dire('L’icône est à sa nouvelle place.'); signalerBureau('icone-rangee'); } else dire('Cette place est prise : pose-la sur une place vide.');
     S.sel = null; majIcones(); $('#mascotte').innerHTML = vueMascotte(); return;
   }
   const m = Date.now();
@@ -730,7 +740,7 @@ document.addEventListener('click', (e) => {
   const o = e.target.closest('[data-ouvrir]'); if (o) { ouvrirIcone(o.dataset.ouvrir); return; }
   const dp = e.target.closest('[data-deplacer]'); if (dp) { S.deplace = dp.dataset.deplacer; majIcones(); dire('Clique sur une place en pointillés pour y poser l’icône.'); $('#mascotte').innerHTML = vueMascotte(); return; }
   const cs = e.target.closest('[data-case]');
-  if (cs) { const [c, r] = cs.dataset.case.split(',').map(Number); prefs().icones[S.deplace] = [c, r]; S.deplace = null; S.sel = null; sauverBureau(); majIcones(); dire('Rangée ! Ton bureau est comme tu veux.'); $('#mascotte').innerHTML = vueMascotte(); signalerBureau('icone-rangee'); return; }
+  if (cs) { const [c, r] = cs.dataset.case.split(',').map(Number); prefs().icones[S.deplace] = [c, r]; S.deplace = null; S.sel = null; sauverBureau(); majIcones(); dire('L’icône est à sa nouvelle place.'); $('#mascotte').innerHTML = vueMascotte(); signalerBureau('icone-rangee'); return; }
   const pd = e.target.closest('[data-pdel]'); if (pd) { enleverPostit(Number(pd.dataset.pdel)); return; }
   if (e.target.closest('[data-pannuler]')) { annulerPostit(); return; }
   // Menu contextuel
@@ -747,7 +757,7 @@ document.addEventListener('change', (e) => {
   const c = e.target.closest && e.target.closest('[data-pc]'); if (!c) return;
   const [i, j] = c.dataset.pc.split(',').map(Number); const p = prefs().postits[i]; if (!p || !p.items[j]) return;
   p.items[j][1] = c.checked ? 1 : 0; sauverBureau(); majDroite();
-  if (c.checked) { dire('Bravo, une chose de faite !'); $('#mascotte').innerHTML = vueMascotte(); }
+  if (c.checked) { { const reste = Array.isArray(p.items) ? p.items.filter((x) => !x[1]).length : 0; dire('Une chose de faite.' + (reste ? ` Plus que ${reste}.` : '')); } $('#mascotte').innerHTML = vueMascotte(); }
 });
 document.addEventListener('input', (e) => {
   const t = e.target.closest && e.target.closest('[data-ptxt]'); if (!t) return;

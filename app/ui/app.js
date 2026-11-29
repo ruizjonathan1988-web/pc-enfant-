@@ -391,7 +391,7 @@ function vueQuiz(x, nomListe) {
   const bouton = (i) => { const c = q.choix[i]; const etat = rep === undefined ? '' : i === q.bonne ? 'juste' : i === rep ? 'faux' : 'eteint'; return `<button class="choix ${etat}" data-a="quizRepondre" data-i="${i}" ${rep === undefined ? '' : 'disabled'}>${esc(c)}</button>`; };
   return `<div class="section quiz">${entete(x.titre, `<span class="etiquette">Question ${v.q + 1} sur ${x.questions.length}</span>`)}
     <div class="panneau"><h3>${esc(q.q)}</h3><div class="choix-quiz">${ordre.map(bouton).join('')}</div>${v.pluie ? pluieDeFlocons(v.pluie) : ''}
-    ${rep === undefined ? '' : `<div class="astuce ${rep === q.bonne ? 'ok' : 'non'}"><b>${rep === q.bonne ? 'Bravo !' : 'Pas tout à fait.'}</b><span>${esc(q.pourquoi)}</span></div><div class="rang fin"><button class="btn" data-a="quizSuivant">${v.q + 1 < x.questions.length ? 'Question suivante' : 'Voir mon résultat'}</button></div>`}</div></div>`;
+    ${rep === undefined ? '' : `<div class="astuce ${rep === q.bonne ? 'ok' : 'non'}"><b>${rep === q.bonne ? 'C’est juste.' : 'Pas tout à fait.'}</b><span>${esc(q.pourquoi)}</span></div><div class="rang fin"><button class="btn" data-a="quizSuivant">${v.q + 1 < x.questions.length ? 'Question suivante' : 'Voir mon résultat'}</button></div>`}</div></div>`;
 }
 // Une pluie de flocons, en CSS : n flocons qui tombent une fois, à des places et vitesses différentes.
 function pluieDeFlocons(n) {
@@ -399,7 +399,7 @@ function pluieDeFlocons(n) {
   for (let i = 0; i < n; i++) h += `<span style="left:${Math.round(Math.random() * 96)}%;animation-delay:${(Math.random() * 0.6).toFixed(2)}s;animation-duration:${(1.4 + Math.random() * 1.2).toFixed(2)}s;font-size:${14 + Math.round(Math.random() * 16)}px">❄</span>`;
   return h + '</div>';
 }
-const MOTS_BRAVO = ['Bravo !', 'Exactement !', 'Bien vu !', 'Tu l’as !', 'Super !', 'Juste !'];
+const MOTS_BRAVO = ['Exactement.', 'C’est juste.', 'Bien vu.'];
 const MOTS_COURAGE = ['Presque ! Lis bien la correction.', 'Pas grave : c’est en se trompant qu’on retient.', 'On réessaiera tout à l’heure, tu vas l’avoir.'];
 const auHasard = (l) => l[Math.floor(Math.random() * l.length)];
 function melanger(n) { const l = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
@@ -509,9 +509,9 @@ function vuePermis() {
         ${g && ouvert ? `<div class="guide-mission"><ol class="etapes-pause">${g.etapes.map((e, j) => `<li class="on"><span class="num">${j + 1}</span><span>${esc(e)}</span></li>`).join('')}</ol><p class="pouce">💡 ${esc(g.astuce)}</p>${g.entrainement ? '<div class="rang"><button class="btn" style="background:var(--vert)" data-a="entrainement">📂 Ouvrir mon dossier d’entraînement</button><span class="muet">Tu peux tout y essayer : rien de grave ne peut arriver.</span></div>' : ''}</div>` : ''}`; }).join('')}</div>
       ${bureau}
       <div class="rang entre"><span class="etiquette">${faites} sur ${total}</span><button class="btn" data-a="passerNiveau" ${faites === total ? '' : 'disabled'}>Je le montre à un adulte</button></div></div>`;
-  } else missions = '<div class="panneau"><b>Tu as ton permis complet.</b><span class="muet">Bravo : tu sais te servir d’un ordinateur, et t’arrêter quand tu as fini.</span></div>';
+  } else missions = '<div class="panneau"><b>Tu as ton permis complet.</b><span class="muet">Tu sais te servir d’un ordinateur, et t’arrêter quand tu as fini.</span></div>';
   const ne = typeof nbEcole === 'function' ? nbEcole() : 0; const te = typeof ECOLE !== 'undefined' ? ECOLE.length : 10;
-  const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits. Bravo !' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
+  const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits.' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
   return `<div class="section">${entete('Mon permis')}${n === 1 || ne < te ? ecole : ''}<div class="liste">${niveaux}</div>${missions}${n > 1 && ne === te ? ecole : ''}${vueBadges()}</div>`;
 }
 
@@ -920,6 +920,8 @@ async function commencer() {
 }
 
 async function allerFin(temps) {
+  // Ce qui attendait d'être enregistré (pense-bêtes, textes) part tout de suite.
+  try { await sauverToutDeSuite(); } catch (e) { /* on part quand même */ }
   fermerSite();
   S.fin = { choix: [], texte: '', temps: !!temps };
   S.ecran = 'fin'; S.vue = null; fenReinit();
@@ -964,7 +966,7 @@ const A = {
   couleur: (d) => { S.crayon.couleur = d.c; document.querySelectorAll('.couleurs button').forEach((b) => b.classList.toggle('on', b.dataset.c === d.c)); },
   taille: (d) => { S.crayon.taille = Number(d.t); render(); },
   effacerToile: (d) => { const c = document.getElementById(d.id); const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); if (S.ecran === 'atelier') { S.profil.avatar = null; sauverProfil(); } else S.portraitBrouillon = null; },
-  garderPortrait: async () => { if (S.portraitBrouillon) { S.profil.avatar = S.portraitBrouillon; await sauverProfil(); dire('Super portrait ! Tu le verras en allumant l’ordinateur.'); render(); } },
+  garderPortrait: async () => { if (S.portraitBrouillon) { S.profil.avatar = S.portraitBrouillon; await sauverProfil(); dire('Ton portrait est enregistré. Tu le verras en allumant l’ordinateur.'); render(); } },
   basculerEnvie: async (d) => { const e = S.profil.envies; const i = e.indexOf(d.id); if (i >= 0) e.splice(i, 1); else e.push(d.id); await sauverProfil(); render(); },
   cocher: (d) => { S.pacte.coches[d.i] = !S.pacte.coches[d.i]; render(); },
   signerPacte: () => {
@@ -1003,7 +1005,7 @@ const A = {
   premiere: async () => { if (!(S.docs.creations || []).length) return; S.premiere = { i: 0 }; await F.mode(true); dessinerPremiere(); },
   premiereSuiv: () => { if (!S.premiere) return; const n = S.docs.creations.length; if (S.premiere.i < n - 1) { S.premiere.i++; dessinerPremiere(); } else A.premiereFin(); },
   premierePrec: () => { if (!S.premiere) return; S.premiere.i = Math.max(0, S.premiere.i - 1); dessinerPremiere(); },
-  premiereFin: async () => { S.premiere = null; dessinerPremiere(); await F.mode(false); dire('Bravo pour ta première ! Qu’est-ce que ta famille en a pensé ?'); render(); },
+  premiereFin: async () => { S.premiere = null; dessinerPremiere(); await F.mode(false); dire('Ta première est finie. Qu’est-ce que ta famille en a pensé ?'); render(); },
   // Dans un texte, un exposé ou une fiche, le retour ramène à la liste ; sinon il ferme la vue.
   fermerVue: () => { const v = S.vue; S.vue = v && ((v.fichier && (v.ref === 'cahier' || v.ref === 'exposes')) || (v.id && (v.ref === 'fiches' || v.ref === 'ecrans'))) ? { ref: v.ref, matiere: v.matiere } : null; render(); },
   basculerFlocon: async () => { S.profil.floconVisible = !S.profil.floconVisible; await sauverProfil(); render(); },
@@ -1025,7 +1027,7 @@ const A = {
     const x = S.docs.exposes.find((e) => e.fichier === S.vue.fichier); const i = S.vue.etape;
     x.etapes[i] = Object.assign({}, x.etapes[i], { fait: !(x.etapes[i] && x.etapes[i].fait) });
     const { fichier, ...contenu } = x; await F.ecrireDoc('exposes', fichier, contenu);
-    if (x.etapes[i].fait) { dire('Une étape de plus pour ton exposé : bravo !'); if (i < 5) S.vue.etape = i + 1; }
+    if (x.etapes[i].fait) { dire('Une étape de faite pour ton exposé.'); if (i < 5) S.vue.etape = i + 1; }
     render();
   },
   outilExpose: (d) => { if (d.type === 'site') lancer({ type: 'site', ref: d.ref }); else if (d.type === 'interne') ouvrirVue(d.ref); else lancer({ type: 'logiciel', ref: d.ref, nom: d.nom || ({ writer: 'Writer', impress: 'Impress', krita: 'Krita', audacity: 'Audacity', stopmotion: 'Stop Motion Studio' })[d.ref] || d.ref }); },
@@ -1034,7 +1036,7 @@ const A = {
   ajouterQuestion: async () => { const q = (S.vue.q || '').trim(); if (!q) return; S.docs.pourquoi.questions.unshift({ q, r: '', date: new Date().toISOString() }); S.vue.q = ''; await ecrireCarnet('pourquoi', 'grand-pourquoi.json'); render(); },
   chercherVikidia: (d) => { const q = S.docs.pourquoi.questions[Number(d.i)].q; ouvrirSite('https://fr.vikidia.org/w/index.php?search=' + encodeURIComponent(q), 'Vikidia', 'https://fr.vikidia.org/w/index.php?search='); },
   noteLivre: (d) => { S.vue.n = Object.assign({}, S.vue.n, { note: Number(d.k) }); render(); },
-  ajouterLivre: async () => { const n = S.vue.n || {}; if (!(n.titre || '').trim()) return toast('Écris au moins le titre.'); S.docs.lectures.livres.push(Object.assign({ date: new Date().toISOString() }, n)); S.vue.n = {}; await ecrireCarnet('lectures', 'lectures.json'); dire('Super, un livre de plus dans ton carnet !'); render(); },
+  ajouterLivre: async () => { const n = S.vue.n || {}; if (!(n.titre || '').trim()) return toast('Écris au moins le titre.'); S.docs.lectures.livres.push(Object.assign({ date: new Date().toISOString() }, n)); S.vue.n = {}; await ecrireCarnet('lectures', 'lectures.json'); dire('Un livre de plus dans ton carnet.'); render(); },
   ajouterPage: async () => { const t = (S.vue.texte || '').trim(); if (!t) return; S.docs.journal.pages.push({ date: new Date().toISOString(), texte: t }); S.vue.texte = ''; await ecrireCarnet('journal', 'journal.json'); render(); },
   // médias
   importerPhotos: async () => { toast('Je regarde si ton appareil photo est branché…'); const r = await F.importerPhotos(); if (!r.trouve) toast('Je ne trouve pas d’appareil photo. Vérifie qu’il est branché et allumé.', 6000); else { toast(r.copies ? r.copies + ' nouvelle' + (r.copies > 1 ? 's' : '') + ' photo' + (r.copies > 1 ? 's' : '') + ' rangée' + (r.copies > 1 ? 's' : '') + ' !' : 'Toutes tes photos sont déjà là.', 6000); S.docs.photos = await F.photos(); render(); } },
@@ -1095,7 +1097,7 @@ const A = {
       S.profil.quiz = S.profil.quiz || {}; const p = S.profil.quiz[x.id] || {};
       S.profil.quiz[x.id] = { meilleur: Math.max(p.meilleur || 0, bons), le: new Date().toISOString() };
       const L = D.catalogue.ECRANS;
-      if (bons === x.questions.length) dire(`Sans faute ! ${(S.profil.compagnon && S.profil.compagnon.nom) || 'Ton compagnon'} est fier de toi.`);
+      if (bons === x.questions.length) dire(`Sans faute : les ${x.questions.length} réponses sont justes.`);
       if (S.vue.ref === 'ecrans' && L.every((y) => scoreDe(y.id) === y.questions.length) && !S.profil.badgeEcrans) { S.profil.badgeEcrans = new Date().toISOString(); toast('Nouveau badge : « Écrans malins » ★★★', 6000); }
       sauverProfil();
     }
@@ -1143,7 +1145,7 @@ const A = {
   humeur: (d) => { S.accueil.humeur = S.accueil.humeur === d.h ? null : d.h; render(); },
   fermerFlocon: () => F.fermer(),
   mission: async (d) => { S.profil.missions = Object.assign({}, S.profil.missions, { [d.k]: !(S.profil.missions || {})[d.k] }); await sauverProfil(); render(); },
-  passerNiveau: () => demanderPin('Valider le niveau ' + (niveau() + 1), async (pin) => { await F.parent({ pin, changements: { niveau: niveau() + 1 } }); dire('Bravo ! Ton nouveau niveau arrive dans la minute.'); toast('Le nouveau niveau s’applique dans la minute.', 6000); }),
+  passerNiveau: () => demanderPin('Valider le niveau ' + (niveau() + 1), async (pin) => { await F.parent({ pin, changements: { niveau: niveau() + 1 } }); dire('C’est validé : ton nouveau niveau arrive dans la minute.'); toast('Le nouveau niveau s’applique dans la minute.', 6000); }),
   planPlus: (d) => { S.vue.plan[Number(d.i)] = Math.min(S.config.maxParSeance, S.vue.plan[Number(d.i)] + 1); render(); },
   planMoins: (d) => { S.vue.plan[Number(d.i)] = Math.max(0, S.vue.plan[Number(d.i)] - 1); render(); },
   garderPlan: async () => { const sv = idSemaine(new Date(lundiDe(new Date()).getTime() + 7 * 86400000)); S.profil.plan = { semaine: sv, jours: S.vue.plan.slice() }; await sauverProfil(); toast('Ton plan est gardé : tu le verras chaque jour en allumant l’ordinateur.', 5000); },

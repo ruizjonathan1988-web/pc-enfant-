@@ -20,6 +20,12 @@ const DOSSIER_SVG = (c, t) => `<svg viewBox="0 0 32 32" width="${t}" height="${t
 const POUBELLE = '<svg class="li" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 3h4M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
 const REMETTRE = '<svg class="li" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>';
 
+// Le dossier de l'explorateur où revient un élément de la corbeille (« Mes créations » : selon le type de fichier).
+function lieuDOrigine(origine, nom) {
+  if (origine === 'animations') return 'films';
+  if (origine === 'creations') return /\.(mp4|webm|mov|avi|mkv)$/i.test(nom || '') ? 'films' : /\.(mp3|wav|ogg|m4a|flac)$/i.test(nom || '') ? 'sons' : 'dessins';
+  return LIEUX_EXPLO.some((l) => l[0] === origine) ? origine : 'dessins';
+}
 const nomLieu = (d) => (LIEUX_EXPLO.find((l) => l[0] === d) || LIEUX_EXPLO[0])[1];
 function nomExplo() { return nomLieu(S.explo ? S.explo.dossier : 'dessins'); }
 function lieuxVisibles() {
@@ -125,12 +131,12 @@ Object.assign(A, {
     const r = await F.corbeilleRemettre(d.id);
     if (!r || !r.ok) { toast('Je n’ai pas pu le remettre.'); return; }
     await chargerExplo(); majExplo(); chargerRecents(true);
-    parlerExplo('Remis à sa place !');
+    parlerExplo(`Il est de retour dans « ${nomLieu(lieuDOrigine(r.origine, r.nom))} ».`);
     signalerBureau('corbeille-remis');
   },
   exploImprimer: async (d) => { const f = S.explo.l[S.explo.dossier][Number(d.i)]; const r = f && await F.imprimer(f.chemin); toast(r && r.ok ? 'La fenêtre d’impression s’ouvre.' : 'Impossible d’imprimer ce fichier.'); },
   exploFond: (d) => {
     const f = S.explo.l[S.explo.dossier][Number(d.i)]; if (!f) return;
-    prefs().fond = 'd:' + f.url; sauverBureau(true); render(); parlerExplo('Ton dessin est en fond d’écran !');
+    prefs().fond = 'd:' + f.url; sauverBureau(true); render(); parlerExplo('Ton dessin est en fond d’écran.');
   }
 });
