@@ -1,5 +1,5 @@
 'use strict';
-/* global FONDS */
+/* global FONDS, fenSiteOuvert, fenSiteFerme, fenReinit, ouvrirExplorateurDepuis */
 const F = window.flocon;
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -355,7 +355,7 @@ function entete(titre, extra) { return `<div class="entete"><button class="retou
 
 function vueInterne() {
   const v = S.vue;
-  const fn = { permis: vuePermis, semaine: vueSemaine, agenda: vueAgenda, idee: vueIdee, galerie: vueGalerie, projet: vueProjet, exposes: vueExposes, cahier: vueCahier, fiches: vueFiches, revisions: () => vueRevisions(), ecrans: vueEcrans, pourquoi: vuePourquoi, carnetLecture: vueLectures, journal: vueJournal, photos: vuePhotos, musique: () => vueMusique('Ma musique', 'musique', 'Pas encore de musique. Un adulte peut en ajouter dans le dossier Musique.'), livresAudio: () => vueMusique('Mes livres audio', 'livresAudio', 'Pas encore de livre audio. Un adulte peut en déposer dans Musique, « Mes livres audio ».'), films: vueFilms, animation: () => vueAnimation(), mains: () => vueMains(), histoires: () => vueHistoires(), bd: () => vueBD(), coloriages: () => vueColoriages(), ecole: () => vueEcole(), clavier: () => vueClavier(), quadrillage: () => vueQuadrillage(), cubes: () => (window.vueCubes ? window.vueCubes() : ''), minuteur: vueMinuteur, dossiers: vueDossiers, perso: () => vuePerso(), corbeille: () => vueCorbeille() }[v.ref];
+  const fn = { permis: vuePermis, semaine: vueSemaine, agenda: vueAgenda, idee: vueIdee, projet: vueProjet, exposes: vueExposes, cahier: vueCahier, fiches: vueFiches, revisions: () => vueRevisions(), ecrans: vueEcrans, pourquoi: vuePourquoi, carnetLecture: vueLectures, journal: vueJournal, photos: vuePhotos, musique: () => vueMusique('Ma musique', 'musique', 'Pas encore de musique. Un adulte peut en ajouter dans le dossier Musique.'), livresAudio: () => vueMusique('Mes livres audio', 'livresAudio', 'Pas encore de livre audio. Un adulte peut en déposer dans Musique, « Mes livres audio ».'), films: vueFilms, animation: () => vueAnimation(), mains: () => vueMains(), histoires: () => vueHistoires(), bd: () => vueBD(), coloriages: () => vueColoriages(), ecole: () => vueEcole(), clavier: () => vueClavier(), quadrillage: () => vueQuadrillage(), cubes: () => (window.vueCubes ? window.vueCubes() : ''), minuteur: vueMinuteur, dossiers: vueDossiers, perso: () => vuePerso() }[v.ref];
   return fn ? fn() : entete('Bientôt');
 }
 
@@ -579,14 +579,6 @@ function outilsPourIdee(idee) {
   return cles.map((k) => toutes.find((t) => t.type + ':' + t.ref === k)).filter(Boolean).slice(0, 4);
 }
 
-function vueGalerie() {
-  const l = S.docs.creations || [];
-  const carte = (o, i) => o.type === 'image' ? `<div class="oeuvre" style="position:relative"><img src="${esc(o.url)}" alt="${esc(o.nom)}" loading="lazy"><button class="btn doux petit" style="position:absolute;bottom:6px;right:6px;height:28px;font-size:12px" data-a="imprimerOeuvre" data-i="${i}">Imprimer</button></div>` : o.type === 'video' ? `<div class="oeuvre"><video src="${esc(o.url)}" muted preload="metadata"></video></div>` : `<div class="oeuvre">${ic(D.catalogue.ICONES.note, '#7C5CFA', 40)}<span>${esc(o.nom)}</span></div>`;
-  return `<div class="section">${entete('Ma galerie', `<button class="btn petit" data-a="premiere" ${l.length ? '' : 'disabled'}>Première en famille</button><button class="btn doux petit" data-a="ouvrirDossier" data-d="creations">Ouvrir Mes créations</button>`)}
-    <p class="muet" style="margin:0">Tout ce que tu enregistres dans Documents, « Mes créations », arrive ici : dessins, films, musiques, émissions.</p>
-    ${l.length ? `<div class="galerie">${l.map(carte).join('')}</div>` : '<div class="panneau"><b>Ta galerie est encore vide.</b><span class="muet">Quand tu enregistres un dessin, un film ou un son, choisis le dossier Documents, puis « Mes créations ». C’est un geste à apprendre : il sert sur tous les ordinateurs.</span></div>'}</div>`;
-}
-
 function vueProjet() {
   const p = D.catalogue.PROJETS[S.vue.id];
   const outils = p.outils.map(([type, ref, nom]) => `<button class="btn petit" data-a="outilExpose" data-type="${type}" data-ref="${ref}" data-nom="${esc(nom)}">${esc(nom)}</button>`).join('');
@@ -786,8 +778,10 @@ async function sauverTexteMaintenant() {
   const { fichier, ...c } = x; await F.ecrireDoc('textes', fichier, c);
 }
 
-async function ouvrirVue(ref) {
+async function ouvrirVue(ref, dossier) {
   if (S.menu && typeof fermerMenu === 'function') fermerMenu();
+  // « Ma galerie » et la corbeille sont l'explorateur de fichiers du bureau (explorateur.js), une fenêtre à part.
+  if (ref === 'galerie' || ref === 'corbeille') return ouvrirExplorateurDepuis(dossier || (ref === 'corbeille' ? 'corbeille' : 'dessins'));
   if (ref === 'journal' && S.profil.codeJournal && !S.journalOuvert) return demanderCodeJournal(() => { S.journalOuvert = true; ouvrirVue('journal'); });
   S.vue = { ref };
   if (ref === 'exposes') S.docs.exposes = await F.listerDocs('exposes');
@@ -800,7 +794,7 @@ async function ouvrirVue(ref) {
   if (ref === 'carnetLecture') await chargerDoc('lectures', 'lectures.json', { livres: [] });
   if (ref === 'journal') await chargerDoc('journal', 'journal.json', { pages: [] });
   if (ref === 'photos') S.docs.photos = await F.photos();
-  if (ref === 'galerie' || ref === 'perso') S.docs.creations = await F.creations();
+  if (ref === 'perso') S.docs.creations = await F.creations();
   if (ref === 'agenda') { await chargerDoc('agenda', 'agenda.json', { evenements: [] }); S.vue.date = isoJour(new Date()); S.vue.type = 'École'; }
   if (ref === 'semaine') { await chargerDoc('seances', 'mes-seances.json', { seances: [] }); try { const r2 = await F.etat(); S.etat = r2.etat; } catch (e) { /* rien */ } }
   if (ref === 'idee') { S.idee = tirerIdee(); }
@@ -856,7 +850,10 @@ async function ouvrirSite(url, nom, recherche) {
   // Un site qui a une recherche (Vikidia) : un champ dans la barre de Flocon, plus parlant que celui caché dans la page.
   recherche = recherche || (Object.values(D.catalogue.SITES).find((x) => x.recherche && url.startsWith(x.url)) || {}).recherche;
   const s = $('#site');
-  s.innerHTML = `<div class="outils"><button class="btn doux petit" id="site-retour">‹ Page précédente</button><button class="btn doux petit" id="site-accueil">Accueil</button>${recherche ? `<form id="site-cherche" class="cherche"><input class="champ" id="site-q" placeholder="Que cherches-tu ? Par exemple : les loups" autocomplete="off"><button class="btn petit">Chercher</button></form>` : ''}<span class="adresse" id="site-adresse">${esc(nom)}</span><button class="btn petit" id="site-fermer">Fermer ${esc(nom)}</button></div><webview id="vue-site" src="${esc(url)}" partition="persist:sites" allowpopups="false"></webview>`;
+  // Sur le bureau, le site est une fenêtre (fenetres.js) : sa barre de titre vient d'abord.
+  const cle = 'site:' + ((Object.entries(D.catalogue.SITES).find(([, x]) => x.url && url.startsWith(x.url)) || [])[0] || 'web');
+  const titre = typeof fenSiteOuvert === 'function' ? fenSiteOuvert(nom, cle) : '';
+  s.innerHTML = titre + `<div class="outils"><button class="btn doux petit" id="site-retour">‹ Page précédente</button><button class="btn doux petit" id="site-accueil">Accueil</button>${recherche ? `<form id="site-cherche" class="cherche"><input class="champ" id="site-q" placeholder="Que cherches-tu ? Par exemple : les loups" autocomplete="off"><button class="btn petit">Chercher</button></form>` : ''}<span class="adresse" id="site-adresse">${esc(nom)}</span><button class="btn petit" id="site-fermer">Fermer ${esc(nom)}</button></div><webview id="vue-site" src="${esc(url)}" partition="persist:sites" allowpopups="false"></webview>`;
   s.classList.add('ouvert');
   const w = $('#vue-site');
   $('#site-retour').onclick = () => { if (w.canGoBack()) w.goBack(); };
@@ -871,7 +868,7 @@ async function ouvrirSite(url, nom, recherche) {
   });
 }
 
-function fermerSite() { const s = $('#site'); s.classList.remove('ouvert'); s.innerHTML = ''; }
+function fermerSite() { const s = $('#site'); s.classList.remove('ouvert'); s.innerHTML = ''; if (typeof fenSiteFerme === 'function') fenSiteFerme(); }
 
 async function commencer() {
   const a = S.accueil;
@@ -882,7 +879,7 @@ async function commencer() {
   F.seance(id);
   await F.demande({ sessionId: id, jetons: a.aDeuxPin ? 0 : a.jetons, aDeuxPin: a.aDeuxPin || null, fini: false, intention: a.intention, libre: a.libre });
   const vers = { creer: ['creer'], expose: ['apprendre', 'exposes'], devoirs: ['apprendre'], question: ['apprendre', 'pourquoi'], jouer: ['jeux'], ecouter: ['medias', 'musique'] }[a.intention] || [ordreRubriques()[0].id];
-  S.rubrique = vers[0]; S.vue = null; S.menu = null; S.sel = null;
+  S.rubrique = vers[0]; S.vue = null; S.menu = null; S.sel = null; fenReinit();
   S.ecran = 'bureau';
   await F.mode(false);
   S.bulle = null; S.conseil = 0;
@@ -894,7 +891,7 @@ async function commencer() {
 async function allerFin(temps) {
   fermerSite();
   S.fin = { choix: [], texte: '', temps: !!temps };
-  S.ecran = 'fin'; S.vue = null;
+  S.ecran = 'fin'; S.vue = null; fenReinit();
   await F.mode(true);
   render();
 }

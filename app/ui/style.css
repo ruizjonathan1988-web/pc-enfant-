@@ -666,13 +666,74 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 .postit label.coche span{text-decoration:line-through;opacity:.55}
 .postit textarea{width:100%;border:0;background:transparent;resize:none;font:inherit;color:inherit;outline:none;min-height:56px}
 
-/* l'outil ouvert : en plein écran au-dessus du bureau (les vraies fenêtres viendront à l'étape 2) */
-.outil-plein{position:absolute;inset:0 0 var(--barre) 0;z-index:20;display:flex;flex-direction:column;background:rgba(250,247,242,.93);backdrop-filter:blur(18px);font-family:'Jakarta',system-ui,sans-serif;font-weight:600;color:var(--encre)}
-.outil-titre{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;background:linear-gradient(var(--accent-pale),#fff);border-bottom:1px solid var(--trait);font-family:'Nunito',sans-serif}
-.outil-titre b{font-size:var(--t-l);font-weight:800;flex:1;color:var(--encre-bureau)}
-.outil-fermer{height:40px;padding:0 16px;border-radius:var(--r-m);background:#fff;box-shadow:inset 0 0 0 1px var(--trait);font-weight:800;font-size:var(--t-m);display:flex;align-items:center;gap:6px}
-.outil-fermer:hover{background:#E81123;color:#fff;box-shadow:none}
-.outil-plein .contenu{flex:1;min-height:0;overflow:auto;padding:16px 18px 40px}
+/* les fenêtres (fenetres.js) : barre de titre avec son icône et son nom, Réduire / Agrandir / Fermer écrits sous
+   le symbole, coin pour la taille. « contain:layout » : les voiles d'un outil (position:fixed) restent dans sa fenêtre,
+   comme dans l'ancien plein écran. */
+#fenetres{position:absolute;inset:0 0 var(--barre) 0;z-index:20;pointer-events:none}
+.fen{position:absolute;pointer-events:auto;display:flex;flex-direction:column;overflow:hidden;min-width:380px;min-height:280px;border-radius:var(--r-m);background:#FFFBF5;box-shadow:0 30px 70px rgba(51,40,30,.38);border:1px solid rgba(0,0,0,.08);contain:layout;font-family:'Jakarta',system-ui,sans-serif;font-weight:600;color:var(--encre)}
+.fen:not(.active){box-shadow:0 14px 36px rgba(51,40,30,.22)}
+.fen.max{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0;border:0}
+.fen.cache{display:none}
+.fen.ouvre{animation:fen-ouvre .22s var(--courbe)}
+@keyframes fen-ouvre{from{opacity:0;transform:scale(.92) translateY(16px)}to{opacity:1;transform:none}}
+.fen-titre{height:54px;flex:none;display:flex;align-items:center;gap:10px;padding-left:14px;background:linear-gradient(var(--accent-pale),#fff);border-bottom:1px solid var(--ligne);touch-action:none;user-select:none;font-family:'Nunito',sans-serif;color:var(--encre-bureau)}
+.fen:not(.active) .fen-titre{background:#F6F1EA;color:var(--douce)}
+.fen-titre b{font-size:var(--t-l);font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fen-titre .icd,.fen-titre .ic-carre{flex:none}
+.fen-ctl{display:flex;height:100%;flex:none}
+.fen-ctl button{width:64px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--encre-bureau);line-height:1}
+.fen-ctl button small{font-size:11px;font-weight:800;color:var(--douce)}
+.fen-ctl button:hover{background:rgba(0,0,0,.07)}
+.fen-ctl button.x:hover{background:#E81123;color:#fff}.fen-ctl button.x:hover small{color:#fff}
+.fen-ctl button[disabled]{opacity:.3;pointer-events:none}
+.fen .contenu{flex:1;min-height:0;overflow:auto;padding:16px 18px 40px}
+.fen .contenu.sans-marge{padding:0;display:flex}
+.poignee{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,rgba(51,61,80,.28) 55%,rgba(51,61,80,.28) 62%,transparent 62%,transparent 72%,rgba(51,61,80,.28) 72%,rgba(51,61,80,.28) 79%,transparent 79%)}
+/* une fenêtre garée (au niveau 3, derrière une autre appli) : son aperçu figé, un clic la fait revenir */
+.fen .contenu.garee{padding:0;overflow:hidden;cursor:pointer}
+.fen .apercu{padding:16px 18px 40px;pointer-events:none;filter:saturate(.85)}
+.fen .apercu.site-apercu{padding:0;height:100%;background:#fff}
+.fen .apercu.site-apercu img{width:100%;height:auto;display:block}
+.reprendre-fen{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--encre-bureau);color:#fff;font:800 var(--t-m) 'Nunito',sans-serif;padding:10px 18px;border-radius:var(--r-rond);box-shadow:0 8px 20px rgba(0,0,0,.25);display:flex;gap:8px;white-space:nowrap;opacity:0;transition:opacity var(--duree)}
+.reprendre-fen span{opacity:.75}
+.fen:hover .reprendre-fen{opacity:1}
+
+/* le site web : #site prend la place de sa fenêtre quand elle est au premier plan */
+#site.fen-site{right:auto;bottom:auto;border-radius:var(--r-m);box-shadow:0 30px 70px rgba(51,40,30,.38);font-family:'Jakarta',system-ui,sans-serif}
+#site.fen-site.max{border-radius:0}
+#site.fen-site.cache-fen{visibility:hidden}
+#site .fen-titre{--accent-pale:#E4EEFA;--ligne:#E5E1DA;--encre-bureau:#333D50}
+
+/* l'explorateur de fichiers (explorateur.js), comme celui de Windows */
+.explo{display:flex;flex:1;min-height:100%;width:100%;font-family:'Nunito',sans-serif;font-weight:700;color:var(--encre-bureau)}
+.explo nav{width:218px;flex:none;background:#F7F1E8;padding:12px 8px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--ligne)}
+.explo nav button{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;font-size:var(--t-m);text-align:left}
+.explo nav button span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.explo nav button:hover{background:#EFE6D8}
+.explo nav button.on{background:#fff;box-shadow:0 1px 4px rgba(51,40,30,.1);font-weight:800}
+.explo nav small{color:var(--douce);font-size:var(--t-s)}
+.explo-cote{flex:1;min-width:0;padding:14px 18px 24px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.explo-adresse{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--ligne);border-radius:12px;padding:6px 12px;font-size:var(--t-m);flex:none}
+.explo-adresse .fil{color:var(--douce)}
+.explo-adresse button{width:30px;height:30px;border-radius:8px;font-size:22px;line-height:1;margin-left:-4px;background:var(--ivoire)}
+.explo-adresse button:hover{background:var(--ligne)}
+.explo-outils{display:flex;gap:8px;flex-wrap:wrap;flex:none}
+.explo-info{margin:0;color:var(--douce)}
+.explo-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.fic{background:#fff;border-radius:16px;box-shadow:0 2px 10px rgba(51,40,30,.1);padding:8px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:var(--t-m);text-align:center;transition:transform var(--duree)}
+.fic:hover{transform:translateY(-3px)}
+.fic img,.fic video,.fic .vign{width:100%;height:104px;object-fit:contain;background:var(--ivoire);border-radius:12px;display:grid;place-items:center}
+.fic b{line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fic small{color:var(--douce);font-size:var(--t-s)}
+.fic .act{display:flex;gap:6px;margin-top:4px}
+.fic .act button{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-s);font-weight:800;background:#F1E8DC;border-radius:10px;padding:6px 11px}
+.fic .act button:hover{background:#E8DCCB}
+.explo-vide{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;color:var(--douce);padding:30px 10px;line-height:1.4}
+.explo-vide b{color:var(--encre-bureau);font-size:var(--t-l)}
+.explo-voir{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
+.explo-media{flex:1;min-height:240px;display:grid;place-items:center;background:var(--ivoire);border-radius:var(--r-l);padding:12px}
+.explo-media img,.explo-media video{max-width:100%;max-height:calc(100vh - 330px);object-fit:contain;border-radius:var(--r-s);box-shadow:0 6px 20px rgba(51,40,30,.15)}
+.explo-son{display:flex;flex-direction:column;align-items:center;gap:12px}
 
 /* barre des tâches */
 .taches{position:absolute;left:0;right:0;bottom:0;height:var(--barre);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:0 12px;z-index:50;border-radius:0;border-width:1px 0 0}
@@ -686,7 +747,9 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 .tb{width:62px;height:62px;border-radius:var(--r-l);display:grid;place-items:center;position:relative;transition:background var(--duree)}
 .tb:hover{background:rgba(255,255,255,.7)}
 .tb.ouvert:after{content:"";position:absolute;bottom:3px;left:50%;width:22px;height:5px;margin-left:-11px;border-radius:3px;background:var(--c,var(--accent))}
-.tb.actif{background:rgba(255,255,255,.85)}
+.tb.actif{background:rgba(255,255,255,.85);box-shadow:inset 0 0 0 1px rgba(51,40,30,.08)}
+.tb.ouvert.actif:after{width:30px;margin-left:-15px}
+.tb.reduite:after{opacity:.55;width:10px;margin-left:-5px}
 .tb-sep{width:2px;height:34px;background:rgba(30,42,74,.12);margin:0 4px}
 #demarrer{color:#fff;background:var(--accent);background-image:linear-gradient(rgba(255,255,255,.22),rgba(0,0,0,.08));box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
 #demarrer:hover{filter:brightness(1.08)}
@@ -696,7 +759,11 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 .tb:hover .bulle-tb{opacity:1}
 .taches-zone{justify-self:end;display:flex;align-items:center;gap:8px;min-width:0}
 .heure-barre .court{display:none}
-@media (max-width:1180px){.heure-barre .long{display:none}.heure-barre .court{display:block}.tb{width:56px;height:56px}.btn-fini-barre{padding:0 14px}}
+/* Écran moins large : date courte sous 1400 px, heure seule sous 1100 px (1024×768) ; « J'ai fini » et les icônes
+   rétrécissent sous 1200 px, pour que rien ne chevauche les applis épinglées et les fenêtres ouvertes. */
+@media (max-width:1400px){.heure-barre .long{display:none}.heure-barre .court{display:block}}
+@media (max-width:1200px){.tb{width:54px;height:54px}.tb .icd{width:40px;height:40px}.btn-fini-barre{height:42px;padding:0 12px;font-size:var(--t-s);gap:6px}.btn-fini-barre .li{width:16px;height:16px}.taches{gap:6px;padding:0 8px}.taches-zone{gap:4px}.taches-compa{padding-right:8px}.tc-texte b{font-size:var(--t-m)}}
+@media (max-width:1100px){.heure-barre .court,.heure-barre .long{display:none}.tb{width:50px;height:50px}.tb .icd{width:36px;height:36px}.taches-centre{gap:2px}.tb-sep{margin:0 2px}.taches-compa .jauge{width:44px}}
 .heure-barre{text-align:right;font-size:var(--t-l);line-height:1.15;padding:0 6px;font-weight:800}
 .heure-barre small{display:block;font-size:var(--t-s);color:var(--douce);font-weight:700}
 .btn-fini-barre{height:52px;padding:0 18px;border-radius:var(--r-l);background:var(--encre-bureau);color:#fff;display:flex;align-items:center;gap:8px;font-weight:800}
@@ -798,9 +865,10 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 .perso .nom-compa{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;font-weight:700}
 .perso .nom-compa .champ{max-width:260px}
 body.menu-flocon .bulle-compa{display:none}
-.vide-corbeille{align-items:center;text-align:center}
 
 /* le site ouvert : au-dessus du bureau, la barre des tâches reste visible ; caché quand le menu est ouvert */
 body:has(.bureau-flocon) #site{left:0;right:0;top:0;bottom:76px;border-radius:0}
+body:has(.bureau-flocon) #site.fen-site{right:auto;bottom:auto;border-radius:var(--r-m)}
+body:has(.bureau-flocon) #site.fen-site.max{border-radius:0}
 body.menu-flocon #site{visibility:hidden}
 @media (max-width:900px){.tc-texte{display:none}.heure-barre{display:none}.menu .apps{grid-template-columns:repeat(3,1fr)}.mdroite{display:none}}

@@ -661,6 +661,82 @@ poser('livresAudio', () => listerRecursif(dossiers().livresAudio, EXT_SON, 400))
 poser('creations', () => listerRecursif(dossiers().creations, /\.(jpe?g|png|gif|webp|bmp|mp4|webm|m4v|mov|mp3|m4a|ogg|wav)$/i, 300).map((f) => Object.assign(f, { type: EXT_IMG.test(f.chemin) ? 'image' : EXT_VID.test(f.chemin) ? 'video' : 'son' })));
 poser('films', () => listerRecursif(dossiers().films, EXT_VID, 200));
 poser('importerPhotos', () => importerPhotos());
+
+// ---------- La corbeille de l'enfant ----------
+// « Mettre à la corbeille » DÉPLACE le fichier (jamais de suppression) dans AppData\Roaming\Flocon\Corbeille\<id>\,
+// et note d'où il vient dans corbeille.json ; « Remettre » le ramène à sa place d'origine (« (2) » si le nom est pris).
+// L'enfant ne peut rien supprimer définitivement. Seuls ses dossiers à elle sont acceptés, chemins vérifiés ici.
+const DOSSIER_CORBEILLE = path.join(DOSSIER_PROFIL, 'Corbeille');
+const INDEX_CORBEILLE = path.join(DOSSIER_CORBEILLE, 'corbeille.json');
+const ORIGINES_CORBEILLE = ['creations', 'bd', 'textes', 'histoires', 'cubes', 'animations'];
+const EXT_CREATIONS = /\.(jpe?g|png|gif|webp|bmp|mp4|webm|m4v|mov|mp3|m4a|ogg|wav|pdf|mid|midi)$/i;
+const dedans = (base, p) => { const b = path.resolve(base), c = path.resolve(p); return c !== b && c.startsWith(b + path.sep); };
+function lireCorbeille() { const l = lireJson(INDEX_CORBEILLE, []); return Array.isArray(l) ? l : []; }
+// Déplacer un fichier ou un dossier ; d'un disque à l'autre, copier puis retirer l'original.
+function deplacer(de, vers) {
+  fs.mkdirSync(path.dirname(vers), { recursive: true });
+  try { fs.renameSync(de, vers); } catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+    fs.cpSync(de, vers, { recursive: true, errorOnExist: true }); fs.rmSync(de, { recursive: true, force: true });
+  }
+}
+// L'élément à jeter : son chemin, vérifié, et le chemin relatif à son dossier d'origine.
+function aJeter(origine, ref) {
+  if (!ORIGINES_CORBEILLE.includes(origine)) throw new Error('dossier refusé');
+  const base = dossiers()[origine];
+  let p;
+  if (origine === 'creations') p = path.resolve(String(ref || ''));
+  else if (origine === 'animations') p = dossierAnim(ref);
+  else { if (!/^[^\\/]{1,120}\.json$/.test(String(ref || ''))) throw new Error('fichier refusé'); p = path.join(base, path.basename(String(ref))); }
+  if (!dedans(base, p)) throw new Error('hors de ses dossiers');
+  const st = fs.lstatSync(p);
+  if (st.isSymbolicLink()) throw new Error('lien refusé');
+  if (origine === 'animations' ? !st.isDirectory() : !st.isFile()) throw new Error('élément refusé');
+  if (origine === 'creations' && !EXT_CREATIONS.test(p)) throw new Error('type refusé');
+  return { base, p, rel: path.relative(base, p) };
+}
+poser('corbeilleMettre', (origine, ref, titre) => {
+  const { p, rel } = aJeter(String(origine), ref);
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const d = path.join(DOSSIER_CORBEILLE, id);
+  const elements = [path.basename(p)];
+  deplacer(p, path.join(d, path.basename(p)));
+  // Un texte du cahier part avec son document Word (même nom), s'il existe.
+  const docx = p.replace(/\.json$/, '.docx');
+  if (origine === 'textes' && fs.existsSync(docx)) { try { deplacer(docx, path.join(d, path.basename(docx))); elements.push(path.basename(docx)); } catch (e) { /* le texte suffit */ } }
+  const l = lireCorbeille();
+  l.unshift({ id, origine, rel, elements, titre: String(titre || path.basename(p)).slice(0, 120), le: new Date().toISOString() });
+  ecrireJson(INDEX_CORBEILLE, l);
+  return { ok: true, id };
+});
+poser('corbeilleListe', () => lireCorbeille().filter((x) => x && /^[a-z0-9]{6,30}$/.test(x.id) && fs.existsSync(path.join(DOSSIER_CORBEILLE, x.id))).map((x) => {
+  const f = path.join(DOSSIER_CORBEILLE, x.id, (x.elements || [])[0] || '');
+  const anim = x.origine === 'animations' ? lireJson(path.join(f, 'film.json'), null) : null;
+  const vign = anim && (anim.images || [])[0] ? path.join(f, anim.images[0]) : (EXT_IMG.test(f) ? f : '');
+  return { id: x.id, origine: x.origine, titre: x.titre, le: x.le, url: vign ? versUrl(vign) : '', video: EXT_VID.test(f) ? versUrl(f) : '' };
+}));
+poser('corbeilleRemettre', (id) => {
+  if (!/^[a-z0-9]{6,30}$/.test(String(id || ''))) return { ok: false };
+  const l = lireCorbeille(); const x = l.find((e) => e && e.id === id);
+  if (!x || !ORIGINES_CORBEILLE.includes(x.origine)) return { ok: false };
+  const base = dossiers()[x.origine]; const d = path.join(DOSSIER_CORBEILLE, id);
+  const cible0 = path.join(base, String(x.rel || ''));
+  if (!dedans(base, cible0)) return { ok: false };
+  // Le nom est pris (elle a refait un dessin du même nom) : « Mon dessin (2).png ».
+  const ext = x.origine === 'animations' ? '' : path.extname(cible0);
+  let cible = cible0;
+  for (let i = 2; fs.existsSync(cible); i++) cible = x.origine === 'animations' ? path.join(base, `${path.basename(cible0)}-${i}`) : cible0.slice(0, cible0.length - ext.length) + ` (${i})` + ext;
+  const elements = Array.isArray(x.elements) ? x.elements : [];
+  elements.forEach((nom, i) => {
+    const de = path.join(d, path.basename(nom));
+    if (!fs.existsSync(de)) return;
+    const vers = i === 0 ? cible : cible.slice(0, cible.length - ext.length) + path.extname(nom);
+    if (!fs.existsSync(vers)) deplacer(de, vers);
+  });
+  try { fs.rmdirSync(d); } catch (e) { /* pas vide : rien n'est jamais effacé */ }
+  ecrireJson(INDEX_CORBEILLE, l.filter((e) => e !== x));
+  return { ok: true, nom: path.basename(cible) };
+});
 poser('casque', () => ({ dossier: dossierCasque() }));
 poser('copierCasque', (chemins) => {
   const d = dossierCasque(); if (!d) return { ok: false };

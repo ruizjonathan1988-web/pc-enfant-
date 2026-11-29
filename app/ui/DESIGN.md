@@ -63,15 +63,38 @@ Depuis la version « vrai bureau », Flocon ressemble à Windows 11, en plus gra
 - `.taches` (barre des tâches en grille : compagnon à gauche, `.taches-centre` au milieu, `.taches-zone` à droite), `.tb`.
 - `.menu` (menu Flocon : `.mcote`, `.mcentre`, `.mdroite`) et `.menu.compact` (niveau 3, comme le menu Démarrer).
 - `.menu .app` : grande carte d'appli (le premier résultat d'une recherche a `.premier`).
-- `.outil-plein` + `.outil-titre` + `.outil-fermer` : l'outil ouvert au-dessus du bureau (étape 1, avant les vraies fenêtres).
+- `#fenetres` > `.fen` (`.max`, `.active`, `.cache` = réduite, `.ouvre`) + `.fen-titre` (`[data-barre]`) + `.fen-ctl`
+  (Réduire / Agrandir / Fermer, le mot écrit sous le symbole) + `.contenu` + `.poignee` (coin pour la taille) :
+  les fenêtres (`fenetres.js`). `.contenu.garee` + `.apercu` + `.reprendre-fen` : fenêtre laissée derrière (aperçu figé).
+- `#site.fen-site` : le site web est une fenêtre ; `#site` (la webview, jamais recréée) est posé à sa place quand
+  elle est au premier plan, sinon un aperçu (capture) la remplace.
+- `.explo` (`nav`, `.explo-adresse`, `.explo-grille` > `.fic`, `.explo-voir`, `.explo-vide`) : l'explorateur
+  « Mes dessins » et la corbeille (`explorateur.js`).
 - `.reprendre`, `.postit`, `.auto` (autocollant), `.bulle-compa`.
+
+### Les fenêtres (`fenetres.js`)
+
+- **Règles du permis** : niveau 1, une seule fenêtre, toujours agrandie (pas de déplacement ni de taille : le compagnon
+  le dit doucement) ; niveau 2, une seule fenêtre à la fois, déplaçable et redimensionnable (en ouvrir une autre range
+  la précédente dans la barre, rien n'est perdu) ; niveau 3 et plus, plusieurs fenêtres.
+- **Un seul outil vivant** (`S.vue`) : un outil laissé derrière ou réduit est « garé ». Les outils de `OUTILS_EN_PAUSE`
+  gardent leur `S.vue` (repris tel quel) ; les autres (Mes mains, clavier, révisions, école) passent par leur propre
+  retour (qui enregistre) et sont rouverts au même document.
+- **Caméra et micro** ne tournent jamais dans une fenêtre réduite ou derrière : coupés en la rangeant. Le studio de
+  film rallume sa caméra en revenant ; les autres attendent qu'elle reclique sur « Photo ».
+- **Plein écran supposé** (`OUTILS_EN_GRAND` : film, 3D, BD, coloriages, quadrillage, histoires, mains, clavier,
+  école) : ils s'ouvrent agrandis d'office ; elle peut les réduire en fenêtre si elle veut.
+- L'explorateur et le site sont des fenêtres vivantes à part : elles restent ouvertes à côté d'un outil.
+- **Corbeille** : « Mettre à la corbeille » déplace le fichier dans `AppData\Roaming\Flocon\Corbeille\<id>` (main.js,
+  chemins vérifiés), « Remettre » le ramène à sa place. Rien ne s'efface définitivement depuis la session de l'enfant.
 
 ### Crochets utilisés par le robot (ne pas renommer)
 
 `#demarrer`, `#loupe`, `#menu`, `#menu.compact`, `#q`, `#m-titre`, `#m-apps`, `#m-tous`, `#m-compa`, `#pied`,
 `#bureau-zone`, `#bureau-icones`, `#bureau-droite`, `#ecran-bureau`, `#taches-centre`, `.bureau-flocon`,
 `[data-a="menuCat"]`, `[data-a="tuile"][data-k]` (+ `.n`), `[data-ico]`, `[data-ouvrir]`, `[data-deplacer]`, `.case-libre`,
-`[data-ctx]`, `[data-a="fermerOutil"]`, `[data-a="jaiFini"]`, `[data-a="bComp|bFond|bTeinte|bTaille|bAuto"]`,
+`[data-ctx]`, `[data-a="fermerOutil"]` (aussi le Fermer de chaque fenêtre, avec `data-id`), `.fen[data-k]`, `.fen[data-type="explo"]`,
+`[data-a="fenReduire|fenAgrandir"]`, `.poignee`, `.contenu.garee`, `[data-a="exploLieu|exploOuvrir|exploJeter|exploRemettre|exploRetour"]`, `.explo-adresse`, `[data-a="jaiFini"]`, `[data-a="bComp|bFond|bTeinte|bTaille|bAuto"]`,
 `[data-in="nomCompaBureau"]`, `.bulle-compa`, `.chut`.
 
 ### Recherche

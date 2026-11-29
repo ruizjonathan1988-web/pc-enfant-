@@ -70,6 +70,19 @@ async function tuile(texte) {
 // « J'ai fini » : dans la barre des tâches au niveau 1, sinon dans le menu Flocon.
 async function jaiFini() { if (!(await page.locator('[data-a="jaiFini"]:visible').count())) await ouvrirMenuFlocon(); await clic('[data-a="jaiFini"]:visible'); }
 const profil = () => lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json'));
+// Les fenêtres du bureau : celle d'un outil (data-k="interne:agenda"), l'explorateur (data-type="explo").
+const fen = (k) => k === 'explo' ? '.fen[data-type="explo"]' : `.fen[data-k="${k}"]`;
+async function fermerFenetre(k) { await clic(`${fen(k)} .fen-ctl [data-a="fermerOutil"]`); await page.waitForSelector(fen(k), { state: 'detached' }); }
+const fenetresVisibles = () => page.locator('.fen:not(.cache)').count();
+// Ce que le compagnon vient de dire (même s'il se tait : S.bulle est rempli quand même).
+const bulle = (texte) => page.waitForFunction((t) => String(S.bulle || '').includes(t), texte, { timeout: 10000 });
+const CORBEILLE = path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'Corbeille');
+// Glisser à la souris (barre de titre, coin de la fenêtre).
+async function glisser(sel, dx, dy, ox, oy) {
+  const b = await page.locator(sel).first().boundingBox();
+  const x = b.x + (ox === undefined ? 30 : ox), y = b.y + (oy === undefined ? b.height / 2 : oy);
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 10 }); await page.mouse.up(); await pause(200);
+}
 // Mode découverte : les options avancées sont repliées derrière « Plus d'outils » ; le robot l'ouvre avant de s'en servir.
 const plusOutils = async (cle) => { const b = page.locator(`[data-a="outilsPlus"][data-k="${cle}"]`).first(); await b.waitFor(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); await page.waitForSelector(`[data-a="outilsPlus"][data-k="${cle}"][aria-expanded="true"]`); };
 async function rubrique(texte) {
@@ -334,7 +347,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     const z = await page.locator('#aujourdhui').boundingBox(); assert.ok(z.height < 80, 'une seule ligne compacte (' + z.height + ' px)');
     await clic('#aujourdhui [data-a="aujIdee"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'idee'); await clic('[data-a="fermerVue"]');
     await page.evaluate(() => ouvrirMenu('tout'));
-    await clic('#aujourdhui [data-a="aujGalerie"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'galerie'); await clic('[data-a="fermerVue"]');
+    await clic('#aujourdhui [data-a="aujGalerie"]'); await page.waitForSelector('.fen[data-type="explo"] .explo .fic'); await fermerFenetre('explo');
     await page.evaluate(() => ouvrirMenu('creer'));
     assert.strictEqual(await page.locator('#aujourdhui').count(), 0, 'seulement dans « Tout », la première catégorie du menu');
     // Une carte due aujourd'hui : « Des cartes à revoir »
@@ -445,6 +458,89 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('[data-in="texteCorps"]');
     await clic('[data-a="fermerOutil"]'); await page.waitForFunction(() => !S.vue);
   });
+  // ---------- Les fenêtres et l'explorateur (niveau 1) ----------
+  await etape('Fenêtres (niveau 1) : toujours en grand, ni déplacée ni agrandie, réduire, restaurer, fermer', async () => {
+    await rubrique('Mes outils'); await tuile('Mon agenda');
+    await page.waitForSelector(fen('interne:agenda') + '.max.active');
+    assert.strictEqual(await page.locator(fen('interne:agenda') + ' .poignee').count(), 0, 'pas de coin pour la taille au niveau 1');
+    assert.ok(await page.locator(fen('interne:agenda') + ' [data-a="fenAgrandir"]').isDisabled(), '« Agrandir » grisé au niveau 1');
+    assert.ok((await page.textContent(fen('interne:agenda') + ' .fen-ctl')).includes('Réduire'), 'le mot écrit sous le symbole');
+    await page.waitForFunction((sel) => { const el = document.querySelector(sel); return el && !el.getAnimations().length; }, fen('interne:agenda')); const avant = await page.locator(fen('interne:agenda')).boundingBox();
+    await glisser(fen('interne:agenda') + ' .fen-titre b', 160, 90);
+    await bulle('Au niveau 1, les fenêtres restent en grand');
+    assert.deepStrictEqual(await page.locator(fen('interne:agenda')).boundingBox(), avant, 'elle n’a pas bougé');
+    await clic(fen('interne:agenda') + ' [data-a="fenReduire"]');
+    await page.waitForSelector(fen('interne:agenda') + '.cache', { state: 'attached' });
+    await page.waitForSelector('#taches-centre .tb.ouvert[data-k="interne:agenda"]:not(.actif)');
+    await clic('#taches-centre [data-k="interne:agenda"]'); await page.waitForSelector(fen('interne:agenda') + '.active:not(.cache)');
+    assert.ok(await page.evaluate(() => S.vue && S.vue.ref === 'agenda'), 'l’agenda est revenu');
+    await page.waitForSelector('#taches-centre .tb.ouvert.actif[data-k="interne:agenda"]');
+    await clic('#taches-centre [data-k="interne:agenda"]'); await page.waitForSelector(fen('interne:agenda') + '.cache', { state: 'attached' }); // l'icône de la fenêtre active la réduit
+    await clic('#taches-centre [data-k="interne:agenda"]'); await page.waitForSelector(fen('interne:agenda') + ':not(.cache)');
+    // Une autre appli au niveau 1 : une seule fenêtre, toujours en grand.
+    await rubrique('Mes lectures'); await tuile('Mon carnet de lecture');
+    await page.waitForSelector(fen('interne:carnetLecture') + '.max');
+    assert.strictEqual(await page.locator('.fen').count(), 1, 'une seule fenêtre au niveau 1');
+    await fermerFenetre('interne:carnetLecture'); await page.waitForFunction(() => !S.vue);
+    assert.strictEqual(await page.locator('#taches-centre .tb.ouvert').count(), 0, 'plus rien d’ouvert dans la barre');
+  });
+  await etape('Mon film : réduire la fenêtre éteint la caméra, la rouvrir la rallume', async () => {
+    await rubrique('Je crée'); await tuile('Mon film');
+    await page.fill('[data-in="filmTitre"]', 'Caméra rangée'); await clic('[data-a="filmNouveau"]');
+    await page.waitForFunction(() => FILM.flux && document.getElementById('anim-video').readyState >= 2, null, { timeout: 15000 });
+    await clic(fen('interne:animation') + ' [data-a="fenReduire"]');
+    await page.waitForFunction(() => !FILM.flux && !document.getElementById('anim-video'));
+    await bulle('éteint la caméra');
+    await clic('#taches-centre [data-k="interne:animation"]');
+    await page.waitForFunction(() => FILM.flux && FILM.p && FILM.p.titre === 'Caméra rangée' && document.getElementById('anim-video').readyState >= 2, null, { timeout: 15000 });
+    await fermerFenetre('interne:animation'); await page.waitForFunction(() => !S.vue && !FILM.flux);
+  });
+  await etape('Explorateur : ses dossiers, « Testine › Mes dessins », du plus récent au plus ancien, ouvrir', async () => {
+    const image = async (nom) => page.evaluate(async (nom) => { const c = document.createElement('canvas'); c.width = 160; c.height = 120; const x = c.getContext('2d'); x.fillStyle = '#E0457B'; x.fillRect(20, 20, 90, 70); const b = await new Promise((ok) => c.toBlob(ok)); return F.creationPhoto(nom, new Uint8Array(await b.arrayBuffer()), 'png'); }, nom);
+    await image('Explo ancien'); await pause(1200); await image('Explo récent');
+    await page.dblclick('[data-ico="dessins"]');
+    await page.waitForSelector(fen('explo') + ' .fic');
+    assert.strictEqual((await page.textContent(fen('explo') + ' .explo-adresse')).replace(/\s+/g, ' ').trim(), 'Testine › Mes dessins');
+    const dossiers = await page.$$eval(fen('explo') + ' nav [data-a="exploLieu"]', (l) => l.map((b) => b.dataset.d));
+    for (const d of ['dessins', 'bd', 'films', 'textes', 'corbeille']) assert.ok(dossiers.includes(d), 'dossier ' + d + ' : ' + dossiers.join(', '));
+    const titres = await page.$$eval(fen('explo') + ' .fic b', (l) => l.map((x) => x.textContent));
+    assert.ok(titres.indexOf('Explo récent') >= 0 && titres.indexOf('Explo récent') < titres.indexOf('Explo ancien'), 'le plus récent d’abord : ' + titres.join(', '));
+    await clic(fen('explo') + ' .fic:has-text("Explo récent") [data-a="exploOuvrir"]'); await page.waitForSelector(fen('explo') + ' .explo-media img');
+    await clic(fen('explo') + ' [data-a="exploRetour"]'); await page.waitForSelector(fen('explo') + ' .fic');
+    // Un texte s'ouvre dans son outil (au niveau 1, à la place de l'explorateur).
+    await clic(fen('explo') + ' [data-a="exploLieu"][data-d="textes"]');
+    await clic(fen('explo') + ' .fic:has-text("Le renard des neiges") [data-a="exploOuvrir"]');
+    await page.waitForFunction(() => S.vue && S.vue.ref === 'cahier' && S.vue.fichier); await page.waitForSelector('[data-in="texteCorps"]');
+    assert.strictEqual(await page.locator(fen('explo')).count(), 0, 'une seule fenêtre au niveau 1');
+    await fermerFenetre('interne:cahier'); await page.waitForFunction(() => !S.vue);
+  });
+  await etape('Corbeille : mettre à la corbeille déplace le fichier, « Remettre » le ramène, sur le disque', async () => {
+    const f = path.join(docs('Mes créations'), 'Explo ancien.png');
+    assert.ok(fs.existsSync(f), 'le dessin est dans Mes créations');
+    await page.dblclick('[data-ico="dessins"]'); await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo ancien")');
+    await clic(fen('explo') + ' .fic:has-text("Explo ancien") [data-a="exploJeter"]');
+    await bulle('Il est dans la corbeille');
+    assert.ok(!fs.existsSync(f), 'plus dans Mes créations');
+    const index = lire(path.join(CORBEILLE, 'corbeille.json')); const x = index.find((e) => e.titre === 'Explo ancien');
+    assert.ok(x && fs.existsSync(path.join(CORBEILLE, x.id, 'Explo ancien.png')), 'déplacé dans sa corbeille, pas effacé');
+    assert.strictEqual(x.origine, 'creations');
+    assert.strictEqual(await page.locator(fen('explo') + ' [data-a="viderCorbeille"]').count(), 0, 'pas de « Vider la corbeille » pour elle');
+    await fermerFenetre('explo');
+    // L'icône Corbeille du bureau ouvre l'explorateur sur la corbeille.
+    await page.dblclick('[data-ico="corbeille"]'); await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo ancien") [data-a="exploRemettre"]');
+    assert.ok((await page.textContent(fen('explo') + ' .fen-titre')).includes('Corbeille'));
+    await clic(fen('explo') + ' .fic:has-text("Explo ancien") [data-a="exploRemettre"]');
+    await bulle('Remis à sa place');
+    assert.ok(fs.existsSync(f), 'revenu dans Mes créations');
+    assert.ok(!fs.existsSync(path.join(CORBEILLE, x.id, 'Explo ancien.png')), 'plus dans la corbeille');
+    assert.ok(!lire(path.join(CORBEILLE, 'corbeille.json')).some((e) => e.id === x.id), 'retiré de la liste de la corbeille');
+    // Hors de ses dossiers : refusé par Flocon (main.js), quoi qu'on lui envoie.
+    const dehors = path.join(os.tmpdir(), 'flocon-hors-de-ses-dossiers.png'); fs.writeFileSync(dehors, 'x');
+    const refus = await page.evaluate(async (dehors) => [await F.corbeilleMettre('creations', dehors), await F.corbeilleMettre('creations', dehors.replace(/[^\\]+$/, '') + '..\\' + 'x.png'), await F.corbeilleMettre('bd', '..\\..\\profil.json'), await F.corbeilleMettre('systeme', 'x'), await F.corbeilleRemettre('../../x')], dehors);
+    assert.ok(refus.every((r) => !r || !r.ok), 'chemins refusés : ' + JSON.stringify(refus));
+    assert.ok(fs.existsSync(dehors), 'rien n’a bougé hors de ses dossiers'); fs.unlinkSync(dehors);
+    await fermerFenetre('explo');
+  });
   // ---------- Mon studio de films ----------
   const dossierFilm = () => { const d = path.join(os.homedir(), 'Documents', 'Mes animations'); return path.join(d, fs.readdirSync(d).find((x) => fs.existsSync(path.join(d, x, 'film.json')))); };
   const nbImages = () => page.evaluate(() => FILM.p.images.length);
@@ -510,9 +606,9 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(nomF, 'vidéo dans Mes créations : ' + fs.readdirSync(docs('Mes créations')).join(', '));
     const f = path.join(docs('Mes créations'), nomF);
     assert.ok(fs.statSync(f).size > 20000, 'vidéo non vide (' + nomF + ')');
-    await clic('[data-a="filmGalerie"]'); await page.waitForSelector('.galerie video');
+    await clic('[data-a="filmGalerie"]'); await page.waitForSelector('.fen[data-type="explo"] .explo video');
     assert.ok(await page.evaluate(() => !FILM.flux), 'caméra éteinte en quittant le studio');
-    await clic('[data-a="fermerVue"]');
+    await fermerFenetre('explo');
   });
   // ---------- Mes mains ----------
   await etape('Mes mains : ce que j’ai à la maison filtre les défis', async () => {
@@ -1038,6 +1134,43 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json')).badgeEcrans, 'badge enregistré');
     await clic('[data-a="fermerVue"]');
   });
+  // ---------- Niveau 2 : une fenêtre à la fois, qu'on déplace (validé par l'adulte, comme en vrai) ----------
+  await etape('Niveau 2 : une fenêtre à la fois, qu’elle déplace, agrandit et redimensionne', async () => {
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
+    await page.waitForSelector('[data-in="pJetons"]'); await clic('[data-a="pNiveau"][data-n="2"]'); await clic('[data-a="pEnregistrer"]');
+    tic(); assert.strictEqual(enfant('Test').niveau, 2);
+    await page.waitForFunction(() => niveau() === 2, null, { timeout: 25000 });
+    await fermerFenetre('bureau:perso');
+    const geo = (k) => page.evaluate((k) => { const f = fenDeCle(k); return { x: f.x, y: f.y, w: f.w, h: f.h, max: !!f.max }; }, k);
+    await rubrique('Mes outils'); await tuile('Mon agenda');
+    await page.waitForSelector(fen('interne:agenda') + ':not(.max) .poignee');
+    await page.fill('[data-in="evTitre"]', 'Judo');
+    const a0 = await geo('interne:agenda');
+    await glisser(fen('interne:agenda') + ' .poignee', -160, -100, 12, 12);
+    const a1 = await geo('interne:agenda');
+    assert.ok(a1.w < a0.w && a1.h < a0.h, 'plus petite par le coin : ' + JSON.stringify([a0, a1]));
+    await glisser(fen('interne:agenda') + ' .fen-titre b', 120, 70);
+    const a2 = await geo('interne:agenda');
+    assert.ok(Math.abs(a2.x - a1.x - 120) <= 2 && Math.abs(a2.y - a1.y - 70) <= 2, 'déplacée par sa barre de titre : ' + JSON.stringify([a1, a2]));
+    const b2 = await page.locator(fen('interne:agenda')).boundingBox();
+    assert.ok(Math.abs(b2.x - a2.x) <= 2 && Math.abs(b2.width - a2.w) <= 2, 'à l’écran aussi');
+    await page.dblclick(fen('interne:agenda') + ' .fen-titre b'); await page.waitForSelector(fen('interne:agenda') + '.max');
+    await page.dblclick(fen('interne:agenda') + ' .fen-titre b'); await page.waitForSelector(fen('interne:agenda') + ':not(.max)');
+    assert.deepStrictEqual(await geo('interne:agenda'), a2, 'double-clic : agrandie, puis revenue à sa place');
+    // Une autre appli : l'agenda est rangé dans la barre, rien n'est perdu.
+    await rubrique('Mes lectures'); await tuile('Mon carnet de lecture');
+    await page.waitForSelector(fen('interne:carnetLecture') + '.active');
+    await page.waitForSelector(fen('interne:agenda') + '.cache', { state: 'attached' });
+    assert.strictEqual(await fenetresVisibles(), 1, 'une seule fenêtre à la fois au niveau 2');
+    await bulle('Une fenêtre à la fois');
+    await clic('#taches-centre [data-k="interne:agenda"]'); await page.waitForSelector(fen('interne:agenda') + '.active:not(.cache)');
+    assert.strictEqual(await fenetresVisibles(), 1, 'le carnet est rangé à son tour');
+    assert.deepStrictEqual(await geo('interne:agenda'), a2, 'revenue à sa place');
+    assert.strictEqual(await page.inputValue('[data-in="evTitre"]'), 'Judo', 'ce qu’elle avait écrit est encore là');
+    await fermerFenetre('interne:agenda');
+    await clic('#taches-centre [data-k="interne:carnetLecture"]'); await fermerFenetre('interne:carnetLecture');
+    await page.waitForFunction(() => !S.vue);
+  });
   await etape('Espace parent : mauvais code refusé', async () => {
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]');
     await code('9999'); await page.waitForSelector('text=Ce n’est pas le bon code');
@@ -1101,6 +1234,25 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.deepStrictEqual(noms, noms.slice().sort((a, b) => a.localeCompare(b, 'fr')), 'ordre alphabétique');
     await page.fill('#q', 'vikipedia'); await page.waitForSelector('#m-apps .app.premier .n:has-text("Vikidia")');
     await page.keyboard.press('Escape'); await page.waitForSelector('#menu', { state: 'detached' });
+  });
+  await etape('Niveau 3 : plusieurs fenêtres en même temps, celle de derrière revient d’un clic', async () => {
+    await tuile('Mon agenda'); await page.waitForSelector(fen('interne:agenda') + '.active');
+    await page.fill('[data-in="evTitre"]', 'Piscine du samedi');
+    await tuile('Mes dessins'); await page.waitForSelector(fen('explo') + '.active .fic');
+    assert.strictEqual(await fenetresVisibles(), 2, 'deux fenêtres ouvertes en même temps');
+    assert.ok(await page.evaluate(() => S.vue && S.vue.ref === 'agenda'), 'l’agenda reste ouvert à côté de l’explorateur');
+    await tuile('Mon carnet de lecture'); await page.waitForSelector(fen('interne:carnetLecture') + '.active');
+    assert.strictEqual(await fenetresVisibles(), 3, 'trois fenêtres');
+    await page.waitForSelector(fen('interne:agenda') + ' .contenu.garee'); // l'agenda attend derrière, figé
+    for (const k of ['interne:agenda', 'bureau:dessins', 'interne:carnetLecture']) await page.waitForSelector(`#taches-centre .tb.ouvert[data-k="${k}"]`);
+    await page.waitForSelector('#taches-centre .tb.actif[data-k="interne:carnetLecture"]');
+    await clic('#taches-centre [data-k="interne:agenda"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'agenda');
+    await page.waitForSelector(fen('interne:agenda') + '.active');
+    assert.strictEqual(await page.inputValue('[data-in="evTitre"]'), 'Piscine du samedi', 'rien n’est perdu');
+    await page.waitForSelector(fen('interne:carnetLecture') + ' .contenu.garee');
+    assert.strictEqual(await fenetresVisibles(), 3, 'les trois sont encore là');
+    await fermerFenetre('interne:agenda'); await fermerFenetre('explo'); await fermerFenetre('interne:carnetLecture');
+    assert.strictEqual(await page.locator('.fen').count(), 0);
   });
   await etape('Espace parent : code faux envoyé en douce, refusé par le gardien', async () => {
     fs.writeFileSync(path.join(BASE, 'boite', 'test', 'parent.json'), JSON.stringify({ pin: '0000', changements: { jetonsSemaine: 40 } }));

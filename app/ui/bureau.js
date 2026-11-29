@@ -1,12 +1,14 @@
 'use strict';
 /* Le bureau de Flocon : un vrai bureau à la Windows 11, à la taille d'une enfant de 8 à 12 ans.
    Fond d'écran, icônes sur une grille, barre des tâches centrée, menu Flocon, compagnon, pense-bêtes.
-   Les outils ne changent pas : chaque icône ou entrée du menu ouvre l'outil existant (S.vue, logiciels, sites).
+   Les outils ne changent pas : chaque icône ou entrée du menu ouvre l'outil existant (S.vue, logiciels, sites),
+   dans une vraie fenêtre (fenetres.js) ; « Mes dessins » et la corbeille ouvrent l'explorateur (explorateur.js).
    Ses choix (compagnon, fond, couleur, autocollants, taille et place des icônes, pense-bêtes) sont gardés
    dans son profil, sous S.profil.bureau, enregistré comme le reste par F.profil. */
 /* global S, D, F, A, SAISIES, $, esc, ic, render, niveau, prenom, resteMinutes, jetonsRestants, ouvrirVue, lancer, tuilesRubrique,
    sauverProfil, dire, toast, palier, tuilesConnues, cleBadge, PALIERS, ENVIES, fermerSite, COMPAGNONS, aujourdhuiHtml, chargerAujourdhui,
-   paletteHtml, vueMascotte */
+   paletteHtml, vueMascotte, fenetresHtml, fenEtat, fenDeCle, fenMontrer, fenReduire, fenFermer, fenActive, fenTrouver, fairePlace, cleFen,
+   infoCle, reouvrir, ouvrirExplorateur, fenExplo, toutReduire, apresRenduFenetres */
 
 const IMG_BUREAU = 'img/bureau/';
 const HAUT_BARRE = 76; // hauteur de la barre des tâches (le fond d'écran s'arrête au-dessus)
@@ -124,17 +126,36 @@ function categoriesMenu() {
   return [CATS_MENU[0]].concat(prio.map((id) => CATS_MENU.find((c) => c[0] === id)), reste);
 }
 
-// Ouvrir une entrée (menu, icône, barre des tâches) : l'outil existant, tel quel.
+// Ouvrir une entrée (menu, icône, barre des tâches) : l'outil existant, tel quel, dans sa fenêtre.
+// Déjà ouverte : on la remet au premier plan. Sinon les règles du permis font de la place (fenetres.js).
+const CLES_EXPLO = ['bureau:dessins', 'interne:galerie', 'bureau:corbeille'];
 async function ouvrirEntree(k) {
   const e = entree(k); if (!e) return;
   fermerMenu(); S.sel = null;
   const t = e.t;
-  if (t.type === 'bureau') {
-    if (t.ref === 'pensebete') { nouveauPostit(); return; }
-    fermerSite(); await ouvrirVue(t.ref === 'dessins' ? 'galerie' : t.ref); return;
-  }
-  if (t.type !== 'site') fermerSite();
+  if (t.type === 'bureau' && t.ref === 'pensebete') { nouveauPostit(); return; }
+  if (CLES_EXPLO.includes(k)) { await ouvrirExplorateurDepuis(k === 'bureau:corbeille' ? 'corbeille' : 'dessins'); return; }
+  const deja = fenDeCle(k);
+  if (deja) { await fenMontrer(deja); return; }
+  if (t.type === 'logiciel' || t.type === 'jeu') { await lancer(t); return; } // ils ont leur propre fenêtre, hors de Flocon
+  await fairePlace(null, t.type === 'site' ? 'site' : 'outil');
+  if (t.type === 'bureau') { await ouvrirVue(t.ref); return; }
   await lancer(t);
+}
+// L'explorateur, d'où qu'on l'ouvre (icône, menu, « Aujourd'hui », « Le regarder » du studio).
+async function ouvrirExplorateurDepuis(dossier) {
+  const f = fenExplo();
+  if (f) { if (S.explo) { S.explo.dossier = dossier; S.explo.voir = null; } await fenMontrer(f); await ouvrirExplorateur(dossier); return; }
+  await fairePlace(null, 'explo');
+  await ouvrirExplorateur(dossier);
+}
+// Un document dans son outil (explorateur, « Reprendre ») : dans la fenêtre de l'outil s'il est déjà ouvert.
+async function ouvrirDoc(o) {
+  const k = o.ref === 'projet' ? 'projet:' + o.id : 'interne:' + o.ref;
+  const f = fenEtat().l.find((x) => x.type === 'outil' && x.k === k);
+  if (f && !f.vivant) await fenMontrer(f);
+  else if (!f) await fairePlace(null, 'outil');
+  await reouvrir(o);
 }
 
 // ---------- recherche tolérante aux fautes (app/lib/recherche.js, testée par tests/recherche.test.js) ----------
@@ -179,13 +200,9 @@ function recentHtml(x, i, classe, attr) {
 }
 async function ouvrirRecentIdx(i, tous) {
   const x = ((S.recents && (tous ? S.recents.tous : S.recents.l)) || [])[i]; if (!x) return;
-  fermerMenu(); fermerSite();
-  await ouvrirVue(x.ref);
-  if (x.fichier && x.ref === 'bd' && A.bdOuvrir) A.bdOuvrir({ f: x.fichier });
-  else if (x.fichier && x.ref === 'cahier') A.ouvrirTexte({ f: x.fichier });
-  else if (x.fichier && x.ref === 'histoires' && A.hOuvrir) A.hOuvrir({ f: x.fichier });
-  else if (x.fichier && x.ref === 'cubes' && A.cOuvrir) A.cOuvrir({ f: x.fichier });
-  else if (x.id && x.ref === 'animation' && A.filmOuvrir) await A.filmOuvrir({ id: x.id });
+  fermerMenu();
+  if (x.ref === 'galerie') { await ouvrirExplorateurDepuis(x.type === 'Dessin' ? 'dessins' : x.type === 'Vidéo' ? 'films' : 'sons'); return; }
+  await ouvrirDoc({ ref: x.ref, fichier: x.fichier, id: x.id });
 }
 
 // ---------- l'idée du jour (la même toute la journée) ----------
@@ -206,7 +223,7 @@ function vueBureauFlocon() {
       <div class="bureau-icones" id="bureau-icones">${iconesHtml()}</div>
       <div class="bureau-droite" id="bureau-droite">${droiteHtml()}</div>
     </div>
-    ${S.vue ? outilPleinHtml() : ''}
+    ${typeof fenetresHtml === 'function' ? fenetresHtml() : ''}
     ${S.menu ? menuHtml() : ''}
     <div class="taches verre" id="taches">
       <button class="taches-compa" id="pied" data-a="compagnonBarre" title="${esc(nomCompagnonBureau())} · ${jetonsRestants()} jeton${jetonsRestants() > 1 ? 's' : ''} dans la tirelire">${piedHtml()}</button>
@@ -240,17 +257,22 @@ const EPINGLEES_DEFAUT = ['interne:bd', 'interne:animation', 'interne:coloriages
 function cleOuverte() {
   if (!S.vue) return null;
   if (S.vue.ref === 'projet') return 'projet:' + S.vue.id;
-  if (S.vue.ref === 'perso' || S.vue.ref === 'corbeille') return 'bureau:' + S.vue.ref;
+  if (S.vue.ref === 'perso') return 'bureau:perso';
   return 'interne:' + S.vue.ref;
 }
+// Les applis épinglées, puis celles qui ont une fenêtre ; un trait sous celles qui sont ouvertes, la fenêtre active en clair.
 function tachesCentreHtml() {
   const ep = (Array.isArray(prefs().epingles) ? prefs().epingles : EPINGLEES_DEFAUT).filter((k) => entree(k));
-  const ouverte = cleOuverte(); const ids = ep.slice();
-  if (ouverte && !ids.includes(ouverte) && entree(ouverte)) ids.push(ouverte);
+  const ids = ep.slice(); const fens = fenEtat().l; const act = fenActive();
+  fens.forEach((f) => { const k = cleFen(f); if (k && !ids.includes(k)) ids.push(k); });
   return `<button class="tb ${S.menu ? 'on' : ''}" id="demarrer" data-a="menuBascule" aria-label="Menu Flocon">${FLOCON_SVG(38)}<span class="bulle-tb">Menu Flocon</span></button>
     <button class="tb" id="loupe" data-a="menuChercher" aria-label="Rechercher">${L('loupe', 30)}<span class="bulle-tb">Rechercher</span></button>
     <span class="tb-sep"></span>` +
-    ids.map((k) => { const e = entree(k); return `<button class="tb ${k === ouverte ? 'ouvert actif' : ''}" data-a="tache" data-k="${esc(k)}" style="--c:${esc(e.t.couleur || 'var(--accent)')}">${iconeTuile(e.t, 44)}<span class="bulle-tb">${esc(e.t.nom)}</span></button>`; }).join('');
+    ids.map((k) => {
+      const f = fens.find((x) => cleFen(x) === k); const info = infoCle(k, f);
+      const etat = f ? 'ouvert' + (f === act ? ' actif' : '') + (f.red ? ' reduite' : '') : '';
+      return `<button class="tb ${etat}" data-a="tache" data-k="${esc(k)}" style="--c:${esc(info.couleur || 'var(--accent)')}">${info.icone(44)}<span class="bulle-tb">${esc(info.nom)}</span></button>`;
+    }).join('');
 }
 
 // ---------- les icônes du bureau ----------
@@ -308,7 +330,8 @@ function nouveauPostit(titre, items) {
   const p = prefs(); if (p.postits.length >= 4) p.postits.shift(); // quatre au plus : le bureau reste lisible
   p.postits.push(items ? { c: '', r: '-1.5deg', titre, items } : { c: ['vert', 'rose', ''][p.postits.length % 3], r: (Math.random() * 4 - 2).toFixed(1) + 'deg', titre: 'Mon pense-bête', libre: '' });
   sauverBureau(true);
-  if (S.vue) { fermerOutilPuis(() => apresPostit(!items)); return; }
+  // Le bureau doit se voir : les fenêtres ouvertes sont rangées dans la barre (rien n'est perdu).
+  if (fenEtat().l.some((f) => !f.red)) { toutReduire().then(() => apresPostit(!items)); return; }
   apresPostit(!items);
 }
 function apresPostit(ecrire) {
@@ -318,19 +341,11 @@ function apresPostit(ecrire) {
   $('#mascotte').innerHTML = vueMascotte();
 }
 
-// ---------- l'outil ouvert, en plein écran au-dessus du bureau ----------
-function outilPleinHtml() {
-  const k = cleOuverte(); const e = k ? entree(k) : null;
-  const projet = S.vue.ref === 'projet' && D.catalogue.PROJETS[S.vue.id];
-  const nom = e ? e.t.nom : projet ? projet.titre : '';
-  const icone = e ? iconeTuile(e.t, 30) : imgIcone('dossier', 30);
-  return `<section class="outil-plein" aria-label="${esc(nom)}"><div class="outil-titre">${icone}<b>${esc(nom)}</b><button class="outil-fermer" data-a="fermerOutil" title="Fermer et revenir au bureau">✕ <span>Revenir au bureau</span></button></div><div class="contenu">${vueInterne()}</div></section>`;
-}
-// Revenir au bureau : le retour de l'outil, autant de fois qu'il faut (chaque outil range et enregistre en partant).
+// ---------- l'outil vivant (sa fenêtre est dans fenetres.js) ----------
+// Fermer l'outil : le retour de l'outil, autant de fois qu'il faut (chaque outil range et enregistre en partant).
 async function fermerOutil() {
   for (let k = 0; k < 8 && S.vue; k++) { const avant = JSON.stringify(S.vue); await A.fermerVue(); await new Promise((r) => setTimeout(r, 0)); if (S.vue && JSON.stringify(S.vue) === avant) { S.vue = null; render(); } }
 }
-async function fermerOutilPuis(fn) { await fermerOutil(); fn(); }
 
 // ---------- le menu Flocon ----------
 function ouvrirMenu(cat, chercher) {
@@ -436,7 +451,7 @@ function menuListe() {
 }
 
 // Après chaque rendu de l'app : remplir la liste du menu s'il est ouvert.
-function apresRenduBureau() { if (S.ecran === 'bureau' && S.menu) menuListe(); else document.body.classList.remove('menu-flocon'); }
+function apresRenduBureau() { if (S.ecran === 'bureau' && S.menu) menuListe(); else document.body.classList.remove('menu-flocon'); if (typeof apresRenduFenetres === 'function') apresRenduFenetres(); }
 
 // ---------- Personnaliser ----------
 function vuePerso() {
@@ -464,9 +479,6 @@ function vuePerso() {
     <p class="muet">Tout est gratuit et à toi : rien à gagner, rien à acheter. Tu peux aussi faire un clic droit sur le bureau.</p>
     <div class="rang fin"><button class="btn doux petit" data-a="espaceParent">Espace parent</button></div>
   </div>`;
-}
-function vueCorbeille() {
-  return `<div class="section">${entete('Corbeille')}<div class="panneau vide-corbeille">${imgIcone('corbeille', 96)}<b>La corbeille est vide.</b><span class="muet">Bientôt, ce que tu jetteras depuis « Mes dessins » arrivera ici, et tu pourras toujours le remettre.</span></div></div>`;
 }
 
 // ======================================================================
@@ -496,10 +508,11 @@ Object.assign(A, {
   menuTous: () => { S.menu.tous = !S.menu.tous; S.menu.q = ''; const q = document.getElementById('q'); if (q) q.value = ''; const b = document.getElementById('m-tous'); if (b) { b.textContent = S.menu.tous ? '‹ Retour' : 'Toutes les applis ›'; b.classList.toggle('on', S.menu.tous); } menuListe(); },
   menuOuvrir: (d) => ouvrirEntree(d.k),
   tuile: (d) => ouvrirEntree(d.k),
-  tache: (d) => { if (cleOuverte() === d.k) return; ouvrirEntree(d.k); },
+  // L'icône d'une appli ouverte : la fenêtre active se réduit, une autre revient au premier plan.
+  tache: (d) => { const f = fenDeCle(d.k); if (!f) return ouvrirEntree(d.k); if (f === fenActive()) return fenReduire(f); return fenMontrer(f); },
   ouvrirRecent: (d) => ouvrirRecentIdx(Number(d.i), d.tous === '1'),
   ideePenseBete: () => { fermerMenu(); nouveauPostit('L’idée du jour', [[ideeDuJour(), 0]]); },
-  fermerOutil: () => fermerOutil(),
+  fermerOutil: (d) => (d && d.id ? fenFermer(fenTrouver(d.id)) : fermerOutil()),
   compagnonBarre: async () => {
     if (!S.profil.floconVisible) { S.profil.floconVisible = true; await sauverProfil(); }
     A.conseilSuivant();
@@ -522,7 +535,7 @@ SAISIES.nomCompaBureau = (v) => { const c = compagnonBureau(); if (!c.neuf) retu
 // ---------- gestes sur le bureau : sélection, double-clic, glisser, autocollants ----------
 let tir = null;
 document.addEventListener('pointerdown', (e) => {
-  const zone = e.target.closest && e.target.closest('#bureau-zone'); if (!zone || S.vue) return;
+  const zone = e.target.closest && e.target.closest('#bureau-zone'); if (!zone) return;
   if (S.menu) fermerMenu();
   const ctx = document.querySelector('.menu-ctx'); if (ctx && !e.target.closest('.menu-ctx')) ctx.remove();
   if (e.target.closest('.reprendre,.postit,.actions-ico,.case-libre,.outils-auto')) return;
@@ -593,7 +606,7 @@ document.addEventListener('input', (e) => {
   const p = prefs().postits[Number(t.dataset.ptxt)]; if (p) { p.libre = t.value; sauverBureau(); }
 });
 document.addEventListener('contextmenu', (e) => {
-  if (S.ecran !== 'bureau' || S.vue || S.voile || !e.target.closest || !e.target.closest('#bureau-zone')) return;
+  if (S.ecran !== 'bureau' || S.voile || !e.target.closest || !e.target.closest('#bureau-zone')) return;
   if (e.target.closest('textarea,input')) return;
   e.preventDefault(); if (S.menu) fermerMenu();
   const vieux = document.querySelector('.menu-ctx'); if (vieux) vieux.remove();
