@@ -35,7 +35,7 @@ function vueMains() {
   const n = nbReussis(); const palier = PALIERS_MAINS.filter((p) => n >= p.n).pop(); const suivant = PALIERS_MAINS.find((p) => n < p.n);
   return `<div class="section mains">${entete('Mes mains', '<span class="etiquette">loin de l’écran</span>')}
     <div class="panneau affiche-mains"><div class="grow"><h3>Pas de modèle à recopier ici !</h3><p class="muet" style="margin:4px 0 0">Un défi, du matériel et ton imagination. Ta création ne ressemblera à aucune autre, et c’est ça le but.</p>
-      <div class="rang" style="margin-top:12px"><button class="btn" style="background:#F28C28" data-a="mainsSurprise">🎲 Un défi surprise</button><button class="btn doux" data-a="mainsPlacard">🧺 Ce que j’ai à la maison${placardRempli() ? ` (${Object.values(placard()).filter(Boolean).length})` : ''}</button></div></div>
+      <div class="rang" style="margin-top:12px"><button class="btn" data-a="mainsSurprise">🎲 Un défi surprise</button><button class="btn doux" data-a="mainsPlacard">🧺 Ce que j’ai à la maison${placardRempli() ? ` (${Object.values(placard()).filter(Boolean).length})` : ''}</button></div></div>
       <div class="palier-mains">${palier ? `<span class="e">${palier.e}</span><b>${esc(palier.nom)}</b>` : '<span class="e">🖐️</span><b>Prête ?</b>'}<span class="muet">${n} défi${n > 1 ? 's' : ''} réussi${n > 1 ? 's' : ''}${suivant ? ` · encore ${suivant.n - n} pour « ${esc(suivant.nom)} »` : ''}</span></div></div>
     <div class="rang filtres-mains"><button class="puce ${cat === 'tout' ? 'on' : ''}" data-a="mainsCat" data-c="tout">Tout</button>${Object.entries(cats).map(([id, c]) => `<button class="puce ${cat === id ? 'on' : ''}" data-a="mainsCat" data-c="${id}">${c.e} ${esc(c.nom)}</button>`).join('')}</div>
     <div class="rang filtres-mains">${DUREES.map((x) => `<button class="puce ${duree === x.id ? 'on' : ''}" data-a="mainsDuree" data-d="${x.id}">${esc(x.nom)}</button>`).join('')}${placardRempli() ? `<button class="puce ${ceQueJai ? 'on' : ''}" data-a="mainsCeQueJai">🧺 Seulement avec ce que j’ai</button>` : ''}</div>
@@ -65,7 +65,7 @@ function vueDefiMains(d) {
       ${aides.length ? `<ul class="indices">${aides.map((x) => `<li>💡 ${esc(x)}</li>`).join('')}</ul>` : '<p class="muet" style="margin:0">Essaie d’abord tout seul. Les indices sont des questions, pas des réponses !</p>'}</div>
     ${faits.length ? `<div class="panneau"><h3>Tes réussites</h3><div class="rang">${faits.map((f) => `<span class="etiquette">${new Date(f.le).toLocaleDateString('fr-FR')}${f.mesure ? ' · ' + esc(f.mesure) + (d.mesure && d.mesure.unite ? ' ' + esc(d.mesure.unite) : '') : ''} ${(HUMEURS_MAINS.find((h) => h.id === f.humeur) || {}).e || ''}${f.ameliore ? ' · ' + esc(f.ameliore) : ''}</span>`).join('')}</div>
       <h3>Encore plus fort</h3><ul class="regles">${d.plusFort.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-    <div class="rang entre"><button class="btn doux" data-a="mainsPhoto">J’ai déjà fini : la photo !</button><button class="btn grand" style="background:#F28C28" data-a="mainsPartir">✋ C’est parti ! L’écran se met en pause</button></div></div>`;
+    <div class="rang entre"><button class="btn doux" data-a="mainsPhoto">J’ai déjà fini : la photo !</button><button class="btn grand" data-a="mainsPartir">✋ C’est parti ! L’écran se met en pause</button></div></div>`;
 }
 function vuePauseMains(d) {
   const etapes = methodeDe(d); const et = Math.min(S.vue.etape || 0, etapes.length - 1);
@@ -74,10 +74,10 @@ function vuePauseMains(d) {
     <div class="rang centre-rang tete-pause"><span class="grande-e">${d.e}</span><div><h2>${esc(d.titre)}</h2><p class="texte-defi">${esc(d.defi)}</p></div></div>
     <div class="chrono-mains" id="mains-chrono">0:00</div>
     <ol class="etapes-pause">${etapes.map((x, i) => `<li class="${i < et ? 'fait' : i === et ? 'on' : ''}"><span class="num">${i < et ? '✓' : i + 1}</span><span>${esc(x)}</span></li>`).join('')}</ol>
-    <div class="rang centre-rang">${et < etapes.length - 1 ? '<button class="btn" style="background:#1E2A4A" data-a="mainsEtape">Étape suivante ✓</button>' : ''}<button class="btn doux" data-a="mainsBloquee">💡 Je suis bloquée</button></div>
+    <div class="rang centre-rang">${et < etapes.length - 1 ? '<button class="btn" data-a="mainsEtape">Étape suivante ✓</button>' : ''}<button class="btn doux" data-a="mainsBloquee">💡 Je suis bloquée</button></div>
     ${np ? `<p class="pouce" id="mains-pouce">💡 ${esc(pouces[(np - 1) % pouces.length])}</p>` : '<p class="pouce vide" id="mains-pouce"></p>'}
     <p class="muet" id="mains-info">Ton temps d’écran est en pause pendant que tu crées (45 minutes au maximum). L’écran t’attend !</p>
-    <div class="rang centre-rang"><button class="btn grand" style="background:#F28C28" data-a="mainsFini">J’ai fini ! 📸</button><button class="btn doux" data-a="mainsRevenir">Revenir sans finir</button></div>
+    <div class="rang centre-rang"><button class="btn grand" data-a="mainsFini">J’ai fini ! 📸</button><button class="btn doux" data-a="mainsRevenir">Revenir sans finir</button></div>
   </div></div>`;
 }
 function vuePhotoMains(d) {
@@ -92,7 +92,7 @@ function vuePhotoMains(d) {
         ${d.mesure ? `<label class="reglage"><b>${esc(d.mesure.nom)}${d.mesure.unite ? ' (' + esc(d.mesure.unite) + ')' : ''}</b><input class="champ" data-in="mainsMesure" inputmode="numeric" maxlength="12" value="${esc(S.vue.mesure || '')}" placeholder="Ton résultat"></label>` : ''}
         <label class="reglage"><b>Ce que j’ai amélioré en cours de route</b><input class="champ" data-in="mainsAmeliore" maxlength="120" value="${esc(S.vue.ameliore || '')}" placeholder="Par exemple : j’ai élargi la base"></label>
         <div class="reglage"><b>Comment ça s’est passé ?</b><div class="humeurs">${HUMEURS_MAINS.map((h) => `<button class="${humeur === h.id ? 'on' : ''}" data-a="mainsHumeur" data-h="${h.id}"><span class="e">${h.e}</span>${esc(h.nom)}</button>`).join('')}</div></div>
-        <button class="btn grand" style="background:#2FA36B" data-a="mainsEnregistrer" ${humeur ? '' : 'disabled'}>C’est réussi !</button>
+        <button class="btn grand" data-a="mainsEnregistrer" ${humeur ? '' : 'disabled'}>C’est réussi !</button>
         ${ph.url ? '' : '<button class="lien" data-a="mainsSansPhoto">Pas de photo cette fois</button>'}
       </div></div></div>`;
 }

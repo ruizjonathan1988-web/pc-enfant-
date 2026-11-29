@@ -83,7 +83,7 @@ function vueHistoires() {
   const l = (S.docs.histoires || []).slice().sort((a, b) => String(b.modifie || '').localeCompare(String(a.modifie || '')));
   return `<div class="section histoires">${entete('Mes histoires à choix')}
     <div class="panneau affiche-histoire"><div class="grow"><h3>Une histoire où le lecteur décide</h3><p class="muet" style="margin:4px 0 10px">Tu écris des pages, et à la fin de chaque page, le lecteur choisit la suite. Plusieurs chemins, plusieurs fins !</p>
-      <div class="rang"><input class="champ" data-in="hNouveau" maxlength="60" placeholder="Le titre de ton histoire" value="${esc(v.titre || '')}"><button class="btn" style="background:#7C5CFA" data-a="hCreer">Commencer</button></div></div><div class="grande-e">🗺️</div></div>
+      <div class="rang"><input class="champ" data-in="hNouveau" maxlength="60" placeholder="Le titre de ton histoire" value="${esc(v.titre || '')}"><button class="btn" data-a="hCreer">Commencer</button></div></div><div class="grande-e">🗺️</div></div>
     ${l.length ? `<div class="liste">${l.map((h) => { const fins = h.pages.filter((p) => p.fin).length; return `<div class="ligne-histoire"><button class="ligne grow" data-a="hOuvrir" data-f="${esc(h.fichier)}"><span class="grow"><b>${esc(h.titre || 'Sans titre')}</b><br><span class="muet">${h.pages.length} page${h.pages.length > 1 ? 's' : ''} · ${fins} fin${fins > 1 ? 's' : ''}</span></span></button><button class="btn doux petit" data-a="hJouerDirect" data-f="${esc(h.fichier)}">▶ Jouer</button><button class="btn doux petit" data-a="hSupprimer" data-f="${esc(h.fichier)}">${HIST.aSupprimer === h.fichier ? 'Sûr ?' : '🗑'}</button></div>`; }).join('')}</div>` : '<p class="muet">Tes histoires apparaîtront ici.</p>'}</div>`;
 }
 function vueEditeurHistoire(h) {
@@ -91,7 +91,7 @@ function vueEditeurHistoire(h) {
   const probs = problemes(h); const fins = h.pages.filter((x) => x.fin).length;
   const options = (sel) => `<option value="">— vers quelle page ? —</option>${h.pages.filter((x) => x.id !== p.id).map((x) => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc((x.fin ? FINS[x.fin].e + ' ' : '') + (x.titre || 'Sans titre'))}</option>`).join('')}`;
   const debut = p.id === h.debut;
-  return `<div class="section histoires">${entete(h.titre || 'Mon histoire', `<span class="etiquette">${h.pages.length} pages · ${fins} fin${fins > 1 ? 's' : ''}</span><button class="btn petit" style="background:#7C5CFA" data-a="hJouer">▶ Faire jouer</button><button class="btn doux petit" data-a="hImprimer">🖨 Livret</button>`)}
+  return `<div class="section histoires">${entete(h.titre || 'Mon histoire', `<span class="etiquette">${h.pages.length} pages · ${fins} fin${fins > 1 ? 's' : ''}</span><button class="btn petit" data-a="hJouer">▶ Faire jouer</button><button class="btn doux petit" data-a="hImprimer">🖨 Livret</button>`)}
     <div class="studio-histoire">
       <div class="panneau colonne-plan"><div class="rang entre"><h3>Le plan</h3><span class="muet">Touche une page pour l’écrire</span></div>${planSvg(h, p.id)}
         <div class="legende-plan"><span><i class="l-debut"></i>Début</span><span><i class="l-fin"></i>Fin</span><span><i class="l-coince"></i>À compléter</span><span><i class="l-perdue"></i>Page perdue</span></div>
@@ -110,7 +110,7 @@ function vueEditeurHistoire(h) {
         ${p.fin ? '<p class="muet" style="margin:0">C’est une fin : le lecteur pourra recommencer pour trouver les autres.</p>' : `<h3>Les choix du lecteur</h3>
         <div class="liste-choix">${p.choix.map((c, i) => `<div class="choix-edit"><span class="num">${i + 1}</span><input class="champ" data-in="hChoixTexte" data-i="${i}" maxlength="80" value="${esc(c.texte)}" placeholder="Ce que le lecteur peut faire, ex. : Ouvrir la porte"><select class="champ" data-in="hChoixVers" data-i="${i}">${options(c.vers)}</select>${Object.keys(histObjets(h)).length && (outilsPlus('histoires') || c.requis) ? `<select class="champ h-condition" data-in="hChoixRequis" data-i="${i}" title="Condition"><option value="">pour tout le monde</option>${Object.entries(histObjets(h)).map(([n, e]) => `<option value="${esc(n)}" ${c.requis === n ? 'selected' : ''}>seulement avec ${e} ${esc(n)}</option>`).join('')}</select>` : ''}${c.vers ? `<button class="btn doux petit" data-a="hPage" data-id="${c.vers}">Écrire →</button>` : `<button class="btn petit" data-a="hCreerSuite" data-i="${i}">Nouvelle page</button>`}<button class="btn doux petit" data-a="hEnleverChoix" data-i="${i}" aria-label="Enlever">✕</button></div>`).join('')}</div>
         ${p.choix.length < 4 ? '<button class="btn doux" data-a="hAjouterChoix">+ Ajouter un choix</button>' : ''}`}
-      </div></div>${HIST.cam ? `<div class="voile-bd"><div class="panneau cam-bd"><h3>📷 Photographie ton dessin</h3><p class="muet" style="margin:0">Pose ton dessin bien à plat, éclairé, et remplis l’écran avec lui.</p><div class="ecran-photo"><video id="h-video" autoplay muted playsinline></video><div class="compte" id="h-compte"></div></div><div class="rang"><button class="btn grand" style="background:#7C5CFA" data-a="hClic">Clic !</button><button class="btn doux" data-a="hCamFermer">Annuler</button></div></div></div>` : ''}</div>`;
+      </div></div>${HIST.cam ? `<div class="voile-bd"><div class="panneau cam-bd"><h3>📷 Photographie ton dessin</h3><p class="muet" style="margin:0">Pose ton dessin bien à plat, éclairé, et remplis l’écran avec lui.</p><div class="ecran-photo"><video id="h-video" autoplay muted playsinline></video><div class="compte" id="h-compte"></div></div><div class="rang"><button class="btn grand" data-a="hClic">Clic !</button><button class="btn doux" data-a="hCamFermer">Annuler</button></div></div></div>` : ''}</div>`;
 }
 function histImageEdit(p) {
   return `<div class="h-bloc"><div class="rang entre"><b>🖼 Une image pour cette page</b><span class="rang">${p.image ? '<button class="btn doux petit" data-a="hSansImage">Enlever</button>' : ''}<button class="btn doux petit" data-a="hImages">${HIST.picker ? 'Fermer' : 'Mes images'}</button><button class="btn doux petit" data-a="hCam">📷 Mon dessin</button></span></div>
@@ -132,7 +132,7 @@ function vueJouerHistoire(h) {
       ${sac.length ? `<div class="sac-jeu">🎒 Mon sac : ${sac.map((n) => `<span class="etiquette">${esc(histNomObjet(objets, n))}</span>`).join('')}</div>` : ''}
       ${p.image ? `<img class="h-image-jeu" src="${esc(histUrl(p.image))}" alt="">` : ''}
       <div class="page-jeu">${String(p.texte || '').trim() ? String(p.texte).split(/\n+/).map((x) => `<p>${esc(x)}</p>`).join('') : '<p class="muet">(Cette page n’est pas encore écrite.)</p>'}</div>
-      ${p.fin ? `<div class="fin-jeu"><span class="grande-e">${FINS[p.fin].e}</span><h3>${esc(FINS[p.fin].nom)}</h3>${trouvees.size >= total && total > 1 ? '<p>Bravo, toutes les fins sont trouvées !</p>' : '<p>D’autres fins t’attendent…</p>'}<button class="btn" style="background:#7C5CFA" data-a="hRecommencer">Recommencer</button></div>`
+      ${p.fin ? `<div class="fin-jeu"><span class="grande-e">${FINS[p.fin].e}</span><h3>${esc(FINS[p.fin].nom)}</h3>${trouvees.size >= total && total > 1 ? '<p>Bravo, toutes les fins sont trouvées !</p>' : '<p>D’autres fins t’attendent…</p>'}<button class="btn" data-a="hRecommencer">Recommencer</button></div>`
         : `${p.objet && p.objet.nom ? `<div class="trouve-jeu">✨ Tu as trouvé : <b>${esc(histNomObjet(objets, p.objet.nom))}</b> ! Il est dans ton sac.</div>` : ''}<div class="choix-jeu">${p.choix.filter((c) => c.vers).map((c, i) => { const ok = !c.requis || sac.includes(c.requis); return `<button data-a="${ok ? 'hChoisir' : 'hBloque'}" data-id="${c.vers}" class="${ok ? '' : 'bloque'}" ${ok ? '' : `title="Il te faut ${esc(c.requis)}"`}><span class="num">${ok ? i + 1 : '🔒'}</span><span>${esc(c.texte || '…')}${ok ? '' : `<br><small>Il te faut ${esc(histNomObjet(objets, c.requis))}</small>`}</span></button>`; }).join('') || '<p class="muet">Aucun choix ici pour l’instant.</p>'}</div>`}
       ${(v.chemin || []).length ? '<button class="lien" data-a="hRetour">↶ Revenir à la page d’avant</button>' : ''}
     </div></div>`;
@@ -269,13 +269,13 @@ new MutationObserver(() => {
   else if (!v && HIST.cam && HIST.cam.flux) histCouperCam();
 }).observe(document.documentElement, { childList: true, subtree: true });
 (() => { const st = document.createElement('style'); st.textContent = `
-.h-bloc{display:flex;flex-direction:column;gap:8px;background:rgba(124,92,250,.06);border-radius:14px;padding:10px 12px}
-.h-image{max-height:160px;max-width:100%;align-self:flex-start;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.h-bloc{display:flex;flex-direction:column;gap:var(--e-2);background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-3) var(--e-4)}
+.h-image{max-height:160px;max-width:100%;align-self:flex-start;border-radius:var(--r-s);box-shadow:var(--ombre-s)}
 .h-image-jeu{max-height:300px;max-width:100%;align-self:center;border-radius:14px;box-shadow:0 10px 24px rgba(60,40,10,.2)}
-.h-condition{max-width:220px;font-size:13px}
+.h-condition{max-width:220px;font-size:var(--t-s)}
 .choix-edit{display:flex;flex-wrap:wrap}.choix-edit>input{flex:1 1 220px}.choix-edit>select{flex:0 1 190px}
-.sac-jeu{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:700}
-.trouve-jeu{background:#FFF4D6;border-radius:14px;padding:10px 14px;font-weight:600}
-.choix-jeu button.bloque{opacity:.55;cursor:not-allowed;box-shadow:none;background:#f1f1f4}
+.sac-jeu{display:flex;gap:var(--e-2);align-items:center;flex-wrap:wrap;font-weight:700}
+.trouve-jeu{background:var(--jaune-pale);border-radius:var(--r-m);padding:var(--e-3) var(--e-4);font-weight:600}
+.choix-jeu button.bloque{opacity:.55;cursor:not-allowed;box-shadow:none;background:var(--surface-2)}
 .choix-jeu button.bloque:hover{transform:none}
 `; document.head.appendChild(st); })();

@@ -24,6 +24,56 @@ function idSemaine(date) {
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
 }
 
+// ---------- Plages horaires ----------
+// config.plages : null (aucune limite) ou { semaine, mercredi, weekend, vacances }.
+// semaine = lundi, mardi, jeudi, vendredi ; chaque jour : { de: 'HH:MM', a: 'HH:MM' } ou null (pas de limite ce jour-là).
+// vacances : true = tous les jours suivent le réglage du week-end. Heures locales de l'ordinateur.
+const JOURS_PLAGES = ['semaine', 'mercredi', 'weekend'];
+function minutesDe(h) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(h || '').trim()); if (!m) return null; const v = Number(m[1]) * 60 + Number(m[2]); return Number(m[1]) <= 24 && Number(m[2]) < 60 && v <= 1440 ? v : null; }
+function heureDe(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+function normaliserPlages(p) {
+  if (!p || typeof p !== 'object') return null;
+  const r = { vacances: !!p.vacances };
+  let une = false;
+  for (const j of JOURS_PLAGES) {
+    const x = p[j]; const de = x && minutesDe(x.de); const a = x && minutesDe(x.a);
+    if (x && de !== null && a !== null && de < a) { r[j] = { de: heureDe(de), a: heureDe(a) }; une = true; } else r[j] = null;
+  }
+  return une ? r : null;
+}
+function plageDuJour(plages, date) {
+  const p = normaliserPlages(plages); if (!p) return null;
+  const j = date.getDay(); // 0 = dimanche
+  const cle = p.vacances || j === 0 || j === 6 ? 'weekend' : j === 3 ? 'mercredi' : 'semaine';
+  const x = p[cle]; return x ? { de: minutesDe(x.de), a: minutesDe(x.a) } : null;
+}
+function dansPlage(plages, date) {
+  const p = plageDuJour(plages, date); if (!p) return true;
+  const m = date.getHours() * 60 + date.getMinutes();
+  return m >= p.de && m < p.a;
+}
+// Minutes avant la prochaine fermeture (null : pas de fermeture dans les 26 prochaines heures, ou déjà fermé).
+function minutesAvantFin(plages, date) {
+  if (!normaliserPlages(plages) || !dansPlage(plages, date)) return null;
+  const t0 = new Date(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes());
+  for (let k = 1; k <= 26 * 60; k++) { const d = new Date(t0.getTime() + k * 60000); if (!dansPlage(plages, d)) return k; }
+  return null;
+}
+// Prochain moment où l'ordinateur rouvre (null : ouvert maintenant, ou pas d'ouverture dans les 8 jours).
+function prochaineOuverture(plages, date) {
+  if (!normaliserPlages(plages) || dansPlage(plages, date)) return null;
+  const t0 = new Date(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes());
+  for (let k = 1; k <= 8 * 1440; k++) { const d = new Date(t0.getTime() + k * 60000); if (dansPlage(plages, d)) return d; }
+  return null;
+}
+// Ce que voit l'interface : ouvert ou non, quand ça rouvre, dans combien de minutes ça ferme.
+function etatPlage(plages, date) {
+  if (!normaliserPlages(plages)) return null;
+  const ouverte = dansPlage(plages, date);
+  const r = prochaineOuverture(plages, date);
+  return { ouverte, rouvre: r ? r.toISOString() : null, finDans: ouverte ? minutesAvantFin(plages, date) : null };
+}
+
 function etatInitial(config, maintenant) {
   return { version: 1, semaine: idSemaine(maintenant), jetonsRestants: config.jetonsSemaine, session: null, attente: 0, journal: [] };
 }
@@ -75,22 +125,32 @@ function tic(etatEntree, config, demande, maintenant, actif) {
   }
 
   // Nouvelle séance demandée par l'interface.
-  if (demande && demande.sessionId && (!etat.session || etat.session.id !== demande.sessionId)) {
-    if (etat.session && !etat.session.fermee) fermerSession(etat, config, 'nouvelle', maintenant);
+  // (Une demande refusée hors plage ne s'ouvre jamais plus tard toute seule.)
+  if (demande && demande.sessionId && (!etat.session || etat.session.id !== demande.sessionId) && etat.refusPlage !== demande.sessionId) {
     const aDeux = !!demande.aDeuxPin && pinValide(config, demande.aDeuxPin);
+    // Hors des plages horaires, seule la séance « à deux » (code parent) s'ouvre.
+    if (!aDeux && !dansPlage(config.plages, maintenant)) {
+      etat.refusPlage = demande.sessionId; message = 'hors-plage';
+    } else {
+    if (etat.session && !etat.session.fermee) fermerSession(etat, config, 'nouvelle', maintenant);
     const max = Math.min(config.maxParSeance, etat.jetonsRestants);
     const pris = aDeux ? 0 : Math.max(0, Math.min(Math.floor(Number(demande.jetons) || 0), max));
     etat.jetonsRestants -= pris;
     etat.session = { id: demande.sessionId, debut: maintenant.toISOString(), pris, aDeux, minutes: 0, fermee: false };
     etat.attente = 0;
     if (demande.aDeuxPin && !aDeux) message = 'pin-refuse';
+    }
   }
 
   const s = etat.session;
   const enCours = s && !s.fermee;
 
+  // Fin de la plage horaire : la séance se termine comme à la fin du temps (sauf à deux).
+  if (enCours && !s.aDeux && !dansPlage(config.plages, maintenant)) {
+    fermerSession(etat, config, 'plage', maintenant);
+    etat.attente = 0;
+  } else if (enCours && demande && demande.fini && demande.sessionId === s.id) {
   // « J'ai fini » : on ferme et on rend les jetons non entamés.
-  if (enCours && demande && demande.fini && demande.sessionId === s.id) {
     fermerSession(etat, config, 'fini', maintenant);
   } else if (actif) {
     if (enCours) {
@@ -114,7 +174,7 @@ function tic(etatEntree, config, demande, maintenant, actif) {
       const graceTemps = (config.niveau || 1) >= 4 ? 5 : 1;
       // La grâce courte ne vaut que juste après la fin du temps : à la connexion suivante (même un peu plus tard),
       // elle retrouve le temps normal pour choisir ses jetons.
-      const justeApres = s && (s.raison === 'temps' || s.raison === 'parent') && s.fermeeLe && (maintenant - new Date(s.fermeeLe)) <= (graceTemps + 2) * 60000;
+      const justeApres = s && (s.raison === 'temps' || s.raison === 'parent' || s.raison === 'plage') && s.fermeeLe && (maintenant - new Date(s.fermeeLe)) <= (graceTemps + 2) * 60000;
       const grace = premiere ? 30 : justeApres ? graceTemps : (config.graceMinutes || 5);
       if (etat.attente > grace) { deconnecter = true; etat.attente = 0; }
     }
@@ -122,12 +182,16 @@ function tic(etatEntree, config, demande, maintenant, actif) {
 
   const sc = etat.session;
   etat.resteMinutes = sc && !sc.fermee ? Math.max(0, limiteSession(sc, config) - sc.minutes) : 0;
+  // Avec une plage horaire, il reste au plus le temps avant la fermeture.
+  const finDans = sc && !sc.fermee && !sc.aDeux ? minutesAvantFin(config.plages, maintenant) : null;
+  if (finDans !== null) etat.resteMinutes = Math.min(etat.resteMinutes, finDans);
+  etat.plage = etatPlage(config.plages, maintenant);
   etat.majLe = maintenant.toISOString();
   return { etat, deconnecter, message };
 }
 
 // Changements demandés depuis le panneau parent : appliqués seulement avec le bon code.
-const CLES_PARENT = ['pauseMax', 'jetonsSemaine', 'maxParSeance', 'aDeuxMaxMinutes', 'sites', 'jeux', 'logiciels', 'niveau', 'interdits'];
+const CLES_PARENT = ['plages', 'pauseMax', 'jetonsSemaine', 'maxParSeance', 'aDeuxMaxMinutes', 'sites', 'jeux', 'logiciels', 'niveau', 'interdits'];
 function appliquerParent(config, etat, requete) {
   if (!requete || !pinValide(config, requete.pin)) return { ok: false, config, etat };
   const c = JSON.parse(JSON.stringify(config));
@@ -137,6 +201,7 @@ function appliquerParent(config, etat, requete) {
   c.jetonsSemaine = Math.max(0, Math.min(40, Math.floor(Number(c.jetonsSemaine) || 0)));
   c.maxParSeance = Math.max(1, Math.min(8, Math.floor(Number(c.maxParSeance) || 1)));
   c.niveau = Math.max(1, Math.min(4, Math.floor(Number(c.niveau) || 1)));
+  if (ch.plages !== undefined) c.plages = normaliserPlages(ch.plages);
   if (c.pauseMax !== undefined) c.pauseMax = Math.max(0, Math.min(90, Math.floor(Number(c.pauseMax) || 0)));
   if (ch.ajouterJetons && e) e.jetonsRestants = Math.max(0, e.jetonsRestants + Math.floor(Number(ch.ajouterJetons)));
   // Depuis le téléphone : terminer la séance en cours (les jetons non commencés sont rendus, comme toujours).
@@ -165,4 +230,4 @@ function configParDefaut() {
   };
 }
 
-module.exports = { PAUSE_MAX, JETON_MIN, hacherPin, pinValide, idSemaine, etatInitial, limiteSession, fermerSession, tic, appliquerParent, configParDefaut };
+module.exports = { normaliserPlages, plageDuJour, dansPlage, minutesAvantFin, prochaineOuverture, etatPlage, PAUSE_MAX, JETON_MIN, hacherPin, pinValide, idSemaine, etatInitial, limiteSession, fermerSession, tic, appliquerParent, configParDefaut };

@@ -42,7 +42,8 @@ function dossiers() {
     histoires: path.join(docs, 'Mes histoires'),
     bd: path.join(docs, 'Mes BD'),
     cubes: path.join(docs, 'Mes créations 3D'),
-    decors: path.join(app.getPath('pictures'), 'Mes décors')
+    decors: path.join(app.getPath('pictures'), 'Mes décors'),
+    personnages: path.join(docs, 'Mes personnages')
   };
 }
 
@@ -60,7 +61,9 @@ function configPublique() {
   const c = config();
   // Le sel et l'empreinte du code servent à vérifier le code à l'écran ; ce qui compte vraiment
   // (temps à deux, réglages) est revérifié par le gardien, que l'enfant ne peut pas contourner.
-  return { niveau: c.niveau || 1, enfant: { prenom: c.enfant && c.enfant.prenom }, jetonsSemaine: c.jetonsSemaine, maxParSeance: c.maxParSeance, aDeuxMaxMinutes: c.aDeuxMaxMinutes, sites: c.sites, jeux: c.jeux || [], interdits: c.interdits || [], pinSel: c.pinSel, pinHash: c.pinHash };
+  return { niveau: c.niveau || 1, enfant: { prenom: c.enfant && c.enfant.prenom }, jetonsSemaine: c.jetonsSemaine, maxParSeance: c.maxParSeance, aDeuxMaxMinutes: c.aDeuxMaxMinutes, sites: c.sites, jeux: c.jeux || [], interdits: c.interdits || [], pinSel: c.pinSel, pinHash: c.pinHash, plages: c.plages || null,
+    // Plage horaire vue maintenant (le gardien fait foi ; ceci sert à l'affichage, sans attendre son tic).
+    plage: require('./lib/tirelire').etatPlage(c.plages, new Date()) };
 }
 
 function creerFenetre() {
@@ -162,7 +165,11 @@ function permisCamera(url) {
   return Object.values(CAT.SITES).some((s) => s.camera && s.domaines.some((d) => h === d || h.endsWith('.' + d)));
 }
 app.whenReady().then(() => {
+  veillerApplisStore();
   const ses = require('electron').session.fromPartition('persist:sites');
+  // Certains sites (Wikimini…) renvoient une page blanche à un navigateur qui se dit « Electron » : on se présente
+  // comme un Chrome ordinaire.
+  ses.setUserAgent(`Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`);
   ses.setPermissionRequestHandler((wc, perm, cb, details) => {
     const url = (details && (details.requestingUrl || details.securityOrigin)) || wc.getURL();
     const media = perm === 'media' && (!details || !details.mediaTypes || details.mediaTypes.every((t) => t === 'video'));
@@ -184,6 +191,37 @@ app.on('web-contents-created', (_e, wc) => {
     if (!CAT.urlAutorisee(params.src, domaines())) e.preventDefault();
   });
 });
+
+// ---------- Applications du Microsoft Store ----------
+// Windows Famille ne sait pas interdire le Store à un seul compte, et les applications qui en viennent (WhatsApp…)
+// échappent à la liste blanche. Flocon tourne dans sa session : toutes les 3 secondes, il ferme les applications
+// du Store qui ont une fenêtre et ne sont pas prévues (le Store lui-même compris). Rien à faire au niveau 4.
+// Seules les applications installées depuis le Store (C:\Program Files\WindowsApps) sont visées, et seulement
+// dans sa session. Celles de Microsoft restent (Terminal, Bloc-notes, Photos…), sauf le Store lui-même ;
+// celles des autres éditeurs (WhatsApp, TikTok, Roblox…) sont fermées, sauf celles prévues.
+const APPLIS_STORE_PERMISES = /^(Microsoft\.(?!WindowsStore_)|MicrosoftWindows\.|Microsoft\.MinecraftUWP|.*Incredibox)/i;
+let veilleur = null;
+function veillerApplisStore() {
+  // Pas sous le robot de test : PowerShell hériterait de la sortie du robot, qui attendrait sans fin qu'elle se ferme.
+  if (process.platform !== 'win32' || veilleur || C.DEV || process.env.FLOCON_CAMERA_FACTICE === '1') return;
+  // La boucle s'arrête d'elle-même quand Flocon n'est plus là (fermé, ou arrêté brutalement).
+  const cmd = "$s = (Get-Process -Id $PID).SessionId; while (Get-Process -Id " + process.pid + " -ErrorAction SilentlyContinue) { Get-Process | Where-Object { $_.SessionId -eq $s -and $_.MainWindowHandle -ne 0 -and $_.Path -like '*:\\Program Files\\WindowsApps\\*' } | ForEach-Object { '' + $_.Id + '|' + ($_.Path -split '\\\\')[3] + '|' + $_.MainWindowTitle }; '--'; Start-Sleep -Seconds 3 }";
+  veilleur = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  let reste = ''; const dejaDit = new Set();
+  veilleur.stdout.on('data', (b) => {
+    reste += b.toString(); const lignes = reste.split(/\r?\n/); reste = lignes.pop();
+    if ((config().niveau || 1) >= 4) return;
+    for (const l of lignes) {
+      const [pid, paquet, titre] = l.split('|'); if (!pid || !paquet || l === '--' || APPLIS_STORE_PERMISES.test(paquet)) continue;
+      const nom = paquet.split('_')[0];
+      try { process.kill(Number(pid)); } catch (e) { continue; }
+      const lisible = /WindowsStore/i.test(nom) ? 'Le Microsoft Store' : (titre || nom);
+      if (!dejaDit.has(nom)) { dejaDit.add(nom); setTimeout(() => dejaDit.delete(nom), 60000); if (fen) fen.webContents.send('appli-fermee', { nom: lisible }); }
+    }
+  });
+  veilleur.on('exit', () => { veilleur = null; if (!quitter) setTimeout(veillerApplisStore, 10000); });
+}
+app.on('will-quit', () => { if (veilleur) { veilleur.removeAllListeners('exit'); try { veilleur.kill(); } catch (e) { /* rien */ } } });
 
 // ---------- Lancement des logiciels ----------
 function developper(p) { return p.replace(/%([^%]+)%/g, (_, v) => process.env[v] || process.env[v.toUpperCase()] || ''); }
@@ -371,6 +409,8 @@ poser('init', () => {
   return {
     dev: C.DEV, plateforme: process.platform,
     test: process.env.FLOCON_CAMERA_FACTICE === '1',
+    // Logiciels à installer à la main (GCompris) pas encore là : leur tuile est cachée plutôt que de dire « pas installé ».
+    absents: process.platform === 'win32' ? Object.entries(CAT.LOGICIELS).filter(([, l]) => l.manuel && !(l.chemins || []).map(developper).some((c) => fs.existsSync(c))).map(([k]) => k) : [],
     catalogue: { PERMIS: CAT.PERMIS, PREMIERS_PAS: CAT.PREMIERS_PAS, IDEES: CAT.IDEES, PROJETS: CAT.PROJETS, RUBRIQUES: CAT.RUBRIQUES, SITES: CAT.SITES, EXPOSE_ETAPES: CAT.EXPOSE_ETAPES, INTENTIONS: CAT.INTENTIONS, ICONES: CAT.ICONES, ...require('./lib/fiches'), DEFIS: require('./lib/defis').DEFIS, PLACARD: require('./lib/defis').PLACARD, CATEGORIES_DEFIS: require('./lib/defis').CATEGORIES, METHODE: require('./lib/defis').METHODE, METHODE_ARTISTE: require('./lib/defis').METHODE_ARTISTE, COUPS_DE_POUCE: require('./lib/defis').COUPS_DE_POUCE },
     config: configPublique(), etat: lireJson(fichiers().etat, null), profil: lireJson(FICHIER_PROFIL, null), compagnons
   };
@@ -424,6 +464,23 @@ poser('imprimer', (chemin) => {
   const c = path.resolve(String(chemin || ''));
   if (!permis.some((d) => c.startsWith(d + path.sep)) || !fs.existsSync(c)) return { ok: false };
   if (process.platform !== 'win32') return { ok: true, simule: true };
+  // Images et PDF : imprimés par Flocon lui-même (le lecteur par défaut, souvent Edge, est interdit aux premiers niveaux).
+  if (/\.(png|jpe?g|gif|webp)$/i.test(c)) {
+    const tmp = path.join(os.tmpdir(), 'flocon-image-' + Date.now() + '.html');
+    const url = require('url').pathToFileURL(c).href;
+    fs.writeFileSync(tmp, `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:10mm}html,body{margin:0;height:100%}img{display:block;max-width:100%;max-height:277mm;margin:auto;object-fit:contain}</style></head><body><img src="${url}"></body></html>`, 'utf8');
+    const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, partition: 'flocon-pdf' } });
+    w.loadFile(tmp).then(() => w.webContents.print({ silent: false, printBackground: true }, () => { w.destroy(); try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } }));
+    return { ok: true, dialogue: true };
+  }
+  if (/\.pdf$/i.test(c)) {
+    // Une fenêtre Flocon montre le PDF ; son bouton imprimante (en haut à droite) ouvre l'impression.
+    const w = new BrowserWindow({ width: 900, height: 1000, parent: fen || undefined, autoHideMenuBar: true, title: path.basename(c), webPreferences: { plugins: true, javascript: true, sandbox: true, partition: 'flocon-pdf-vue' } });
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    w.webContents.on('will-navigate', (e, u) => { if (!u.startsWith('file:')) e.preventDefault(); });
+    w.loadURL(require('url').pathToFileURL(c).href);
+    return { ok: true, apercu: true };
+  }
   spawn('powershell.exe', ['-NoProfile', '-Command', 'Start-Process -FilePath $args[0] -Verb Print', c], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   return { ok: true };
 });
@@ -436,6 +493,34 @@ poser('reduire', () => { if (fen && !pleinEcran) fen.minimize(); return true; })
 poser('lancer', async (t) => {
   if (t.type === 'logiciel') return lancerLogiciel(t.ref);
   if (t.type === 'jeu') { await shell.openExternal('steam://rungameid/' + encodeURIComponent(t.ref)); return { ok: true }; }
+  return { ok: false };
+});
+// Un site qui existe aussi en application (Incredibox) : si l'application est installée (Steam ou Microsoft Store,
+// achetée par le parent), on l'ouvre ; sinon la tuile ouvre le site.
+poser('appliSite', async (ref) => {
+  const a = (CAT.SITES[ref] || {}).appli; if (!a || process.platform !== 'win32') return { ok: false };
+  // Une copie posée par le parent sur le disque (ex. C:\Games\Incredibox…\Launcher.cmd) : cherchée sur deux niveaux.
+  if (a.local) {
+    const trouver = (d, prof) => {
+      let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return null; }
+      for (const re of a.local.lanceurs) { const f = l.find((x) => x.isFile() && re.test(x.name)); if (f) return path.join(d, f.name); }
+      if (prof > 0) for (const x of l.filter((y) => y.isDirectory())) { const r = trouver(path.join(d, x.name), prof - 1); if (r) return r; }
+      return null;
+    };
+    let dossiersAppli = []; try { dossiersAppli = fs.readdirSync(a.local.racine, { withFileTypes: true }).filter((x) => x.isDirectory() && a.local.dossier.test(x.name)).map((x) => path.join(a.local.racine, x.name)).sort().reverse(); } catch (e) { /* rien */ }
+    for (const d of dossiersAppli) {
+      const c = trouver(d, 1); if (!c) continue;
+      noterLancement(`${ref} : ${c}`);
+      const p = /\.(cmd|bat)$/i.test(c) ? spawn('cmd.exe', ['/c', c], { detached: true, stdio: 'ignore', cwd: path.dirname(c), windowsHide: true }) : spawn(c, [], { detached: true, stdio: 'ignore', cwd: path.dirname(c) });
+      p.unref(); return { ok: true };
+    }
+  }
+  if (a.steam && jeuxSteam().some((j) => j.id === a.steam)) { await shell.openExternal('steam://rungameid/' + a.steam); return { ok: true }; }
+  if (a.store && /^[\w.-]+$/.test(a.store)) {
+    const cmd = `$p = Get-AppxPackage -Name '*${a.store}*' | Select-Object -First 1; if ($p) { $id = (Get-AppxPackageManifest $p).Package.Applications.Application | Select-Object -First 1 -ExpandProperty Id; Start-Process ('shell:AppsFolder\\' + $p.PackageFamilyName + '!' + $id); 'ok' }`;
+    const sortie = await new Promise((ok) => { execFile('powershell.exe', ['-NoProfile', '-Command', cmd], { windowsHide: true, timeout: 20000 }, (e, so) => ok(String(so || ''))); });
+    if (/ok/.test(sortie)) return { ok: true };
+  }
   return { ok: false };
 });
 poser('urlAutorisee', (u) => CAT.urlAutorisee(u, domaines()));
@@ -467,7 +552,7 @@ poser('animOctets', (id, nom) => { if (!NOM_ANIM.test(String(nom))) return null;
 const DECORS_FLOCON = path.join(__dirname, 'ui', 'img', 'decors');
 poser('lireOctets', (chemin) => {
   const c = path.resolve(String(chemin || ''));
-  const permis = Object.values(dossiers()).concat([DECORS_FLOCON]).map((d) => path.resolve(d));
+  const permis = Object.values(dossiers()).concat([DECORS_FLOCON, PERSOS_FLOCON]).map((d) => path.resolve(d));
   if (!permis.some((d) => c.startsWith(d + path.sep)) || !EXT_IMG.test(c)) return null;
   try { return fs.readFileSync(c); } catch (e) { return null; }
 });
@@ -501,6 +586,25 @@ poser('creationPhoto', (titre, donnees, ext) => {
   for (let i = 2; fs.existsSync(cible); i++) cible = path.join(dossier, `${base} (${i}).${e}`);
   fs.writeFileSync(cible, Buffer.from(donnees)); return { ok: true, nom: path.basename(cible), chemin: cible };
 });
+// Personnages de BD : les siens (Documents\Mes personnages, PNG détourés) et ceux de Flocon (img/personnages/index.json).
+const PERSOS_FLOCON = path.join(__dirname, 'ui', 'img', 'personnages');
+poser('persoListe', () => {
+  try { fs.mkdirSync(dossiers().personnages, { recursive: true }); } catch (e) { /* rien */ }
+  const miens = listerRecursif(dossiers().personnages, /\.png$/i, 300);
+  let flocon = [];
+  try {
+    const l = lireJson(path.join(PERSOS_FLOCON, 'index.json'), []);
+    flocon = (Array.isArray(l) ? l : []).map((x) => ({ id: String(x.id || ''), nom: String(x.nom || ''), poses: (x.poses || []).filter((q) => /^[\w .()-]+\.png$/i.test(String(q.fichier || '')) && fs.existsSync(path.join(PERSOS_FLOCON, q.fichier))).map((q) => ({ nom: String(q.nom || ''), chemin: path.join(PERSOS_FLOCON, q.fichier), url: versUrl(path.join(PERSOS_FLOCON, q.fichier)) })) })).filter((x) => x.poses.length);
+  } catch (e) { flocon = []; }
+  return { miens, flocon };
+});
+poser('persoEcrire', (nom, donnees) => {
+  const d = dossiers().personnages; fs.mkdirSync(d, { recursive: true });
+  const base = (String(nom || 'Mon personnage').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().slice(0, 50)) || 'Mon personnage';
+  let cible = path.join(d, base + '.png');
+  for (let i = 2; fs.existsSync(cible); i++) cible = path.join(d, `${base} (${i}).png`);
+  fs.writeFileSync(cible, Buffer.from(donnees)); return { ok: true, nom: path.basename(cible, '.png'), chemin: cible, url: versUrl(cible) };
+});
 // Fichier pour l'imprimante 3D : seulement du STL, seulement dans « Mes créations 3D ».
 poser('ecrireStl', (titre, donnees) => {
   const dossier = dossiers().cubes; fs.mkdirSync(dossier, { recursive: true });
@@ -515,6 +619,7 @@ poser('fairePdf', async (titre, html, options) => {
   const tmp = path.join(os.tmpdir(), 'flocon-pdf-' + process.pid + '-' + Date.now() + '.html');
   fs.writeFileSync(tmp, String(html || ''), 'utf8');
   const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, partition: 'flocon-pdf' } });
+  let garder = false;
   try {
     w.webContents.session.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file|data):/.test(d.url) }));
     await w.loadFile(tmp);
@@ -522,9 +627,15 @@ poser('fairePdf', async (titre, html, options) => {
     const dossier = dossiers().creations; fs.mkdirSync(dossier, { recursive: true });
     const base = (String(titre || 'Mon livret').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().slice(0, 60)) || 'Mon livret';
     const cible = path.join(dossier, base + '.pdf'); fs.writeFileSync(cible, pdf);
-    if (o.imprimer && process.platform === 'win32') spawn('powershell.exe', ['-NoProfile', '-Command', 'Start-Process -FilePath $args[0] -Verb Print', cible], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-    return { ok: true, nom: path.basename(cible), chemin: cible };
-  } finally { w.destroy(); try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } }
+    // Imprimer : la fenêtre d'impression de Windows s'ouvre ici même. (Avant, le PDF partait vers le lecteur PDF
+    // par défaut, souvent Edge, interdit aux niveaux 1 et 2 : rien ne s'ouvrait.)
+    if (o.imprimer && !process.env.FLOCON_CAMERA_FACTICE) {
+      garder = true;
+      const fin = () => { try { w.destroy(); } catch (e) { /* rien */ } try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } };
+      setTimeout(() => w.webContents.print({ silent: false, printBackground: true, landscape: !!o.paysage, pageSize: o.format === 'A5' ? 'A5' : 'A4', margins: { marginType: 'none' } }, (ok, raison) => { if (!ok && raison && raison !== 'Print job canceled') console.error('impression : ' + raison); fin(); }), 50);
+    }
+    return { ok: true, nom: path.basename(cible), chemin: cible, imprime: !!o.imprimer };
+  } finally { if (!garder) { w.destroy(); try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } } }
 });
 poser('jeuxSteam', () => jeuxSteam());
 poser('lireDoc', (dossier, fichier) => { const { p } = sur(dossier, fichier); return lireJson(p, null); });

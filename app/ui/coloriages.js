@@ -162,13 +162,16 @@ function vueColoriages() {
         <button class="carte-coloriage" data-a="colMode" data-m="mandala"><span class="e">🌸</span><b>Mandala</b><span class="muet">Un nouveau à chaque fois, aussi compliqué que tu veux.</span></button>
         <button class="carte-coloriage" data-a="colMode" data-m="pixel"><span class="e">👾</span><b>Pixel art à numéros</b><span class="muet">Case par case, un dessin apparaît.</span></button>
         <button class="carte-coloriage" data-a="colMode" data-m="dessin"><span class="e">✍️</span><b>Mon dessin en coloriage</b><span class="muet">Dessine au feutre noir, Flocon en fait un coloriage.</span></button>
+        <button class="carte-coloriage" data-a="colPersos"><span class="e">🦊</span><b>Les personnages à colorier</b><span class="muet">Lila, Tom, Boulon, Plume… à colorier ici ou à imprimer.</span></button>
+        <button class="carte-coloriage" data-a="colMode" data-m="mespixels"><span class="e">🟡</span><b>Mes pixels et mes perles</b><span class="muet">Invente ton dessin en pixels, anime-le, puis fais-le en perles à repasser.</span></button>
       </div></div>`;
   }
   if (mode === 'dessin') return vueDessinColoriage();
+  if (mode === 'mespixels') return pxVue();
   const graine = v.graine || (v.graine = Math.floor(Math.random() * 1e9));
   if (mode === 'mandala') {
     const sym = v.sym || 8, an = v.anneaux || 4; const m = mandala(graine, sym, an);
-    return `<div class="section coloriages">${entete('Mandala', '<button class="btn petit" style="background:#F28C28" data-a="colImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
+    return `<div class="section coloriages">${entete('Mandala', '<button class="btn petit" data-a="colImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
       <div class="atelier-coloriage"><div class="feuille-coloriage" id="col-feuille"><svg viewBox="0 0 620 620" class="mandala" id="col-svg">${m.zones.join('')}</svg></div>
       <div class="panneau outils-coloriage">
         <div class="reglage"><b>Symétrie</b><span class="rang">${[6, 8, 12].map((x) => `<button class="puce ${sym === x ? 'on' : ''}" data-a="colSym" data-s="${x}">${x}</button>`).join('')}</span></div>
@@ -184,7 +187,7 @@ function vueColoriages() {
   const prep = magique ? preparerMagie(sprite, type, graine) : { g: grille(sprite), r: regions(grille(sprite)) };
   const legende = magique ? chars.map((ch, i) => `<button class="leg ${COL.pinceau === i ? 'on' : ''}" data-a="colPinceau" data-i="${i}"><span class="pastille" style="background:${sprite.couleurs[ch]}"></span><b>${esc(String(prep.valeurs[ch]))}</b></button>`).join('')
     : chars.map((ch, i) => `<button class="leg ${COL.pinceau === i ? 'on' : ''}" data-a="colPinceau" data-i="${i}"><span class="pastille" style="background:${sprite.couleurs[ch]}"></span><b>${i + 1}</b></button>`).join('');
-  return `<div class="section coloriages">${entete(magique ? 'Coloriage magique' : 'Pixel art à numéros', '<button class="btn petit" style="background:#F28C28" data-a="colImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
+  return `<div class="section coloriages">${entete(magique ? 'Coloriage magique' : 'Pixel art à numéros', (magique ? '' : '<button class="btn petit doux" data-a="pxPerlesSprite">🟡 Plan de perles</button>') + '<button class="btn petit" data-a="colImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
     <div class="atelier-coloriage"><div class="feuille-coloriage" id="col-feuille">${grillePixelSvg(prep, sprite, magique)}</div>
     <div class="panneau outils-coloriage">
       ${magique ? `<div class="reglage"><b>Le défi</b><span class="rang wrap">${Object.entries(MAGIE).map(([k, x]) => `<button class="puce ${type === k ? 'on' : ''}" data-a="colMagie" data-t="${k}">${esc(x.nom)}</button>`).join('')}</span></div>` : ''}
@@ -302,14 +305,14 @@ A.fermerVue = async (d) => {
 const COLD = { cam: null, picker: null, source: null, sensib: 3, toile: null, traits: null, histo: [] };
 function vueDessinColoriage() {
   const camera = COLD.cam ? `<div class="panneau cold-cam"><div class="ecran-photo"><video id="cold-video" autoplay muted playsinline></video><div class="compte" id="cold-compte"></div></div>
-      <div class="rang"><button class="btn grand" style="background:#F28C28" data-a="coldClic">Clic !</button><button class="btn doux" data-a="coldCamFermer">Annuler</button></div></div>` : '';
+      <div class="rang"><button class="btn grand" data-a="coldClic">Clic !</button><button class="btn doux" data-a="coldCamFermer">Annuler</button></div></div>` : '';
   if (!COLD.source) {
     return `<div class="section coloriages">${entete('Mon dessin en coloriage')}
       ${camera || `<div class="panneau cold-accueil"><div class="cold-etapes"><div><i>1</i><p>Dessine sur une feuille blanche, <b>au feutre noir</b>, avec des formes bien fermées.</p></div><div><i>2</i><p>Photographie-le, ou choisis une image de ta galerie.</p></div><div><i>3</i><p>Flocon garde les traits : imprime-le ou colorie-le ici !</p></div></div>
-        <div class="rang"><button class="btn grand" style="background:#F28C28" data-a="coldCam">📷 Photographier mon dessin</button><button class="btn doux grand" data-a="coldImages">${COLD.picker ? 'Fermer' : '🖼 Choisir une image'}</button></div>
-        ${COLD.picker ? `<div class="choix-photos">${COLD.picker.map((f) => `<button data-a="coldChoisir" data-c="${esc(f.chemin)}"><img src="${esc(f.url)}" alt="" loading="lazy"></button>`).join('') || '<p class="muet">Pas encore d’image.</p>'}</div>` : ''}</div>`}</div>`;
+        <div class="rang"><button class="btn grand" data-a="coldCam">📷 Photographier mon dessin</button><button class="btn doux grand" data-a="coldImages">${COLD.picker ? 'Fermer' : '🖼 Choisir une image'}</button></div>
+        ${COLD.picker ? `<div class="choix-photos">${COLD.picker.map((f) => f.interne ? `<button data-a="coldChoisirPerso" data-u="${esc(f.url)}" title="${esc(f.nom)}"><img src="${esc(f.url)}" alt="${esc(f.nom)}" loading="lazy"></button>` : `<button data-a="coldChoisir" data-c="${esc(f.chemin)}"><img src="${esc(f.url)}" alt="" loading="lazy"></button>`).join('') || '<p class="muet">Pas encore d’image.</p>'}</div>` : ''}</div>`}</div>`;
   }
-  return `<div class="section coloriages">${entete('Mon dessin en coloriage', '<button class="btn petit" style="background:#F28C28" data-a="coldImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
+  return `<div class="section coloriages">${entete(COLD.nomPerso ? 'Colorie ' + COLD.nomPerso : 'Mon dessin en coloriage', '<button class="btn petit" data-a="coldImprimer">🖨 Imprimer pour colorier aux feutres</button>')}
     <div class="atelier-coloriage"><div class="feuille-coloriage cold-feuille" id="cold-place"></div>
     <div class="panneau outils-coloriage">
       <div class="reglage"><b>Les traits</b><span class="rang">${[[1, 'Moins'], [3, 'Normal'], [5, 'Plus']].map(([x, nom]) => `<button class="puce ${COLD.sensib === x ? 'on' : ''}" data-a="coldSensib" data-s="${x}">${nom}</button>`).join('')}</span>
@@ -407,7 +410,7 @@ function coldTraitsSeuls() { // les traits seuls, sur fond blanc, pour l'impress
 }
 const colModeAvantDessin = A.colMode;
 Object.assign(A, {
-  colMode: (d) => { if (d.m === 'dessin') { COLD.source = null; COLD.toile = null; COLD.picker = null; } colModeAvantDessin(d); },
+  colMode: (d) => { if (d.m === 'dessin') { COLD.source = null; COLD.toile = null; COLD.picker = null; COLD.nomPerso = null; } colModeAvantDessin(d); },
   coldCam: () => { COLD.cam = {}; COLD.picker = null; render(); },
   coldCamFermer: () => { coldCouperCam(); render(); },
   coldClic: async () => {
@@ -422,8 +425,20 @@ Object.assign(A, {
     COLD.picker = (cr || []).filter((f) => f.type === 'image').concat(ph || []); render();
   },
   coldChoisir: async (d) => {
+    COLD.nomPerso = null;
     const r = await F.lireOctets(d.c); if (!r || r.erreur) { toast('Je n’arrive pas à ouvrir cette image.'); return; }
     try { await coldCharger(await createImageBitmap(new Blob([r instanceof Uint8Array ? r : new Uint8Array(r)]))); } catch (e) { toast('Je n’arrive pas à ouvrir cette image.'); }
+  },
+  // Les personnages de Flocon, en version contour (img/personnages/index.json, champ « contour »).
+  colPersos: async () => {
+    A.colMode({ m: 'dessin' });
+    let l = []; try { const r = await fetch('img/personnages/index.json'); l = r.ok ? await r.json() : []; } catch (e) { l = []; }
+    COLD.picker = (Array.isArray(l) ? l : []).flatMap((p) => (p.poses || []).filter((x) => x.contour).map((x) => ({ interne: true, url: 'img/personnages/' + x.contour, nom: p.nom + ' · ' + x.nom })));
+    render();
+  },
+  coldChoisirPerso: async (d) => {
+    const f = (COLD.picker || []).find((x) => x.url === d.u); COLD.nomPerso = f ? f.nom.split(' · ')[0] : null;
+    try { const r = await fetch(d.u); await coldCharger(await createImageBitmap(await r.blob())); } catch (e) { toast('Je n’arrive pas à ouvrir cette image.'); }
   },
   coldSensib: (d) => { COLD.sensib = Number(d.s); coldConstruire(); render(); },
   coldEffacer: () => { coldConstruire(); render(); },
@@ -446,11 +461,252 @@ A.colGarder = async (d) => {
   toast(r && r.ok ? 'Ton coloriage est dans ta galerie !' : 'Je n’ai pas pu le garder.');
 };
 (() => { const st = document.createElement('style'); st.textContent = `
-.cold-accueil{display:flex;flex-direction:column;gap:16px}
-.cold-etapes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.cold-etapes>div{background:#FFF4E6;border-radius:16px;padding:14px;display:flex;gap:10px;align-items:flex-start;line-height:1.4}
+.cold-accueil{display:flex;flex-direction:column;gap:var(--e-4)}
+.cold-etapes{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--e-3)}
+.cold-etapes>div{background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-3) var(--e-4);display:flex;gap:var(--e-2);align-items:flex-start;line-height:1.4;font-size:var(--t-m)}
 .cold-etapes p{margin:0}
-.cold-etapes i{font-style:normal;flex:0 0 30px;height:30px;border-radius:50%;background:#F28C28;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
-.cold-cam{display:flex;flex-direction:column;gap:12px;align-items:center}
+.cold-etapes i{font-style:normal;flex:0 0 30px;height:30px;border-radius:var(--r-rond);background:var(--accent);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.cold-cam{display:flex;flex-direction:column;gap:var(--e-3);align-items:center}
 .cold-feuille{display:flex;align-items:center;justify-content:center}
-.cold-toile{max-width:100%;max-height:calc(100vh - 230px);background:#fff;cursor:crosshair;touch-action:none;border-radius:6px}`; document.head.appendChild(st); })();
+.cold-toile{max-width:100%;max-height:calc(100vh - 230px);background:var(--surface-pleine);cursor:crosshair;touch-action:none;border-radius:var(--r-s)}`; document.head.appendChild(st); })();
+
+// ======================================================================
+// MES PIXELS ET MES PERLES (inspiré de Pixelorama) : elle invente ses dessins
+// en pixels, les anime sur 2 à 4 images, et en tire un plan de perles à repasser
+// à l'échelle réelle (perles « midi », 5 mm), avec la liste des perles à sortir.
+// Ses dessins sont gardés dans son profil (S.profil.pixels).
+// ======================================================================
+// Les couleurs sont celles de perles courantes : un dessin fait avec elles se monte tel quel.
+const PX_PERLES = [
+  ['blanc', '#FFFFFF'], ['crème', '#F3E5C0'], ['jaune', '#FFD823'], ['orange', '#FF8C1A'], ['rouge', '#D9262E'], ['bordeaux', '#8E1B2B'],
+  ['rose clair', '#F7B6CF'], ['rose vif', '#E8458B'], ['lilas', '#B79FD9'], ['violet', '#7B3FA0'], ['bleu clair', '#8CC8F0'], ['bleu', '#2D6FD2'],
+  ['bleu marine', '#1E2F6B'], ['turquoise', '#1FB5A8'], ['vert clair', '#A6D96A'], ['vert', '#43B649'], ['vert foncé', '#1F6B35'], ['beige', '#E9C9A0'],
+  ['caramel', '#C68E54'], ['marron', '#6B3E26'], ['gris', '#9AA0A6'], ['noir', '#1A1A1A']
+];
+const PX_CODES = 'abcdefghijklmnopqrstuv'; // une lettre par couleur de perle ; « . » = pas de perle
+const PX_TAILLES = [16, 24, 29];
+const PX = { outil: 'crayon', couleur: 4, miroir: false, oignon: true, img: 0, histo: [], apercu: null, trace: false, miniatures: {} };
+function pxDessins() { if (!S.profil.pixels) S.profil.pixels = []; return S.profil.pixels; }
+function pxCourant() { return pxDessins().find((x) => x.id === S.vue.pxId); }
+let pxMinuterie = null;
+function pxSauver() { const d = pxCourant(); if (d) d.modifie = new Date().toISOString(); clearTimeout(pxMinuterie); pxMinuterie = setTimeout(() => sauverProfil(), 400); }
+function pxCouleurDe(ch) { const i = PX_CODES.indexOf(ch); return i < 0 ? null : PX_PERLES[i][1]; }
+// Une image du dessin en canvas, chaque pixel agrandi net (sans flou).
+function pxCanvas(d, image, k, fond) {
+  const c = document.createElement('canvas'); c.width = d.taille * k; c.height = d.taille * k; const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false; if (fond) { x.fillStyle = fond; x.fillRect(0, 0, c.width, c.height); }
+  const t = d.images[image] || '';
+  for (let i = 0; i < t.length; i++) { const col = pxCouleurDe(t[i]); if (col) { x.fillStyle = col; x.fillRect((i % d.taille) * k, Math.floor(i / d.taille) * k, k, k); } }
+  return c;
+}
+function pxMiniature(d) {
+  const cle = d.id + (d.modifie || '');
+  if (!PX.miniatures[cle]) PX.miniatures[cle] = pxCanvas(d, 0, Math.max(2, Math.floor(96 / d.taille)), '#fff').toDataURL('image/png');
+  return PX.miniatures[cle];
+}
+function pxVue() {
+  const d = pxCourant();
+  if (!d) {
+    const l = pxDessins().slice().sort((a, b) => String(b.modifie || '').localeCompare(String(a.modifie || '')));
+    return `<div class="section coloriages">${entete('Mes pixels et mes perles')}
+      <div class="panneau px-nouveau"><div class="grow"><h3>Un nouveau dessin en pixels</h3><p class="muet" style="margin:4px 0 0">Chaque case est un pixel… et une perle à repasser. 29 × 29, c’est la taille d’une grande plaque carrée.</p></div>
+        <div class="rang">${PX_TAILLES.map((n) => `<button class="btn" data-a="pxNouveau" data-n="${n}">${n} × ${n}</button>`).join('')}</div></div>
+      ${l.length ? `<div class="px-liste">${l.map((x) => `<button class="px-carte" data-a="pxOuvrir" data-id="${esc(x.id)}"><img src="${pxMiniature(x)}" alt=""><b>${esc(x.nom)}</b><span class="muet">${x.taille} × ${x.taille}${x.images.length > 1 ? ' · ' + x.images.length + ' images' : ''}</span></button>`).join('')}</div>`
+        : '<p class="muet" style="text-align:center">Tes dessins en pixels apparaîtront ici. Tu peux aussi faire un plan de perles avec les dessins du « Pixel art à numéros ».</p>'}</div>`;
+  }
+  const n = d.images.length; const plus = outilsPlus('pixels');
+  const outil = (o, ic, nom) => `<button class="puce ${PX.outil === o ? 'on' : ''}" data-a="pxOutil" data-o="${o}" title="${nom}">${ic} ${nom}</button>`;
+  return `<div class="section coloriages">${entete(d.nom, `<button class="btn petit" data-a="pxPerles">🟡 Imprimer mon plan de perles</button>`)}
+    <div class="atelier-coloriage px-atelier"><div class="feuille-coloriage px-feuille"><canvas id="px-toile" width="464" height="464"></canvas></div>
+    <div class="panneau outils-coloriage">
+      <div class="rang wrap">${outil('crayon', '✏️', 'Crayon')}${outil('gomme', '🧽', 'Gomme')}${outil('pot', '🪣', 'Pot')}${plus ? outil('pipette', '💧', 'Pipette') : ''}<button class="puce" data-a="pxAnnuler">↶ Annuler</button></div>
+      <div class="px-palette">${PX_PERLES.map(([nom, c], i) => `<button class="${PX.couleur === i ? 'on' : ''}" style="background:${c}" data-a="pxCouleur" data-i="${i}" title="${esc(nom)}" aria-label="${esc(nom)}"></button>`).join('')}</div>
+      <div class="muet" id="px-nom-couleur">Couleur : <b>${esc(PX_PERLES[PX.couleur][0])}</b></div>
+      ${boutonPlus('pixels')}
+      ${plus ? `<div class="reglage"><b>Miroir</b><span class="rang"><button class="puce ${PX.miroir ? 'on' : ''}" data-a="pxMiroir">🦋 Dessiner des deux côtés</button></span></div>
+      <div class="reglage"><b>Animation</b><div class="px-images">${d.images.map((_, i) => `<button class="${PX.img === i ? 'on' : ''}" data-a="pxImage" data-i="${i}"><img src="${pxCanvas(d, i, 2, '#fff').toDataURL()}" alt=""><span>${i + 1}</span></button>`).join('')}${n < 4 ? '<button class="px-ajout" data-a="pxAjoutImage">+ Image</button>' : ''}</div>
+        <span class="rang wrap">${n > 1 ? `<button class="puce ${PX.apercu ? 'on' : ''}" data-a="pxApercu">${PX.apercu ? '■ Stop' : '▶ Voir bouger'}</button><button class="puce ${PX.oignon ? 'on' : ''}" data-a="pxOignon">👻 Voir l’image d’avant</button><button class="puce" data-a="pxEnleverImage">🗑 Enlever cette image</button>` : '<span class="muet">Ajoute une image pour animer ton dessin : elle part d’une copie de la précédente.</span>'}</span></div>` : ''}
+      <div class="rang wrap"><button class="btn doux" data-a="pxGarder">💾 Garder en image</button>${n > 1 ? '<button class="btn doux" data-a="pxVideo">🎞 Garder l’animation</button>' : ''}<button class="btn doux" data-a="pxRenommer">✏️ Nom</button></div>
+    </div></div></div>`;
+}
+function pxDessiner() {
+  const c = document.getElementById('px-toile'); const d = pxCourant(); if (!c || !d) return;
+  const N = d.taille; const T = Math.floor(464 / N); if (c.width !== N * T) { c.width = N * T; c.height = N * T; }
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  // damier clair : les cases vides (sans perle)
+  for (let i = 0; i < N * N; i++) { x.fillStyle = ((i % N) + Math.floor(i / N)) % 2 ? '#F4F5F9' : '#FFFFFF'; x.fillRect((i % N) * T, Math.floor(i / N) * T, T, T); }
+  const enApercu = !!PX.apercu; const im = enApercu ? PX.apercuImg : PX.img;
+  if (!enApercu && PX.oignon && outilsPlus('pixels') && im > 0) { x.globalAlpha = 0.28; x.drawImage(pxCanvas(d, im - 1, T), 0, 0); x.globalAlpha = 1; }
+  x.drawImage(pxCanvas(d, im, T), 0, 0);
+  x.strokeStyle = 'rgba(40,40,70,.18)'; x.lineWidth = 1; x.beginPath();
+  for (let i = 0; i <= N; i++) { x.moveTo(i * T + 0.5, 0); x.lineTo(i * T + 0.5, N * T); x.moveTo(0, i * T + 0.5); x.lineTo(N * T, i * T + 0.5); }
+  x.stroke();
+  if (PX.miroir && outilsPlus('pixels')) { x.strokeStyle = 'rgba(224,69,123,.8)'; x.setLineDash([6, 4]); x.beginPath(); x.moveTo(N * T / 2, 0); x.lineTo(N * T / 2, N * T); x.stroke(); x.setLineDash([]); }
+}
+function pxPoser(ix, iy, ch) {
+  const d = pxCourant(); const N = d.taille; const t = d.images[PX.img].split('');
+  const l = [[ix, iy]]; if (PX.miroir && outilsPlus('pixels')) l.push([N - 1 - ix, iy]);
+  let change = false; l.forEach(([a, b]) => { const k = b * N + a; if (t[k] !== ch) { t[k] = ch; change = true; } });
+  if (change) d.images[PX.img] = t.join('');
+  return change;
+}
+function pxRemplir(ix, iy, ch) {
+  const d = pxCourant(); const N = d.taille; const t = d.images[PX.img].split(''); const cible = t[iy * N + ix]; if (cible === ch) return;
+  const pile = [[ix, iy]];
+  while (pile.length) { const [a, b] = pile.pop(); if (a < 0 || b < 0 || a >= N || b >= N || t[b * N + a] !== cible) continue; t[b * N + a] = ch; pile.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); }
+  d.images[PX.img] = t.join('');
+}
+function pxCase(e) { const c = document.getElementById('px-toile'); const d = pxCourant(); const r = c.getBoundingClientRect(); const ix = Math.floor((e.clientX - r.left) / r.width * d.taille); const iy = Math.floor((e.clientY - r.top) / r.height * d.taille); return ix < 0 || iy < 0 || ix >= d.taille || iy >= d.taille ? null : [ix, iy]; }
+function pxGeste(e, debut) {
+  const d = pxCourant(); const p = pxCase(e); if (!d || !p) return;
+  if (debut) { pxArreterApercu(); PX.histo.push({ id: d.id, img: PX.img, t: d.images[PX.img] }); if (PX.histo.length > 40) PX.histo.shift(); }
+  const ch = PX.outil === 'gomme' ? '.' : PX_CODES[PX.couleur];
+  if (PX.outil === 'pipette') { if (!debut) return; const v = d.images[PX.img][p[1] * d.taille + p[0]]; if (v === '.') PX.outil = 'gomme'; else { PX.couleur = PX_CODES.indexOf(v); PX.outil = 'crayon'; } render(); return; }
+  if (PX.outil === 'pot') { if (debut) { pxRemplir(p[0], p[1], ch); pxDessiner(); pxSauver(); } return; }
+  if (pxPoser(p[0], p[1], ch)) pxDessiner();
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!(e.target && e.target.id === 'px-toile') || e.button > 0) return;
+  e.preventDefault(); PX.trace = true; try { e.target.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } pxGeste(e, true);
+});
+document.addEventListener('pointermove', (e) => { if (PX.trace && e.target && e.target.id === 'px-toile') pxGeste(e, false); });
+document.addEventListener('pointerup', () => { if (!PX.trace) return; PX.trace = false; pxSauver(); pxRafraichirImages(); });
+function pxRafraichirImages() { const d = pxCourant(); if (!d) return; document.querySelectorAll('.px-images [data-a="pxImage"] img').forEach((im, i) => { im.src = pxCanvas(d, i, 2, '#fff').toDataURL(); }); }
+function pxArreterApercu() { if (!PX.apercu) return; clearInterval(PX.apercu); PX.apercu = null; const b = document.querySelector('[data-a="pxApercu"]'); if (b) { b.textContent = '▶ Voir bouger'; b.classList.remove('on'); } pxDessiner(); }
+// PNG animé (APNG) : on assemble les images PNG du navigateur, chunk par chunk, avec leur CRC.
+const PX_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function pxCrc(octets) { let c = 0xFFFFFFFF; for (let i = 0; i < octets.length; i++) c = PX_CRC[(c ^ octets[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function pxChunks(png) { const v = new DataView(png.buffer, png.byteOffset, png.byteLength); const l = []; let i = 8; while (i < png.length) { const n = v.getUint32(i); const type = String.fromCharCode(...png.subarray(i + 4, i + 8)); l.push({ type, data: png.subarray(i + 8, i + 8 + n) }); i += 12 + n; } return l; }
+function pxApng(pngs, delaiMs) {
+  const morceaux = [Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])];
+  const chunk = (type, data) => { const o = new Uint8Array(12 + data.length); const v = new DataView(o.buffer); v.setUint32(0, data.length); for (let i = 0; i < 4; i++) o[4 + i] = type.charCodeAt(i); o.set(data, 8); v.setUint32(8 + data.length, pxCrc(o.subarray(4, 8 + data.length))); morceaux.push(o); };
+  const u32 = (...l) => { const o = new Uint8Array(l.length * 4); const v = new DataView(o.buffer); l.forEach((x, i) => v.setUint32(i * 4, x)); return o; };
+  const premiers = pxChunks(pngs[0]); const ihdr = premiers.find((c) => c.type === 'IHDR').data; const W = new DataView(ihdr.buffer, ihdr.byteOffset).getUint32(0), H = new DataView(ihdr.buffer, ihdr.byteOffset).getUint32(4);
+  chunk('IHDR', ihdr); chunk('acTL', u32(pngs.length, 0)); let seq = 0;
+  pngs.forEach((png, i) => {
+    const fc = new Uint8Array(26); const v = new DataView(fc.buffer); v.setUint32(0, seq++); v.setUint32(4, W); v.setUint32(8, H); v.setUint32(12, 0); v.setUint32(16, 0); v.setUint16(20, delaiMs); v.setUint16(22, 1000); fc[24] = 0; fc[25] = 0; chunk('fcTL', fc);
+    pxChunks(png).filter((c) => c.type === 'IDAT').forEach((c) => { if (i === 0) chunk('IDAT', c.data); else { const f = new Uint8Array(4 + c.data.length); new DataView(f.buffer).setUint32(0, seq++); f.set(c.data, 4); chunk('fdAT', f); } });
+  });
+  chunk('IEND', new Uint8Array(0));
+  const total = morceaux.reduce((a, m) => a + m.length, 0); const out = new Uint8Array(total); let p = 0; morceaux.forEach((m) => { out.set(m, p); p += m.length; }); return out;
+}
+// Couleur de perle la plus proche d'une couleur quelconque (pour les dessins de Flocon).
+function pxPerleProche(hex) {
+  const v = parseInt(hex.slice(1), 16); const r = v >> 16, g = (v >> 8) & 255, b = v & 255; let best = 0, dmin = Infinity;
+  PX_PERLES.forEach(([, c], i) => { const w = parseInt(c.slice(1), 16); const dr = r - (w >> 16), dg = g - ((w >> 8) & 255), db = b - (w & 255); const dd = 2 * dr * dr + 4 * dg * dg + 3 * db * db; if (dd < dmin) { dmin = dd; best = i; } });
+  return best;
+}
+// Le plan de perles : une case = une perle « midi » (5 mm), à l'échelle réelle sur un A4.
+function pxPlanPerles(nom, W, H, cases) {
+  const T = 5; const compte = {}; cases.forEach((i) => { if (i >= 0) compte[i] = (compte[i] || 0) + 1; });
+  const total = Object.values(compte).reduce((a, b) => a + b, 0);
+  const sombre = (c) => { const v = parseInt(c.slice(1), 16); return ((v >> 16) * 0.3 + ((v >> 8) & 255) * 0.59 + (v & 255) * 0.11) < 140; };
+  const numeros = Object.keys(compte).map(Number).sort((a, b) => compte[b] - compte[a]); const num = {}; numeros.forEach((i, k) => { num[i] = k + 1; });
+  let svg = '';
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = cases[y * W + x]; const cx = x * T + T / 2, cy = y * T + T / 2;
+    if (i < 0) svg += `<circle cx="${cx}" cy="${cy}" r="0.45" fill="#bbb"/>`;
+    else { const c = PX_PERLES[i][1]; svg += `<circle cx="${cx}" cy="${cy}" r="2.15" fill="${c}" stroke="#555" stroke-width="0.15"/><text x="${cx}" y="${cy + 0.75}" fill="${sombre(c) ? '#fff' : '#222'}">${num[i]}</text>`; }
+  }
+  let lignes = ''; for (let k = 0; k <= W; k++) lignes += `<line x1="${k * T}" y1="0" x2="${k * T}" y2="${H * T}" stroke-width="${k % 5 === 0 ? 0.35 : 0.08}"/>`;
+  for (let k = 0; k <= H; k++) lignes += `<line x1="0" y1="${k * T}" x2="${W * T}" y2="${k * T}" stroke-width="${k % 5 === 0 ? 0.35 : 0.08}"/>`;
+  let reperes = ''; for (let k = 0; k < W; k++) reperes += `<text class="rep" x="${k * T + T / 2}" y="-1.3">${k + 1}</text>`;
+  for (let k = 0; k < H; k++) reperes += `<text class="rep" x="-2.6" y="${k * T + T / 2 + 0.7}">${k + 1}</text>`;
+  const larg = W * T, haut = H * T;
+  const liste = numeros.map((i) => `<li><span class="p" style="background:${PX_PERLES[i][1]};color:${sombre(PX_PERLES[i][1]) ? '#fff' : '#222'}">${num[i]}</span><b>${compte[i]}</b> perle${compte[i] > 1 ? 's' : ''} ${esc(PX_PERLES[i][0])}</li>`).join('');
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>@page{size:A4;margin:10mm}body{margin:0;font-family:sans-serif;color:#222}
+    h1{font-size:16pt;margin:0 0 1mm}.sous{font-size:9.5pt;color:#555;margin:0 0 4mm}
+    svg{display:block;margin:0 auto;overflow:visible}svg text{font:700 2.1px sans-serif;text-anchor:middle}svg .rep{font:400 1.8px sans-serif;fill:#666}svg line{stroke:#888}
+    h2{font-size:12pt;margin:5mm 0 2mm}ul{list-style:none;padding:0;margin:0;columns:3;font-size:10pt}li{margin:0 0 1.6mm;break-inside:avoid;display:flex;align-items:center;gap:2mm}
+    .p{display:inline-flex;align-items:center;justify-content:center;width:5mm;height:5mm;border-radius:50%;border:.3mm solid #555;font-size:7pt;font-weight:700}
+    .conseil{box-sizing:border-box;margin-top:4mm;border:.4mm solid #F28C28;border-radius:3mm;padding:3mm 4mm;font-size:9.5pt;line-height:1.4}</style></head><body>
+    <h1>Mon plan de perles : ${esc(nom)}</h1><p class="sous">${W} × ${H} perles · taille réelle (perles « midi », 5 mm) : pose ta plaque sur le plan, chaque rond est une perle. À l’impression, garde la taille réelle (100 %).</p>
+    <svg width="${larg}mm" height="${haut}mm" viewBox="0 0 ${larg} ${haut}">${lignes}${svg}${reperes}</svg>
+    <h2>Il te faut : ${total} perles</h2><ul>${liste}</ul>
+    <div class="conseil"><b>Le repassage, c’est avec un adulte.</b> Pose une feuille de papier cuisson sur les perles, puis le fer chaud sans vapeur, en tournant doucement 10 à 20 secondes, jusqu’à ce que les perles fondent un peu. Laisse refroidir sous un livre pour qu’il reste bien plat, puis retourne et recommence de l’autre côté si tu veux.</div>
+    </body></html>`;
+}
+async function pxImprimerPlan(nom, W, H, cases) {
+  if (!cases.some((i) => i >= 0)) { toast('Ton dessin est vide : pose d’abord quelques pixels.'); return; }
+  const r = await F.fairePdf('Plan de perles ' + nom, pxPlanPerles(nom, W, H, cases), { imprimer: true });
+  toast(r && r.ok ? 'Ton plan de perles est prêt : la fenêtre de l’imprimante s’ouvre. Il est aussi dans ta galerie, en PDF.' : 'Je n’ai pas pu préparer le plan.', 7000);
+}
+const PX_NOMS = ['Mon héros', 'Ma créature', 'Mon trésor', 'Mon petit monstre', 'Mon robot', 'Mon animal', 'Ma potion', 'Mon vaisseau'];
+Object.assign(A, {
+  pxNouveau: (d) => {
+    const n = Number(d.n); const l = pxDessins(); if (l.length >= 40) { toast('Tu as déjà 40 dessins : enlève-en un avant d’en créer un nouveau.'); return; }
+    const x = { id: 'px' + Date.now().toString(36), nom: PX_NOMS[l.length % PX_NOMS.length], taille: n, images: ['.'.repeat(n * n)], modifie: new Date().toISOString() };
+    l.push(x); PX.img = 0; PX.histo = []; PX.outil = 'crayon'; S.vue.pxId = x.id; sauverProfil(); render();
+  },
+  pxOuvrir: (d) => { PX.img = 0; PX.histo = []; PX.outil = 'crayon'; S.vue.pxId = d.id; render(); },
+  pxOutil: (d) => { PX.outil = d.o; document.querySelectorAll('[data-a="pxOutil"]').forEach((b) => b.classList.toggle('on', b.dataset.o === d.o)); },
+  pxCouleur: (d) => {
+    PX.couleur = Number(d.i); if (PX.outil === 'gomme' || PX.outil === 'pipette') PX.outil = 'crayon';
+    document.querySelectorAll('[data-a="pxCouleur"]').forEach((b) => b.classList.toggle('on', b.dataset.i === d.i));
+    document.querySelectorAll('[data-a="pxOutil"]').forEach((b) => b.classList.toggle('on', b.dataset.o === PX.outil));
+    const z = document.getElementById('px-nom-couleur'); if (z) z.innerHTML = 'Couleur : <b>' + esc(PX_PERLES[PX.couleur][0]) + '</b>';
+  },
+  pxMiroir: () => { PX.miroir = !PX.miroir; render(); },
+  pxOignon: () => { PX.oignon = !PX.oignon; render(); },
+  pxAnnuler: () => {
+    const d = pxCourant(); if (!d) return; let k = PX.histo.length - 1; while (k >= 0 && PX.histo[k].id !== d.id) k--; if (k < 0) return;
+    const h = PX.histo.splice(k, 1)[0]; if (h.img < d.images.length) { d.images[h.img] = h.t; PX.img = h.img; } pxArreterApercu(); pxSauver(); render();
+  },
+  pxImage: (d) => { pxArreterApercu(); PX.img = Number(d.i); render(); },
+  pxAjoutImage: () => { const d = pxCourant(); if (!d || d.images.length >= 4) return; pxArreterApercu(); d.images.splice(PX.img + 1, 0, d.images[PX.img]); PX.img++; pxSauver(); render(); },
+  pxEnleverImage: () => { const d = pxCourant(); if (!d || d.images.length < 2) return; pxArreterApercu(); d.images.splice(PX.img, 1); PX.img = Math.max(0, PX.img - 1); pxSauver(); render(); },
+  pxApercu: () => {
+    const d = pxCourant(); if (!d) return; if (PX.apercu) { pxArreterApercu(); return; }
+    PX.apercuImg = 0; PX.apercu = setInterval(() => { if (!document.getElementById('px-toile')) { pxArreterApercu(); return; } PX.apercuImg = (PX.apercuImg + 1) % d.images.length; pxDessiner(); }, 250);
+    const b = document.querySelector('[data-a="pxApercu"]'); if (b) { b.textContent = '■ Stop'; b.classList.add('on'); } pxDessiner();
+  },
+  pxRenommer: () => {
+    const d = pxCourant(); if (!d) return; const h = document.querySelector('.entete h2'); if (!h) return;
+    h.innerHTML = `<input class="champ" id="px-nom" maxlength="40" value="${esc(d.nom)}" style="font-size:20px;max-width:320px">`; const i = document.getElementById('px-nom'); i.focus(); i.select();
+    const fin = () => { const v = i.value.trim(); if (v) d.nom = v; pxSauver(); render(); };
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') fin(); }); i.addEventListener('blur', fin, { once: true });
+  },
+  pxGarder: async () => {
+    const d = pxCourant(); if (!d) return; const c = pxCanvas(d, PX.img, Math.max(8, Math.floor(640 / d.taille)), '#fff');
+    const b = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+    const r = await F.creationPhoto(d.nom, new Uint8Array(await b.arrayBuffer()), 'png');
+    toast(r && r.ok ? 'Ton dessin en pixels est dans ta galerie !' : 'Je n’ai pas pu le garder.');
+  },
+  pxVideo: async () => {
+    // Une image animée (PNG animé, comme un GIF) : elle bouge dans sa galerie, en boucle, sans dépendre d'un encodeur vidéo.
+    const d = pxCourant(); if (!d || d.images.length < 2) return; pxArreterApercu();
+    const k = Math.max(8, Math.floor(480 / d.taille));
+    const pngs = await Promise.all(d.images.map(async (_, i) => { const b = await new Promise((ok) => pxCanvas(d, i, k, '#fff').toBlob(ok, 'image/png')); return new Uint8Array(await b.arrayBuffer()); }));
+    const r = await F.creationPhoto(d.nom + ' animé', pxApng(pngs, 250), 'png');
+    toast(r && r.ok ? 'Ton animation est dans ta galerie : elle bouge toute seule !' : 'Je n’ai pas pu la garder.');
+  },
+  pxPerles: () => { const d = pxCourant(); if (!d) return; pxImprimerPlan(d.nom, d.taille, d.taille, d.images[PX.img].split('').map((ch) => PX_CODES.indexOf(ch))); },
+  pxPerlesSprite: () => {
+    const v = S.vue; const cles = Object.keys(SPRITES); const sp = SPRITES[v.sprite || cles[v.graine % cles.length]]; const g = grille(sp);
+    const W = g[0].length, H = g.length; const cases = []; g.forEach((l) => l.forEach((ch) => cases.push(ch === '.' ? -1 : pxPerleProche(sp.couleurs[ch]))));
+    pxImprimerPlan(sp.nom, W, H, cases);
+  }
+});
+// Retour : de l'éditeur à la liste de ses dessins.
+const fermerVueAvantPixels = A.fermerVue;
+A.fermerVue = async (d) => {
+  if (S.vue && S.vue.ref === 'coloriages' && S.vue.mode === 'mespixels' && S.vue.pxId) { pxArreterApercu(); delete S.vue.pxId; render(); return; }
+  fermerVueAvantPixels(d);
+};
+// Après chaque rendu : dessiner la grille si l'éditeur est à l'écran.
+new MutationObserver(() => { const c = document.getElementById('px-toile'); if (c && !c.dataset.pret) { c.dataset.pret = '1'; pxDessiner(); } }).observe(document.documentElement, { childList: true, subtree: true });
+(() => { const st = document.createElement('style'); st.textContent = `
+.px-nouveau{display:flex;gap:var(--e-4);align-items:center;flex-wrap:wrap}
+.px-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--e-3)}
+.px-carte{background:var(--surface-pleine);border-radius:var(--r-l);padding:var(--e-3);display:flex;flex-direction:column;align-items:center;gap:var(--e-1);box-shadow:var(--ombre-m)}
+.px-carte img{width:96px;height:96px;image-rendering:pixelated;border-radius:var(--r-s);box-shadow:inset 0 0 0 1px var(--trait)}
+.px-feuille{display:flex;align-items:center;justify-content:center}
+#px-toile{width:min(464px,calc(100vh - 250px));height:auto;aspect-ratio:1;image-rendering:pixelated;touch-action:none;cursor:crosshair;border-radius:var(--r-s);box-shadow:var(--ombre-m);background:var(--surface-pleine)}
+.px-palette{display:grid;grid-template-columns:repeat(11,1fr);gap:5px}
+.px-palette button{aspect-ratio:1;border-radius:50%;border:2px solid rgba(0,0,0,.18);min-width:0;padding:0}
+.px-palette button.on{outline:3px solid var(--encre);outline-offset:2px}
+.px-images{display:flex;gap:var(--e-2);flex-wrap:wrap;margin-bottom:var(--e-2)}
+.px-images button{background:var(--surface-pleine);border-radius:var(--r-s);padding:3px;display:flex;flex-direction:column;align-items:center;font-size:var(--t-xs);border:2px solid transparent;box-shadow:var(--ombre-s)}
+.px-images button.on{border-color:var(--accent)}
+.px-images img{width:44px;height:44px;image-rendering:pixelated}
+.px-images .px-ajout{border:2px dashed var(--accent);color:var(--accent);font-weight:700;padding:6px 10px;justify-content:center;box-shadow:none}`; document.head.appendChild(st); })();

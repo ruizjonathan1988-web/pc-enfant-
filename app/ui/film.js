@@ -179,11 +179,15 @@ function carte(ctx, w, h, type, u, t) {
   filtrer(ctx, c, w, h, t);
 }
 const DUREE_CARTE = 2.2;
+// Durée d'une image (×1 à ×4) : elle dure plusieurs « temps » sans être dupliquée. Rangée par nom d'image
+// (une image copiée avec « Copier ×1 » partage donc sa durée). Les anciens films n'ont pas de durées : ×1 partout.
+const filmDuree = (p, nom) => Math.min(4, Math.max(1, Math.round(Number(((p && p.durees) || {})[nom]) || 1)));
+function filmOublierDuree(p, nom) { if (p.durees && nom && !p.images.includes(nom)) delete p.durees[nom]; }
 function segments(p) {
   const s = []; let t = 0;
   const ajout = (x) => { x.debut = t; t += x.d; s.push(x); };
   if (p.generique) ajout({ type: 'titre', d: DUREE_CARTE });
-  p.images.forEach((nom, i) => ajout({ type: 'image', nom, i, d: 1 / p.fps }));
+  p.images.forEach((nom, i) => ajout({ type: 'image', nom, i, d: filmDuree(p, nom) / p.fps }));
   if (p.fin) ajout({ type: 'fin', d: DUREE_CARTE });
   return { s, duree: t };
 }
@@ -247,7 +251,7 @@ async function demarrerCamera() {
   majEcran();
 }
 function couperCamera() { if (FILM.flux) FILM.flux.getTracks().forEach((t) => t.stop()); FILM.flux = null; }
-function arreterTout() { arreterAuto(); arreterLecture(); couperCamera(); FILM.compte = false; FILM.pipette = false; if (typeof fermerDessin === 'function') fermerDessin(); }
+function arreterTout() { arreterAuto(); arreterLecture(); couperCamera(); FILM.compte = false; FILM.pipette = false; if (typeof filmQuitterDessin === 'function') filmQuitterDessin(); }
 let boucleActive = false;
 function boucleDirect() {
   if (boucleActive) return; boucleActive = true;
@@ -306,11 +310,36 @@ async function avecRetardateur(fn) {
   const el = document.getElementById('anim-compte'); if (el) el.textContent = '';
   FILM.compte = false; if (el) return fn();
 }
-function arreterAuto() { if (FILM.auto) { clearInterval(FILM.auto.iv); FILM.auto = null; } }
+// Photo automatique : un compte à rebours avant la première photo, un bandeau bien visible avec « Arrêter »,
+// et le gros bouton rouge (ou Échap) l'arrête aussi.
+function majBandeauAuto() {
+  const b = document.getElementById('anim-auto-bandeau'); if (!b) return;
+  if (!FILM.auto) { b.hidden = true; return; }
+  b.hidden = false;
+  b.innerHTML = `<span>📸 Photo automatique : une photo toutes les ${FILM.auto.sec} s</span><button class="btn petit" data-a="filmAuto" data-s="0">■ Arrêter</button>`;
+  const d = document.querySelector('.declencheur'); if (d) { d.classList.add('arret-auto'); d.setAttribute('aria-label', 'Arrêter la photo automatique'); }
+}
+function arreterAuto() {
+  if (FILM.auto) { clearInterval(FILM.auto.iv); clearTimeout(FILM.auto.depart); FILM.auto = null; }
+  const c = document.getElementById('anim-compte'); if (c && !FILM.compte) c.textContent = '';
+  const d = document.querySelector('.declencheur'); if (d) { d.classList.remove('arret-auto'); d.setAttribute('aria-label', 'Prendre la photo'); }
+  majBandeauAuto();
+}
 function lancerAuto(sec) {
-  arreterAuto(); if (!sec) { majBas(); return; }
-  FILM.auto = { sec, iv: setInterval(() => { if (!document.getElementById('anim-direct')) return arreterAuto(); bip(990, 0.08, 0.08); photographier(); }, sec * 1000) };
-  toast(`Une photo toutes les ${sec} secondes. Bouge ton personnage entre deux bips !`); majBas();
+  const avait = !!FILM.auto; arreterAuto();
+  if (!sec) { majBas(); if (avait) toast('Photo automatique arrêtée.'); return; }
+  const a = { sec, iv: null, depart: null }; FILM.auto = a;
+  // 3, 2, 1… le temps de retourner à son personnage avant la première photo.
+  let reste = 3; const c = document.getElementById('anim-compte');
+  const tic = () => {
+    if (FILM.auto !== a) return;
+    const el = document.getElementById('anim-compte');
+    if (reste > 0) { if (el) { el.textContent = reste; el.classList.remove('bat'); void el.offsetWidth; el.classList.add('bat'); } bip(660, 0.12); reste--; a.depart = setTimeout(tic, 1000); return; }
+    if (el) el.textContent = '';
+    a.iv = setInterval(() => { if (!document.getElementById('anim-direct')) return arreterAuto(); bip(990, 0.08, 0.08); photographier(); }, sec * 1000);
+  };
+  if (c) tic(); else a.depart = setTimeout(tic, 0);
+  toast(`Une photo toutes les ${sec} secondes. Bouge ton personnage entre deux bips ! « Arrêter » ou le bouton rouge pour finir.`); majBas(); majBandeauAuto();
 }
 
 // ---------- Lecture ----------
@@ -370,19 +399,71 @@ async function enregistrerVoix() {
 
 // ---------- Dessin animé : dessiner image par image, avec l'image d'avant en fantôme ----------
 const COULEURS_DESSIN = ['#1E2A4A', '#E53935', '#FF9800', '#FFEB3B', '#43A047', '#1E88E5', '#8E24AA', '#F06292', '#8D6E63', '#FFFFFF'];
-const DES = { taille: 6, couleur: '#1E2A4A', gomme: false, fond: 'papier', pile: [] };
-function ouvrirDessin() {
-  arreterAuto(); arreterLecture(); fermerDessin();
-  document.body.insertAdjacentHTML('beforeend', `<div class="film-dessin" id="film-dessin"><div class="panneau cadre-dessin">
-    <div class="rang entre"><h3>✏️ Dessine ton image</h3><span class="rang"><button class="puce ${DES.fond === 'papier' ? 'on' : ''}" data-d="fond" data-v="papier">Feuille blanche</button><button class="puce ${DES.fond === 'photo' ? 'on' : ''}" data-d="fond" data-v="photo">Sur la dernière image</button></span></div>
+const DES = { taille: 6, couleur: '#1E2A4A', gomme: false, fond: 'papier', pile: [], fantAvant: true, fantApres: true, modeDecor: false };
+// ---------- Mon décor (comme dans Pencil2D) : dessiné une seule fois, il reste sous toutes les images dessinées ----------
+// Il est rangé dans le projet (p.decorDessin, une image .jpg du film) ; chaque image dessinée l'emporte avec elle,
+// donc la lecture et le film fabriqué le montrent sans rien changer d'autre. Il part aussi dans « Mes créations »,
+// d'où il revient comme décor du fond vert (« Mes dessins »).
+async function filmChargerDecorDessin() {
+  const p = FILM.p; if (!p || !p.decorDessin) { FILM.decorDessin = null; return null; }
+  if (FILM.decorDessin && FILM.decorDessin.nom === p.decorDessin) return FILM.decorDessin.bmp;
+  const o = versOctets(await F.animOctets(FILM.id, p.decorDessin));
+  FILM.decorDessin = o ? { nom: p.decorDessin, bmp: await bitmapDe(o) } : null;
+  return FILM.decorDessin && FILM.decorDessin.bmp;
+}
+const filmDecorDessin = () => (FILM.p && FILM.p.decorDessin && FILM.decorDessin && FILM.decorDessin.nom === FILM.p.decorDessin ? FILM.decorDessin.bmp : null);
+// Le personnage seul : on retire d'une image dessinée ce qui est identique au décor (pour le fantôme).
+const filmSansDecorCache = new WeakMap();
+function filmSansDecor(bmp, dec) {
+  const deja = filmSansDecorCache.get(bmp); if (deja && deja.dec === dec) return deja.c;
+  const c = document.createElement('canvas'); c.width = FW; c.height = FH; const x = c.getContext('2d', { willReadFrequently: true });
+  couvrir(x, dec, dec.width, dec.height, FW, FH); const fond = x.getImageData(0, 0, FW, FH).data;
+  x.clearRect(0, 0, FW, FH); couvrir(x, bmp, bmp.width, bmp.height, FW, FH); const im = x.getImageData(0, 0, FW, FH); const d = im.data;
+  for (let i = 0; i < d.length; i += 4) { if (Math.abs(d[i] - fond[i]) + Math.abs(d[i + 1] - fond[i + 1]) + Math.abs(d[i + 2] - fond[i + 2]) < 70) d[i + 3] = 0; }
+  x.putImageData(im, 0, 0); filmSansDecorCache.set(bmp, { dec, c }); return c;
+}
+// Un fantôme coloré : rouge pâle pour l'image d'avant, bleu pâle pour celle d'après. Le blanc reste transparent.
+function filmFantome(x, bmp, rgb, force) {
+  const dec = DES.fond === 'decor' ? filmDecorDessin() : null; const src = dec ? filmSansDecor(bmp, dec) : bmp;
+  const c = temp('fantome', FW, FH), cx = c.getContext('2d');
+  cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; cx.fillStyle = '#fff'; cx.fillRect(0, 0, FW, FH);
+  cx.filter = 'grayscale(1)'; couvrir(cx, src, src.width, src.height, FW, FH); cx.filter = 'none';
+  cx.globalCompositeOperation = 'lighten'; cx.fillStyle = `rgb(${rgb})`; cx.fillRect(0, 0, FW, FH); cx.globalCompositeOperation = 'source-over';
+  x.save(); x.globalCompositeOperation = 'multiply'; x.globalAlpha = force; x.drawImage(c, 0, 0); x.restore();
+}
+function filmImageSuivante() { const p = FILM.p; const nom = FILM.sel >= 0 ? p.images[FILM.sel + 1] : null; return nom && FILM.imgs[nom] ? FILM.imgs[nom].bmp : null; }
+async function ouvrirDessin() {
+  arreterAuto(); arreterLecture();
+  // Le brouillon en cours survit au passage « mon décor » ⇄ « mon image ».
+  const avant = document.getElementById('fd-trait'); const brouillon = avant && !DES.modeDecor ? avant.getContext('2d').getImageData(0, 0, FW, FH) : null;
+  fermerDessin();
+  const dec = await filmChargerDecorDessin();
+  if (DES.fondPour !== FILM.id) { DES.fondPour = FILM.id; DES.fond = dec ? 'decor' : 'papier'; DES.dernierTrait = null; }
+  if (DES.fond === 'decor' && !dec) DES.fond = 'papier';
+  const suivante = !!filmImageSuivante();
+  const md = DES.modeDecor;
+  const entete = md
+    ? `<div class="rang entre"><h3>🏞 Mon décor</h3><span class="muet">Dessine-le une seule fois : il restera sous toutes tes images. Seul ton personnage changera.</span></div>`
+    : `<div class="rang entre"><h3>✏️ Dessine ton image</h3><span class="rang"><button class="puce ${DES.fond === 'papier' ? 'on' : ''}" data-d="fond" data-v="papier">Feuille blanche</button>${dec ? `<button class="puce ${DES.fond === 'decor' ? 'on' : ''}" data-d="fond" data-v="decor">🏞 Sur mon décor</button>` : ''}<button class="puce ${DES.fond === 'photo' ? 'on' : ''}" data-d="fond" data-v="photo">Sur la dernière image</button><button class="puce film-btn-decor" data-d="modeDecor">🖌 ${dec ? 'Retoucher' : 'Dessiner'} mon décor</button></span></div>`;
+  const fantomes = md ? '' : `<span class="rang film-fantomes"><span class="muet">Fantômes :</span><button class="puce ${DES.fantAvant ? 'on' : ''}" data-d="fantAvant" title="L’image d’avant, en rouge pâle"><span class="film-fant rouge"></span>Avant</button>${suivante ? `<button class="puce ${DES.fantApres ? 'on' : ''}" data-d="fantApres" title="L’image d’après, en bleu pâle"><span class="film-fant bleu"></span>Après</button>` : ''}</span>`;
+  const bas = md
+    ? `<div class="rang entre"><span class="muet">Un ciel, un sol, une maison… Ton personnage, tu le dessineras après, image par image.</span><span class="rang">${dec ? '<button class="btn doux" data-d="enleverDecor">Enlever mon décor</button>' : ''}<button class="btn doux" data-d="quitterDecor">Annuler</button><button class="btn" style="background:var(--vert)" data-d="garderDecor">Garder mon décor ✓</button></span></div>`
+    : `<div class="rang entre"><span class="muet">${suivante ? 'Tu dessines entre deux images : l’image d’avant est en rouge pâle, celle d’après en bleu pâle.' : 'L’image d’avant apparaît en fantôme : décale ton dessin un tout petit peu.'}</span><span class="rang"><button class="btn doux" data-d="fermer">Fermer</button><button class="btn" data-d="ajouter">Ajouter à la frise ✓</button></span></div>`;
+  document.body.insertAdjacentHTML('beforeend', `<div class="film-dessin ${md ? 'mode-decor' : ''}" id="film-dessin"><div class="panneau cadre-dessin">
+    ${entete}
     <div class="feuille-dessin"><canvas id="fd-fond" width="${FW}" height="${FH}"></canvas><canvas id="fd-trait" width="${FW}" height="${FH}"></canvas><canvas id="fd-apercu" width="${FW}" height="${FH}" hidden></canvas></div>
     <div class="rang entre outils-dessin"><span class="rang">${COULEURS_DESSIN.map((c) => `<button class="pastille gros ${DES.couleur === c && !DES.gomme ? 'on' : ''}" style="background:${c}" data-d="couleur" data-v="${c}" aria-label="Couleur"></button>`).join('')}
       <button class="puce ${DES.pot ? 'on' : ''}" data-d="pot" title="Remplir une zone">🪣 Pot</button><button class="puce ${DES.gomme ? 'on' : ''}" data-d="gomme">Gomme</button>${[3, 6, 14].map((t) => `<button class="puce ${DES.taille === t ? 'on' : ''}" data-d="taille" data-v="${t}"><span class="point" style="width:${t + 4}px;height:${t + 4}px"></span></button>`).join('')}</span>
-      <span class="rang"><button class="puce" data-d="annuler">↶</button><button class="puce" data-d="copier">Reprendre l’image d’avant</button><button class="puce" data-d="vider">Tout effacer</button><button class="puce" data-d="apercu">▶ Aperçu</button></span></div>
-    <div class="rang entre"><span class="muet">L’image d’avant apparaît en fantôme : décale ton dessin un tout petit peu.</span><span class="rang"><button class="btn doux" data-d="fermer">Fermer</button><button class="btn" style="background:#E0457B" data-d="ajouter">Ajouter à la frise ✓</button></span></div></div></div>`);
+      <span class="rang"><button class="puce" data-d="annuler">↶</button>${md ? '' : '<button class="puce" data-d="copier">Reprendre l’image d’avant</button>'}<button class="puce" data-d="vider">Tout effacer</button>${md ? '' : '<button class="puce" data-d="apercu">▶ Aperçu</button>'}</span>${fantomes}</div>
+    ${bas}</div></div>`);
   preparerFondDessin(); brancherDessin();
+  const t = document.getElementById('fd-trait').getContext('2d');
+  if (md && dec) couvrir(t, dec, dec.width, dec.height, FW, FH); // retoucher son décor
+  else if (!md && DES.brouillon) { t.putImageData(DES.brouillon, 0, 0); }
+  if (!md) DES.brouillon = null; else if (brouillon) DES.brouillon = brouillon;
 }
 function fermerDessin() { filmArreterApercu(); const z = document.getElementById('film-dessin'); if (z) z.remove(); }
+function filmQuitterDessin() { DES.modeDecor = false; DES.brouillon = null; fermerDessin(); }
 // Pot de peinture : remplit la zone du dessin où l'on clique (traits du calque de dessin = frontières).
 function filmRemplir(x, sx, sy, couleur) {
   if (sx < 0 || sy < 0 || sx >= FW || sy >= FH) return;
@@ -409,9 +490,8 @@ function filmApercuDessin(bouton) {
   if (FILM_APERCU.iv) { filmArreterApercu(); return; }
   const a = document.getElementById('fd-apercu'); const t = document.getElementById('fd-trait'); if (!a || !t) return;
   const p = FILM.p; const fin = FILM.sel >= 0 ? FILM.sel + 1 : p.images.length;
-  const images = p.images.slice(Math.max(0, fin - 6), fin).map((n) => FILM.imgs[n] && FILM.imgs[n].bmp).filter(Boolean);
-  const actuelle = document.createElement('canvas'); actuelle.width = FW; actuelle.height = FH; const cx = actuelle.getContext('2d');
-  cx.fillStyle = '#fff'; cx.fillRect(0, 0, FW, FH); const b = derniereImage(); if (DES.fond === 'photo' && b) couvrir(cx, b, b.width, b.height, FW, FH); cx.drawImage(t, 0, 0);
+  const images = p.images.slice(Math.max(0, fin - 6), fin).flatMap((n) => (FILM.imgs[n] && FILM.imgs[n].bmp ? Array(filmDuree(p, n)).fill(FILM.imgs[n].bmp) : []));
+  const actuelle = filmComposerDessin(t);
   const suite = images.concat([actuelle]); const ax = a.getContext('2d'); let k = 0;
   a.hidden = false; bouton.textContent = '■ Stop'; bouton.classList.add('on');
   const montrer = () => { const im = suite[k % suite.length]; ax.fillStyle = '#fff'; ax.fillRect(0, 0, FW, FH); couvrir(ax, im, im.width, im.height, FW, FH); k++; };
@@ -421,7 +501,22 @@ function derniereImage() { const p = FILM.p; const nom = p.images[FILM.sel >= 0 
 function preparerFondDessin() {
   const c = document.getElementById('fd-fond'); if (!c) return; const x = c.getContext('2d'); const b = derniereImage();
   x.globalAlpha = 1; x.fillStyle = '#fff'; x.fillRect(0, 0, FW, FH);
-  if (b) { x.globalAlpha = DES.fond === 'photo' ? 1 : 0.28; couvrir(x, b, b.width, b.height, FW, FH); x.globalAlpha = 1; }
+  if (DES.modeDecor) return; // on dessine le décor sur une feuille blanche
+  if (DES.fond === 'photo') { if (b) couvrir(x, b, b.width, b.height, FW, FH); return; }
+  const dec = DES.fond === 'decor' ? filmDecorDessin() : null; if (dec) couvrir(x, dec, dec.width, dec.height, FW, FH);
+  if (b && DES.fantAvant) filmFantome(x, b, '235,90,90', 0.5);
+  const s = filmImageSuivante(); if (s && DES.fantApres) filmFantome(x, s, '80,130,235', 0.5);
+}
+// L'image finale : le fond choisi (décor ou dernière image) puis le dessin.
+function filmComposerDessin(t) {
+  const c = document.createElement('canvas'); c.width = FW; c.height = FH; const cx = c.getContext('2d');
+  cx.fillStyle = '#fff'; cx.fillRect(0, 0, FW, FH);
+  if (!DES.modeDecor) {
+    const b = derniereImage(); const dec = filmDecorDessin();
+    if (DES.fond === 'photo' && b) couvrir(cx, b, b.width, b.height, FW, FH);
+    else if (DES.fond === 'decor' && dec) couvrir(cx, dec, dec.width, dec.height, FW, FH);
+  }
+  cx.drawImage(t, 0, 0); return c;
 }
 function brancherDessin() {
   const t = document.getElementById('fd-trait'); const x = t.getContext('2d'); let dernier = null;
@@ -447,18 +542,35 @@ async function actionDessin(d, v, el) {
   else if (d === 'apercu') filmApercuDessin(el);
   else if (d === 'taille') { DES.taille = Number(v); marquer('[data-d="taille"]'); }
   else if (d === 'fond') { DES.fond = v; marquer('[data-d="fond"]'); preparerFondDessin(); }
+  else if (d === 'fantAvant' || d === 'fantApres') { DES[d] = !DES[d]; el.classList.toggle('on', DES[d]); preparerFondDessin(); }
+  else if (d === 'modeDecor') { filmArreterApercu(); DES.brouillon = x.getImageData(0, 0, FW, FH); DES.modeDecor = true; DES.pile = []; await ouvrirDessin(); }
+  else if (d === 'quitterDecor') { DES.modeDecor = false; DES.pile = []; await ouvrirDessin(); }
+  else if (d === 'enleverDecor') {
+    const p = FILM.p; if (p.decorDessin) F.animEffacer(FILM.id, p.decorDessin); p.decorDessin = ''; FILM.decorDessin = null; filmSauver();
+    DES.modeDecor = false; DES.fond = 'papier'; DES.pile = []; await ouvrirDessin(); toast('Ton décor est enlevé. Les images déjà dessinées le gardent.');
+  }
+  else if (d === 'garderDecor') {
+    if (DES.enCours) return;
+    const c = filmComposerDessin(t);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92)); const octets = new Uint8Array(await blob.arrayBuffer());
+    const p = FILM.p; const ancien = p.decorDessin; const nom = nomNeuf('decor-', 'jpg');
+    await F.animEcrire(FILM.id, nom, octets); if (ancien) F.animEffacer(FILM.id, ancien);
+    p.decorDessin = nom; FILM.decorDessin = { nom, bmp: await bitmapDe(octets) }; filmSauver();
+    // Réutilisable : il rejoint « Mes créations », donc les décors du fond vert (« Mes dessins »).
+    try { await F.creationPhoto('Décor ' + (p.titre || 'de mon film'), octets, 'jpg'); rafraichirDecors(); } catch (e) { /* le film garde son décor quand même */ }
+    DES.modeDecor = false; DES.fond = 'decor'; DES.pile = []; await ouvrirDessin();
+    toast('Ton décor est gardé ! Dessine maintenant ton personnage : le décor restera dessous.', 6000);
+  }
   else if (d === 'annuler') { const im = DES.pile.pop(); if (im) x.putImageData(im, 0, 0); }
   else if (d === 'vider') { DES.pile.push(x.getImageData(0, 0, FW, FH)); x.clearRect(0, 0, FW, FH); }
   else if (d === 'copier') { if (DES.dernierTrait) { DES.pile.push(x.getImageData(0, 0, FW, FH)); x.putImageData(DES.dernierTrait, 0, 0); } else toast('Il n’y a pas encore de dessin d’avant.'); }
   // « Fermer » juste après « Ajouter » attend que l'image soit vraiment rangée dans la frise (sinon elle arrivait après coup).
-  else if (d === 'fermer') { if (DES.enCours) await DES.enCours; fermerDessin(); }
+  else if (d === 'fermer') { if (DES.enCours) await DES.enCours; filmQuitterDessin(); }
   else if (d === 'ajouter') {
     if (DES.enCours) return; // un double clic n'ajoute pas deux fois la même image
     let fini; DES.enCours = new Promise((r) => { fini = r; });
     try {
-    const c = document.createElement('canvas'); c.width = FW; c.height = FH; const cx = c.getContext('2d');
-    cx.fillStyle = '#fff'; cx.fillRect(0, 0, FW, FH); const b = derniereImage(); if (DES.fond === 'photo' && b) couvrir(cx, b, b.width, b.height, FW, FH);
-    cx.drawImage(t, 0, 0);
+    const c = filmComposerDessin(t);
     DES.dernierTrait = x.getImageData(0, 0, FW, FH);
     const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92));
     await ajouterImage(new Uint8Array(await blob.arrayBuffer()));
@@ -541,7 +653,7 @@ function vueAnimation() {
     const l = S.docs.animations || [];
     return `<div class="section studio-liste">${entete('Mon studio de films')}
       <div class="panneau affiche-studio"><div class="clap" aria-hidden="true">🎬</div><div class="grow"><h3>Un nouveau film</h3><p class="muet" style="margin:4px 0 10px">Des Lego, de la pâte à modeler, tes dessins… tout peut devenir un film.</p>
-      <div class="rang"><input class="champ" data-in="filmTitre" maxlength="60" placeholder="Le titre, par exemple : La grande évasion" value="${esc(v.titre || '')}"><button class="btn" style="background:#E0457B" data-a="filmNouveau">Action !</button></div></div></div>
+      <div class="rang"><input class="champ" data-in="filmTitre" maxlength="60" placeholder="Le titre, par exemple : La grande évasion" value="${esc(v.titre || '')}"><button class="btn" data-a="filmNouveau">Action !</button></div></div></div>
       ${l.length ? `<div class="films-grille">${l.map((f) => `<div class="film-carte"><button class="film-ouvrir" data-a="filmOuvrir" data-id="${esc(f.id)}">${f.vignette ? `<img src="${esc(f.vignette)}" alt="">` : '<span class="vide">🎬</span>'}<b>${esc(f.titre || 'Sans titre')}</b><span class="muet">${f.n} image${f.n > 1 ? 's' : ''}</span></button><button class="film-jeter" data-a="filmSupprimer" data-id="${esc(f.id)}" aria-label="Supprimer">${FILM.aSupprimer === f.id ? 'Sûr ?' : '🗑'}</button></div>`).join('')}</div>` : '<p class="muet">Tes films apparaîtront ici. Tu pourras toujours les reprendre plus tard.</p>'}</div>`;
   }
   const p = FILM.p; if (!p) return entete('Mon film');
@@ -554,6 +666,7 @@ function vueAnimation() {
         <canvas id="anim-vue" width="${FW}" height="${FH}"></canvas>
         <div class="grille-tiers" id="anim-grille"></div>
         <div class="compte" id="anim-compte"></div>
+        <div class="bandeau-auto" id="anim-auto-bandeau" hidden></div>
         <div class="flash" id="anim-flash"></div>
         <div class="message-cam" id="anim-message"></div>
         <span class="etiquette-film" id="anim-numero"></span>
@@ -580,7 +693,7 @@ function vueAnimation() {
 function autoHtml() { const s = FILM.auto ? FILM.auto.sec : 0; return [0, 2, 4].map((r) => `<button class="puce ${s === r ? 'on' : ''}" data-a="filmAuto" data-s="${r}">${r ? r + ' s' : 'Non'}</button>`).join(''); }
 function basHtml() {
   const p = FILM.p; if (!p) return '';
-  if (FILM.fini) return `<div class="panneau bravo-film">${pluieDeFlocons(36)}<div class="clap" aria-hidden="true">🏆</div><h3>Ton film « ${esc(p.titre)} » est prêt !</h3><p class="muet" style="margin:0">Il t’attend dans ta galerie. Tu peux le montrer à toute la famille.</p><div class="rang"><button class="btn" style="background:#E0457B" data-a="filmGalerie">Le regarder</button><button class="btn doux" data-a="filmContinuer">Continuer mon film</button></div></div>`;
+  if (FILM.fini) return `<div class="panneau bravo-film">${pluieDeFlocons(36)}<div class="clap" aria-hidden="true">🏆</div><h3>Ton film « ${esc(p.titre)} » est prêt !</h3><p class="muet" style="margin:0">Il t’attend dans ta galerie. Tu peux le montrer à toute la famille.</p><div class="rang"><button class="btn" data-a="filmGalerie">Le regarder</button><button class="btn doux" data-a="filmContinuer">Continuer mon film</button></div></div>`;
   if (FILM.export) return `<div class="panneau"><h3>🎞️ Je fabrique ton film…</h3><div class="barre-progres"><span id="anim-progres" style="width:${Math.round(FILM.export.progres * 100)}%"></span></div><p class="muet" style="margin:0">Ça prend le temps du film. Ne ferme pas !</p></div>`;
   if (FILM.photos) {
     const g = FILM.photos;
@@ -590,8 +703,8 @@ function basHtml() {
       <div class="rang"><button class="btn" data-a="filmAjouterPhotos" ${FILM.choix.length ? '' : 'disabled'}>Ajouter ${FILM.choix.length || ''} photo${FILM.choix.length > 1 ? 's' : ''} au film</button></div></div>`;
   }
   const n = p.images.length; const sel = FILM.sel;
-  const frise = `<div class="frise-film" id="anim-frise">${p.images.map((nom, i) => `<button class="vignette ${i === sel ? 'on' : ''}" data-a="filmChoisir" data-i="${i}">${FILM.imgs[nom] ? `<img src="${FILM.imgs[nom].url}" alt="">` : ''}<span>${i + 1}</span></button>`).join('')}${n ? '' : '<span class="muet frise-vide">Ta frise est vide : appuie sur le gros bouton rouge (ou la barre d’espace) pour ta première photo.</span>'}</div>
-    <div class="rang actions-frise">${sel >= 0 ? `<button class="btn doux petit" data-a="filmBouger" data-d="-1">◀</button><button class="btn doux petit" data-a="filmBouger" data-d="1">▶</button><button class="btn doux petit" data-a="filmDupliquer">Copier ×1</button><button class="btn doux petit" data-a="filmEffacer">🗑 Jeter cette image</button><button class="btn doux petit" data-a="filmChoisir" data-i="${sel}">Retour à la caméra</button>` : `<button class="btn doux petit" data-a="filmAnnuler" ${n ? '' : 'disabled'}>↶ Annuler la dernière</button>`}<span style="flex:1"></span><span class="muet">${n} image${n > 1 ? 's' : ''} · ${(segments(p).duree).toFixed(1).replace('.', ',')} s</span></div>`;
+  const frise = `<div class="frise-film" id="anim-frise">${p.images.map((nom, i) => `<button class="vignette ${i === sel ? 'on' : ''}" data-a="filmChoisir" data-i="${i}">${FILM.imgs[nom] ? `<img src="${FILM.imgs[nom].url}" alt="">` : ''}<span>${i + 1}</span>${filmDuree(p, nom) > 1 ? `<i class="film-duree-badge" title="Cette image dure ${filmDuree(p, nom)} fois plus longtemps">×${filmDuree(p, nom)}</i>` : ''}</button>`).join('')}${n ? '' : '<span class="muet frise-vide">Ta frise est vide : appuie sur le gros bouton rouge (ou la barre d’espace) pour ta première photo.</span>'}</div>
+    <div class="rang actions-frise">${sel >= 0 ? `<button class="btn doux petit" data-a="filmBouger" data-d="-1">◀</button><button class="btn doux petit" data-a="filmBouger" data-d="1">▶</button><span class="film-durees" title="Faire durer cette image plus longtemps, sans la copier"><b>Durée</b>${[1, 2, 3, 4].map((k) => `<button class="puce ${filmDuree(p, p.images[sel]) === k ? 'on' : ''}" data-a="filmDuree" data-k="${k}">×${k}</button>`).join('')}</span><button class="btn doux petit" data-a="filmDupliquer">Copier ×1</button><button class="btn doux petit" data-a="filmEffacer">🗑 Jeter cette image</button><button class="btn doux petit" data-a="filmChoisir" data-i="${sel}">Retour à la caméra</button>` : `<button class="btn doux petit" data-a="filmAnnuler" ${n ? '' : 'disabled'}>↶ Annuler la dernière</button>`}<span style="flex:1"></span><span class="muet">${n} image${n > 1 ? 's' : ''} · ${(segments(p).duree).toFixed(1).replace('.', ',')} s</span></div>`;
   const ong = [['vert', '🟩 Fond vert'], ['filtre', '✨ Filtres'], ['musique', '🎵 Musique'], ['voix', '🎤 Ma voix'], ['generique', '🎬 Générique']];
   let corps = '';
   if (FILM.onglet === 'vert') {
@@ -608,7 +721,7 @@ function basHtml() {
   else if (FILM.onglet === 'voix') {
     const etat = FILM.voix && FILM.voix.etat;
     corps = `<p style="margin:0">Raconte ton histoire ou fais les voix des personnages : ton film défile pendant que tu parles.</p>
-      <div class="rang"><button class="btn" style="background:#D93A3A" data-a="filmVoix" ${etat || !n ? 'disabled' : ''}>${etat === 'enregistre' ? '● J’enregistre…' : etat ? 'Prépare-toi…' : p.voix ? '🎤 Recommencer ma voix' : '🎤 Enregistrer ma voix'}</button>${p.voix && !etat ? '<button class="btn doux" data-a="filmVoixJeter">Enlever ma voix</button><span class="etiquette">✓ Voix enregistrée</span>' : ''}</div>`;
+      <div class="rang"><button class="btn danger" data-a="filmVoix" ${etat || !n ? 'disabled' : ''}>${etat === 'enregistre' ? '● J’enregistre…' : etat ? 'Prépare-toi…' : p.voix ? '🎤 Recommencer ma voix' : '🎤 Enregistrer ma voix'}</button>${p.voix && !etat ? '<button class="btn doux" data-a="filmVoixJeter">Enlever ma voix</button><span class="etiquette">✓ Voix enregistrée</span>' : ''}</div>`;
   } else corps = `<div class="rang"><button class="puce ${p.generique ? 'on' : ''}" data-a="filmCarte" data-c="generique">Titre au début</button><button class="puce ${p.fin ? 'on' : ''}" data-a="filmCarte" data-c="fin">« Fin » à la fin</button></div>
       <div class="reglage-ligne"><b>Titre</b><input class="champ" data-in="filmRenommer" maxlength="60" value="${esc(p.titre)}"></div>
       <div class="rang"><b>Couleur</b>${COULEURS_FILM.map((c) => `<button class="pastille gros ${p.couleur === c ? 'on' : ''}" style="background:${c}" data-a="filmCouleur" data-c="${c}" aria-label="Couleur"></button>`).join('')}</div>`;
@@ -631,6 +744,7 @@ function majBas(defiler) {
   const fr2 = document.getElementById('anim-frise');
   if (fr2) { if (defiler) { const on = fr2.querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); else fr2.scrollLeft = fr2.scrollWidth; } else fr2.scrollLeft = g; }
   const au = document.getElementById('anim-auto'); if (au) au.innerHTML = autoHtml();
+  majBandeauAuto();
 }
 function majEcran() {
   const p = FILM.p; if (!p || !document.getElementById('anim-ecran')) return;
@@ -683,9 +797,9 @@ document.addEventListener('pointerup', () => {
 (() => { const st = document.createElement('style'); st.textContent = `
   #anim-frise{position:relative}
   #anim-frise .vignette{touch-action:pan-y}#anim-frise .vignette img{-webkit-user-drag:none;user-select:none;pointer-events:none}#anim-frise .vignette.glisse{opacity:.35}
-  .film-fantome-glisse{position:fixed;width:104px;aspect-ratio:4/3;border-radius:8px;overflow:hidden;pointer-events:none;z-index:999;box-shadow:0 10px 24px rgba(0,0,0,.35);transform:rotate(-4deg)}
+  .film-fantome-glisse{position:fixed;width:104px;aspect-ratio:4/3;border-radius:var(--r-s);overflow:hidden;pointer-events:none;z-index:999;box-shadow:var(--ombre-l);transform:rotate(-4deg)}
   .film-fantome-glisse img{width:100%;height:100%;object-fit:cover}.film-fantome-glisse span{display:none}
-  .film-marque-insertion{position:absolute;top:4px;bottom:10px;width:5px;border-radius:3px;background:#E0457B;pointer-events:none}
+  .film-marque-insertion{position:absolute;top:4px;bottom:10px;width:5px;border-radius:3px;background:var(--rose);pointer-events:none}
   #fd-apercu{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}`; document.head.appendChild(st); })();
 
 // ---------- Ouvrir, créer ----------
@@ -712,7 +826,7 @@ Object.assign(A, {
     if (FILM.aSupprimer !== d.id) { FILM.aSupprimer = d.id; render(); setTimeout(() => { if (FILM.aSupprimer === d.id) { FILM.aSupprimer = null; render(); } }, 4000); return; }
     FILM.aSupprimer = null; await F.animSupprimer(d.id); S.docs.animations = await F.animListe(); render();
   },
-  filmClic: () => { if (FILM.lecture) arreterLecture(); if (FILM.sel >= 0) { FILM.sel = -1; majEcran(); majBas(); } avecRetardateur(photographier); },
+  filmClic: () => { if (FILM.auto) { lancerAuto(0); return; } if (FILM.lecture) arreterLecture(); if (FILM.sel >= 0) { FILM.sel = -1; majEcran(); majBas(); } avecRetardateur(photographier); },
   filmLecture: () => { if (FILM.lecture) arreterLecture(); else lire(); },
   filmVitesse: (d) => { FILM.p.fps = Number(d.fps); filmSauver(); document.querySelectorAll('.puces-vitesse .puce').forEach((b) => b.classList.toggle('on', b.dataset.fps === d.fps)); majBas(); },
   filmRetard: (d) => { FILM.p.retard = Number(d.r); filmSauver(); document.querySelectorAll('[data-a="filmRetard"]').forEach((b) => b.classList.toggle('on', b.dataset.r === d.r)); },
@@ -728,9 +842,14 @@ Object.assign(A, {
   filmAjouterPhotos: () => ajouterPhotos(),
   filmChoisir: (d) => { if (FILM_GLISSE.ignorer) { FILM_GLISSE.ignorer = false; return; } const i = Number(d.i); arreterLecture(); FILM.sel = FILM.sel === i ? -1 : i; majBas(); majEcran(); },
   filmBouger: (d) => { const p = FILM.p, i = FILM.sel, j = i + Number(d.d); if (i < 0 || j < 0 || j >= p.images.length) return; [p.images[i], p.images[j]] = [p.images[j], p.images[i]]; FILM.sel = j; filmSauver(); majBas(true); majEcran(); },
+  filmDuree: (d) => {
+    const p = FILM.p, nom = p.images[FILM.sel]; if (!nom) return; const k = Number(d.k) || 1;
+    p.durees = p.durees || {}; if (k > 1) p.durees[nom] = k; else delete p.durees[nom];
+    filmSauver(); majBas(); majEcran();
+  },
   filmDupliquer: () => { const p = FILM.p, i = FILM.sel; if (i < 0) return; p.images.splice(i + 1, 0, p.images[i]); FILM.sel = i + 1; filmSauver(); majBas(true); majEcran(); },
-  filmEffacer: () => { const p = FILM.p, i = FILM.sel; if (i < 0) return; const nom = p.images.splice(i, 1)[0]; if (!p.images.includes(nom)) F.animEffacer(FILM.id, nom); FILM.sel = Math.min(i, p.images.length - 1); if (!p.images.length) FILM.sel = -1; filmSauver(); majBas(true); majEcran(); },
-  filmAnnuler: () => { const p = FILM.p; const nom = p.images.pop(); if (nom && !p.images.includes(nom)) F.animEffacer(FILM.id, nom); filmSauver(); majBas(true); majEcran(); },
+  filmEffacer: () => { const p = FILM.p, i = FILM.sel; if (i < 0) return; const nom = p.images.splice(i, 1)[0]; if (!p.images.includes(nom)) F.animEffacer(FILM.id, nom); filmOublierDuree(p, nom); FILM.sel = Math.min(i, p.images.length - 1); if (!p.images.length) FILM.sel = -1; filmSauver(); majBas(true); majEcran(); },
+  filmAnnuler: () => { const p = FILM.p; const nom = p.images.pop(); if (nom && !p.images.includes(nom)) F.animEffacer(FILM.id, nom); filmOublierDuree(p, nom); filmSauver(); majBas(true); majEcran(); },
   filmOnglet: (d) => { FILM.onglet = d.o; FILM.pipette = false; majBas(); majEcran(); if (d.o === 'vert') rafraichirDecors(); },
   filmVert: async () => {
     FILM.p.vert.actif = !FILM.p.vert.actif;
@@ -786,3 +905,27 @@ document.addEventListener('keydown', (e) => {
   if (e.target && e.target.matches && e.target.matches('input,textarea,select')) return;
   if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (!e.repeat) A.filmClic(); }
 });
+
+// Échap arrête la photo automatique.
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && FILM.auto) { e.preventDefault(); lancerAuto(0); } });
+(() => { const st = document.createElement('style'); st.textContent = `
+  .bandeau-auto{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:var(--rose);color:#fff;font-weight:700;padding:var(--e-2) 10px var(--e-2) var(--e-4);border-radius:var(--r-rond);box-shadow:var(--ombre-l);z-index:5;white-space:nowrap}
+  .bandeau-auto[hidden]{display:none}
+  .bandeau-auto .btn{background:var(--surface-pleine);color:var(--rose)}
+  .declencheur.arret-auto span{border-radius:var(--r-s);transform:scale(.6)}`; document.head.appendChild(st); })();
+
+// Durée des images, décor fixe et fantômes : leur style.
+(() => { const st = document.createElement('style'); st.textContent = `
+  #anim-frise .vignette{position:relative}
+  .film-duree-badge{position:absolute;right:4px;top:4px;font-style:normal;font-weight:800;font-size:var(--t-xs);line-height:1;padding:3px 6px;border-radius:var(--r-rond);background:var(--rose);color:#fff;box-shadow:var(--ombre-s)}
+  .film-durees{display:inline-flex;align-items:center;gap:var(--e-1);padding:2px var(--e-2);border-radius:var(--r-rond);background:var(--rose-pale)}
+  .film-durees b{font-size:var(--t-s);margin-right:2px}.film-durees .puce{padding:4px 9px;min-width:0}
+  .film-fantomes{gap:6px;align-items:center}
+  .film-fant{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  .film-fant.rouge{background:#EB5A5A}.film-fant.bleu{background:#5082EB}
+  .film-btn-decor{border:2px dashed var(--vert) !important}
+  .cadre-dessin{max-height:calc(100vh - 24px);overflow-y:auto}
+  .feuille-dessin{width:min(100%,calc((100vh - 300px) * 4 / 3))}
+  .cadre-dessin > .rang.entre:first-child h3{white-space:nowrap}
+  .cadre-dessin > .rang.entre:first-child .puce{padding:6px 10px;font-size:var(--t-s)}
+  .film-dessin.mode-decor .cadre-dessin{outline:4px solid var(--vert);outline-offset:-4px}`; document.head.appendChild(st); })();

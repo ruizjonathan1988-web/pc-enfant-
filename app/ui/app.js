@@ -116,7 +116,12 @@ async function sonder() {
     S.etat = r.etat; S.config = r.config;
     // Le parent a changé le niveau ou les jeux : on redessine (bouton de fermeture, tuile Internet, Mes jeux).
     if (S.ecran === 'bureau' && !S.voile && (niveau() !== ancien || JSON.stringify(S.config.jeux || []) !== anciensJeux)) render();
+    // Plage horaire qui ouvre ou ferme pendant qu'elle est sur l'accueil.
+    if (S.ecran === 'accueil' && !S.voile && S.accueil.etape === 'tirelire' && JSON.stringify(S.config.plage && S.config.plage.ouverte) !== S.plageVue) { S.plageVue = JSON.stringify(S.config.plage && S.config.plage.ouverte); render(); }
     if (S.ecran === 'bureau') {
+      const pl = S.config.plage;
+      if (pl && pl.finDans !== null && pl.finDans <= 10 && pl.finDans > 2 && S.seance && !S.seance.aDeux && !S.avertiPlage) { S.avertiPlage = true; toast('Dans ' + pl.finDans + ' minutes (à ' + heureFermeture(pl.finDans) + '), l’ordinateur se met en pause pour aujourd’hui. Pense à enregistrer ton travail.', 10000); }
+      if (S.etat && S.etat.dernierMessage && S.seance && S.etat.dernierMessage.session === S.seance.id && S.etat.dernierMessage.code === 'hors-plage') { allerFin(true); return; }
       const reste = resteMinutes();
       if (reste !== null && reste <= (niveau() >= 3 ? 5 : 2) && reste > 0 && !S.averti2) { S.averti2 = true; toast('Plus que ' + reste + ' minute' + (reste > 1 ? 's' : '') + ' : pense à enregistrer ton travail.', 9000); }
       if (reste === 0 && !(S.seance && S.seance.aDeux && !S.etat)) { allerFin(true); return; }
@@ -137,6 +142,9 @@ function dessinerToast() { $('#toast').innerHTML = S.toast ? `<div class="toast 
 // ======================================================================
 function render() {
   const r = $('#racine');
+  // Fondu d'arrivée seulement quand on change d'écran ou d'outil (pas à chaque clic).
+  const cle = S.ecran + '|' + (S.vue ? S.vue.ref || '' : S.rubrique || '');
+  if (cle !== render.cle) { render.cle = cle; r.classList.add('arrivee'); clearTimeout(render.t); render.t = setTimeout(() => r.classList.remove('arrivee'), 400); }
   if (S.ecran === 'atelier') r.innerHTML = vueAtelier();
   else if (S.ecran === 'accueil') r.innerHTML = vueAccueil();
   else if (S.ecran === 'bureau') r.innerHTML = vueBureau();
@@ -189,9 +197,9 @@ function grilleThemes() {
   return `<div class="grille" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${FONDS.THEMES.map((t) => `<button class="choix ${S.profil.theme === t.id && !S.profil.photoFond ? 'on' : ''}" data-a="choisirTheme" data-id="${t.id}"><span class="apercu" style="background:${FONDS.apercu(t)}"></span><span class="nom">${esc(t.nom)}</span></button>`).join('')}</div>`;
 }
 
-const COULEURS = ['#1E2A4A', '#E0457B', '#FF7A45', '#F2B33D', '#2FA36B', '#13A39F', '#2B7BD6', '#7C5CFA', '#8B5A2B', '#F3C6A5', '#FFFFFF'];
+const COULEURS = ['var(--encre)', '#E0457B', '#FF7A45', '#F2B33D', 'var(--vert)', '#13A39F', '#2B7BD6', '#7C5CFA', '#8B5A2B', '#F3C6A5', '#FFFFFF'];
 function paletteHtml() {
-  S.crayon = S.crayon || { couleur: '#1E2A4A', taille: 8 };
+  S.crayon = S.crayon || { couleur: 'var(--encre)', taille: 8 };
   return `<div class="couleurs" style="flex-wrap:wrap;max-width:240px">${COULEURS.map((c) => `<button style="background:${c}" class="${S.crayon.couleur === c ? 'on' : ''}" data-a="couleur" data-c="${c}" aria-label="couleur"></button>`).join('')}</div><div class="rang">${[4, 8, 16].map((t) => `<button class="puce ${S.crayon.taille === t ? 'on' : ''}" data-a="taille" data-t="${t}">${t === 4 ? 'Fin' : t === 8 ? 'Moyen' : 'Gros'}</button>`).join('')}</div>`;
 }
 
@@ -216,6 +224,14 @@ function rappelsAccueil() {
   return out.length ? `<div class="astuce" style="flex-direction:column;gap:4px">${out.map((t) => `<span>${t}</span>`).join('')}</div>` : '';
 }
 
+// Plages horaires : « demain à 8 h », « samedi à 9 h 30 »…
+function quandRouvre(iso) {
+  if (!iso) return 'plus tard';
+  const d = new Date(iso); const auj = new Date(); const h = d.getHours() + ' h' + (d.getMinutes() ? ' ' + String(d.getMinutes()).padStart(2, '0') : '');
+  const jours = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(auj.getFullYear(), auj.getMonth(), auj.getDate())) / 86400000);
+  return (jours === 0 ? 'aujourd’hui' : jours === 1 ? 'demain' : d.toLocaleDateString('fr-FR', { weekday: 'long' })) + ' à ' + h;
+}
+function heureFermeture(finDans) { const d = new Date(Date.now() + finDans * 60000); return d.getHours() + ' h' + (d.getMinutes() ? ' ' + String(d.getMinutes()).padStart(2, '0') : ''); }
 function vueAccueil() {
   const a = S.accueil; const restants = jetonsRestants(); const max = Math.max(0, Math.min(S.config.maxParSeance, restants));
   const portrait = S.profil.avatar ? `<img src="${S.profil.avatar}" alt="">` : `<img src="${imgCompa(restants === 0 ? 'attend' : 'portrait', null, 'salut')}" alt="">`;
@@ -227,12 +243,22 @@ function vueAccueil() {
     if (a.jetons < 1 && max >= 1) a.jetons = 1;
     const pieces = Array.from({ length: restants }, (_, i) => `<span class="jeton ${i < a.jetons && !a.aDeuxPin ? 'pris' : ''}">15</span>`).join('');
     const vide = restants === 0;
+    const pl = S.config.plage;
+    if (pl && !pl.ouverte) {
+      corps = `<h1>Bonjour ${esc(prenom())} !</h1>
+      <p class="chapo">Ce n’est pas l’heure de l’ordinateur. Il se réveille <b>${esc(quandRouvre(pl.rouvre))}</b>.</p>
+      <p class="muet" style="margin:0">En attendant : un livre, des feutres, une construction, un jeu dehors… ou une séance avec un adulte.</p>
+      <div class="rang">${pieces || ''}</div>
+      <div class="rang entre"><button class="btn doux" data-a="aDeux">À deux avec un adulte</button><button class="btn" data-a="eteindre">Éteindre</button></div>`;
+    } else {
     corps = `<h1>Bonjour ${esc(prenom())} !</h1>
       <p class="chapo">Il reste <b>${restants} jeton${restants > 1 ? 's' : ''}</b> dans ta tirelire cette semaine.</p>
       <div class="rang">${pieces || '<span class="muet">Ta tirelire est vide jusqu’à lundi.</span>'}</div>
       ${rappels}
       ${vide ? '' : `<div class="rang entre"><div class="compteur"><button class="rond" data-a="jetonsMoins" aria-label="un de moins">−</button><span class="val">${a.jetons}</span><button class="rond" data-a="jetonsPlus" aria-label="un de plus">+</button></div><span class="titre" style="font-size:22px">${a.jetons * 15} minutes</span></div><p class="muet" style="margin:0">Au maximum ${S.config.maxParSeance} jetons par séance. Ceux que tu ne commences pas reviennent dans ta tirelire.</p>`}
+      ${pl && pl.finDans !== null && pl.finDans < a.jetons * 15 && !vide ? `<p class="muet" style="margin:0">L’ordinateur se met en pause à ${esc(heureFermeture(pl.finDans))} : il te reste ${pl.finDans} minutes.</p>` : ''}
       <div class="rang entre"><button class="btn doux" data-a="aDeux">À deux avec un adulte (gratuit)</button>${vide ? '<button class="btn" data-a="eteindre">Éteindre</button>' : '<button class="btn grand" data-a="versIntention">Suivant</button>'}</div>`;
+    }
   } else {
     corps = `<h1>Aujourd’hui, je viens pour…</h1><p class="chapo">${a.aDeuxPin ? 'Séance à deux : profitez-en !' : a.jetons * 15 + ' minutes à toi.'} Choisis ce que tu veux faire, ça t’aidera à ne pas te perdre.</p>
       <div class="rang">${D.catalogue.INTENTIONS.map((x) => `<button class="puce ${a.intention === x.id ? 'on' : ''}" data-a="intention" data-id="${x.id}">${esc(x.texte)}</button>`).join('')}</div>
@@ -261,7 +287,7 @@ function piedHtml() {
   const reste = resteMinutes(); const total = S.seance ? S.seance.prevu : 1;
   const pc = reste === null ? 100 : Math.max(0, Math.min(100, Math.round(reste / total * 100)));
   const texte = S.seance && S.seance.aDeux ? 'Séance à deux' : reste === null ? '' : 'Il te reste ' + reste + ' min';
-  return `<div class="temps">${ic('M12 8v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', '#1E2A4A', 22)}<span>${texte}</span><div class="jauge ${reste !== null && reste <= 5 ? 'bas' : ''}"><i style="width:${pc}%"></i></div><span class="muet">${jetonsRestants()} jeton${jetonsRestants() > 1 ? 's' : ''} dans la tirelire</span></div>
+  return `<div class="temps">${ic('M12 8v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'var(--encre)', 22)}<span>${texte}</span><div class="jauge ${reste !== null && reste <= 5 ? 'bas' : ''}"><i style="width:${pc}%"></i></div><span class="muet">${jetonsRestants()} jeton${jetonsRestants() > 1 ? 's' : ''} dans la tirelire</span></div>
     <button class="btn doux petit" data-a="basculerFlocon">${S.profil.floconVisible ? 'Cacher ' : 'Appeler '}${esc(nomCompa())}</button>
     <button class="btn petit btn-fini" data-a="jaiFini">J’ai fini</button>`;
 }
@@ -288,7 +314,7 @@ function noterBadge(t) {
   if (apres > avant) toast(`Nouveau badge : « ${PALIERS[apres - 1].nom} » en ${t.nom} ${'★'.repeat(apres)}`, 6000);
 }
 // « Nouveau » : les tuiles arrivées avec une mise à jour, tant qu'elle ne les a pas ouvertes.
-const NOUVEAUTES = ['interne:animation', 'interne:mains', 'interne:histoires', 'interne:bd', 'interne:coloriages', 'interne:cubes', 'site:arcade', 'interne:ecole', 'interne:fiches', 'interne:ecrans'];
+const NOUVEAUTES = ['interne:quadrillage', 'interne:revisions', 'interne:clavier', 'interne:animation', 'interne:mains', 'interne:histoires', 'interne:bd', 'interne:coloriages', 'interne:cubes', 'site:arcade', 'interne:ecole', 'interne:fiches', 'interne:ecrans'];
 function tuilesConnues() {
   if (!S.profil.tuilesConnues) {
     const toutes = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles).map(cleBadge);
@@ -312,9 +338,9 @@ function vueBadges() {
 function tuilesRubrique(r) {
   if (r.id === 'jeux') {
     const jeux = (S.config.jeux || []).map((j) => ({ type: 'jeu', ref: j.id, nom: j.nom, sous: 'Choisi avec un adulte', icone: D.catalogue.ICONES.manette, couleur: '#5B3FD6' }));
-    return [{ type: 'logiciel', ref: 'minecraft', nom: 'Minecraft', sous: 'Édition Java, en solo', icone: D.catalogue.ICONES.cube, couleur: '#2FA36B' }].concat(jeux);
+    return [{ type: 'logiciel', ref: 'minecraft', nom: 'Minecraft', sous: 'Édition Java, en solo', icone: D.catalogue.ICONES.cube, couleur: 'var(--vert)' }].concat(jeux);
   }
-  return r.tuiles.filter((t) => !t.niveau || t.niveau <= niveau());
+  return r.tuiles.filter((t) => (!t.niveau || t.niveau <= niveau()) && !(t.type === 'logiciel' && (D.absents || []).includes(t.ref)));
 }
 
 function vueRubrique(r) {
@@ -322,7 +348,39 @@ function vueRubrique(r) {
   const t = tuilesRubrique(r);
   S.tuilesAffichees = t;
   const note = r.id === 'jeux' && !(S.config.jeux || []).length ? '<p class="muet">Tes autres jeux seront choisis avec un adulte, dans l’espace parent.</p>' : '';
-  return `<div class="section">${note}<div class="tuiles">${t.map(tuileHtml).join('')}</div></div>`;
+  const ouverture = r.id === ordreRubriques()[0].id;
+  if (ouverture) chargerAujourdhui();
+  return `<div class="section">${ouverture ? `<div id="aujourdhui">${aujourdhuiHtml()}</div>` : ''}${note}<div class="tuiles">${t.map(tuileHtml).join('')}</div></div>`;
+}
+
+// ---------- Aujourd'hui : une bande sobre en haut de la première rubrique ----------
+// Au plus trois choses utiles : une idée, sa dernière création, ce qui l'attend (des cartes à revoir,
+// une dictée de l'adulte). Pas de compteur ni de points : rien qui pousse à rester sur l'écran.
+function aujourdhuiHtml() {
+  const a = S.auj || {};
+  const el = [`<button class="auj-el" data-a="aujIdee"><span class="auj-ic">💡</span><span><b>Une idée ?</b><br><span class="muet">Si tu ne sais pas quoi faire</span></span></button>`];
+  if (a.creation) el.push(`<button class="auj-el" data-a="aujGalerie">${a.creation.type === 'image' ? `<img src="${esc(a.creation.url)}" alt="">` : `<span class="auj-ic">${a.creation.type === 'video' ? '🎬' : '🎵'}</span>`}<span><b>Ta dernière création</b><br><span class="muet">${esc(a.creation.nom)}</span></span></button>`);
+  if (a.revoir) el.push(`<button class="auj-el" data-a="aujReviser"><span class="auj-ic">🗂</span><span><b>${a.revoir === 'dictee' ? 'Ta dictée t’attend' : 'Des cartes à revoir'}</b><br><span class="muet">Dans « Je révise »</span></span></button>`);
+  return `<div class="aujourdhui"><span class="auj-titre">Aujourd’hui</span>${el.join('')}</div>`;
+}
+async function chargerAujourdhui() {
+  if (S.auj && Date.now() - S.auj.le < 60000) return;
+  S.auj = Object.assign({}, S.auj, { le: Date.now() });
+  const n = { le: S.auj.le, creation: null, revoir: null };
+  try { const l = await F.creations(); n.creation = (l || []).find((f) => f.type === 'image' || f.type === 'video') || null; } catch (e) { /* rien */ }
+  try {
+    if (typeof revCharger === 'function' && typeof revTousLesPaquets === 'function') {
+      await revCharger();
+      const p = revProfil();
+      if (!(p.jour && p.jour.date === revAujourdhui() && p.jour.fini)) {
+        const actifs = revTousLesPaquets().filter(revActif);
+        if (actifs.some((pq) => pq.parAdulte && pq.cartes.some((c) => !p.cartes[revCle(pq, c)]))) n.revoir = 'dictee';
+        else if (actifs.some((pq) => revDues(pq).length)) n.revoir = 'cartes';
+      }
+    }
+  } catch (e) { /* rien */ }
+  S.auj = n;
+  const z = document.getElementById('aujourdhui'); if (z) z.innerHTML = aujourdhuiHtml();
 }
 
 function vueStyle() {
@@ -341,7 +399,7 @@ function entete(titre, extra) { return `<div class="entete"><button class="retou
 
 function vueInterne() {
   const v = S.vue;
-  const fn = { permis: vuePermis, semaine: vueSemaine, agenda: vueAgenda, idee: vueIdee, galerie: vueGalerie, projet: vueProjet, exposes: vueExposes, cahier: vueCahier, fiches: vueFiches, ecrans: vueEcrans, pourquoi: vuePourquoi, carnetLecture: vueLectures, journal: vueJournal, photos: vuePhotos, musique: () => vueMusique('Ma musique', 'musique', 'Pas encore de musique. Un adulte peut en ajouter dans le dossier Musique.'), livresAudio: () => vueMusique('Mes livres audio', 'livresAudio', 'Pas encore de livre audio. Un adulte peut en déposer dans Musique, « Mes livres audio ».'), films: vueFilms, animation: () => vueAnimation(), mains: () => vueMains(), histoires: () => vueHistoires(), bd: () => vueBD(), coloriages: () => vueColoriages(), ecole: () => vueEcole(), cubes: () => (window.vueCubes ? window.vueCubes() : ''), minuteur: vueMinuteur, dossiers: vueDossiers }[v.ref];
+  const fn = { permis: vuePermis, semaine: vueSemaine, agenda: vueAgenda, idee: vueIdee, galerie: vueGalerie, projet: vueProjet, exposes: vueExposes, cahier: vueCahier, fiches: vueFiches, revisions: () => vueRevisions(), ecrans: vueEcrans, pourquoi: vuePourquoi, carnetLecture: vueLectures, journal: vueJournal, photos: vuePhotos, musique: () => vueMusique('Ma musique', 'musique', 'Pas encore de musique. Un adulte peut en ajouter dans le dossier Musique.'), livresAudio: () => vueMusique('Mes livres audio', 'livresAudio', 'Pas encore de livre audio. Un adulte peut en déposer dans Musique, « Mes livres audio ».'), films: vueFilms, animation: () => vueAnimation(), mains: () => vueMains(), histoires: () => vueHistoires(), bd: () => vueBD(), coloriages: () => vueColoriages(), ecole: () => vueEcole(), clavier: () => vueClavier(), quadrillage: () => vueQuadrillage(), cubes: () => (window.vueCubes ? window.vueCubes() : ''), minuteur: vueMinuteur, dossiers: vueDossiers }[v.ref];
   return fn ? fn() : entete('Bientôt');
 }
 
@@ -390,7 +448,7 @@ function vueFiches() {
   const medailles = D.catalogue.MATIERES.filter((x) => F_.filter((f) => f.matiere === x.id).every(reussie)).map((x) => `<span class="medaille">🏅 Médaille de ${esc(x.nom)}</span>`).join('');
   const faites = F_.filter((f) => f.matiere === m && reussie(f)).length; const total = F_.filter((f) => f.matiere === m).length;
   const liste = F_.filter((f) => f.matiere === m).map((f) => { const s = scoreDe(f.id); return `<button class="ligne" data-a="ouvrirFiche" data-id="${f.id}"><span class="grow"><b>${esc(f.titre)}</b><br><span class="muet">${esc(f.niveau)}</span></span><span class="etoiles-ligne">${s === undefined ? '' : '★'.repeat(s) + '☆'.repeat(f.questions.length - s)}</span></button>`; }).join('');
-  return `<div class="section">${entete('Mes fiches', '<span class="etiquette">sans Internet</span>')}${vueDefi()}${medailles ? `<div class="rang">${medailles}</div>` : ''}
+  return `<div class="section">${entete('Mes fiches', '<span class="etiquette">sans Internet</span>')}${typeof revCarteFiches === 'function' ? revCarteFiches() : ''}${vueDefi()}${medailles ? `<div class="rang">${medailles}</div>` : ''}
     <div class="etapes-expose onglets-fiches">${onglets}</div>
     <div class="progression"><span style="width:${Math.round(100 * faites / total)}%"></span></div><span class="muet">${faites} fiche${faites > 1 ? 's' : ''} sur ${total} en sans-faute : toutes pour la médaille.</span>
     <div class="liste">${liste}</div></div>`;
@@ -456,7 +514,7 @@ function vueExposes() {
       <div class="etapes-expose">${D.catalogue.EXPOSE_ETAPES.map((e, k) => `<button class="${k === i ? 'on' : (x.etapes[k] && x.etapes[k].fait ? 'fait' : '')}" data-a="etapeExpose" data-i="${k}">${x.etapes[k] && x.etapes[k].fait ? '✓ ' : ''}${k + 1}<b>${esc(e.nom)}</b></button>`).join('')}</div>
       <div class="panneau"><h3>${esc(et.titre)}</h3><p style="margin:0;line-height:1.5">${esc(et.consigne)}</p><div class="astuce"><b>Astuce</b><span>${esc(et.astuce)}</span></div>
       <textarea class="champ" data-in="noteExpose" rows="7" placeholder="Écris ici…">${esc(st.notes || '')}</textarea>
-      <div class="rang">${outils}<button class="btn petit" style="background:#1F5FA8" data-a="documentWord">Mon document Word</button><button class="btn doux petit" data-a="dossierExposes">Mon dossier d’exposés</button><span style="flex:1"></span><button class="btn petit" style="background:${st.fait ? '#2FA36B' : '#1E2A4A'}" data-a="etapeFaite">${st.fait ? '✓ Étape faite' : 'J’ai fini cette étape'}</button></div></div></div>`;
+      <div class="rang">${outils}<button class="btn petit" style="background:var(--bleu)" data-a="documentWord">Mon document Word</button><button class="btn doux petit" data-a="dossierExposes">Mon dossier d’exposés</button><span style="flex:1"></span><button class="btn petit" style="background:${st.fait ? 'var(--vert)' : 'var(--encre)'}" data-a="etapeFaite">${st.fait ? '✓ Étape faite' : 'J’ai fini cette étape'}</button></div></div></div>`;
   }
   return `<div class="section">${entete('Mes exposés')}
     <div class="panneau"><h3>Un nouvel exposé</h3><div class="rang"><input class="champ" style="flex:2" data-in="nouveauSujet" placeholder="Le sujet, par exemple : les loups" value="${esc(v.sujet || '')}"><input class="champ" style="flex:1" data-in="nouveauQuand" placeholder="Pour quand ?" value="${esc(v.quand || '')}"><button class="btn" data-a="creerExpose">Commencer</button></div></div>
@@ -466,18 +524,18 @@ function vueExposes() {
 function vuePermis() {
   const n = niveau(); const P = D.catalogue.PERMIS; const suivant = P.find((x) => x.n === n + 1);
   const m = S.profil.missions || {};
-  const niveaux = P.map((x) => `<div class="ligne" style="${x.n === n ? 'box-shadow:0 0 0 3px #1F5FA8' : ''}${x.n > n ? ';opacity:.6' : ''}"><span class="etiquette" style="${x.n <= n ? 'background:#1F5FA8;color:#fff' : ''}">Niveau ${x.n}</span><span class="grow"><b>${esc(x.nom)}</b><br><span class="muet">${esc(x.ouvre)}</span></span>${x.n < n ? '<b style="color:#2FA36B">✓</b>' : x.n === n ? '<b style="color:#1F5FA8">Tu es ici</b>' : ''}</div>`).join('');
+  const niveaux = P.map((x) => `<div class="ligne" style="${x.n === n ? 'box-shadow:0 0 0 3px var(--bleu)' : ''}${x.n > n ? ';opacity:.6' : ''}"><span class="etiquette" style="${x.n <= n ? 'background:var(--bleu);color:#fff' : ''}">Niveau ${x.n}</span><span class="grow"><b>${esc(x.nom)}</b><br><span class="muet">${esc(x.ouvre)}</span></span>${x.n < n ? '<b style="color:var(--vert)">✓</b>' : x.n === n ? '<b style="color:var(--bleu)">Tu es ici</b>' : ''}</div>`).join('');
   let missions = '';
   if (suivant) {
     const faites = suivant.missions.filter((_, i) => m[suivant.n + '-' + i]).length;
     missions = `<div class="panneau"><h3>Pour passer au niveau ${suivant.n} : ${esc(suivant.nom)}</h3><p class="muet" style="margin:0">Coche ce que tu sais faire, puis montre-le à un adulte. C’est lui qui valide le passage avec son code.</p>
       <div class="section" style="gap:8px">${suivant.missions.map((t, i) => { const k = suivant.n + '-' + i; const g = (suivant.guides || [])[i]; const ouvert = S.vue && S.vue.guide === k;
         return `<div class="mission-ligne"><button class="coche grow ${m[k] ? 'on' : ''}" data-a="mission" data-k="${k}"><span class="case">${m[k] ? '✓' : ''}</span>${esc(t)}</button>${g ? `<button class="btn doux petit" data-a="guideMission" data-k="${k}">${ouvert ? 'Fermer' : '👀 Montre-moi'}</button>` : ''}</div>
-        ${g && ouvert ? `<div class="guide-mission"><ol class="etapes-pause">${g.etapes.map((e, j) => `<li class="on"><span class="num">${j + 1}</span><span>${esc(e)}</span></li>`).join('')}</ol><p class="pouce">💡 ${esc(g.astuce)}</p>${g.entrainement ? '<div class="rang"><button class="btn" style="background:#2FA36B" data-a="entrainement">📂 Ouvrir mon dossier d’entraînement</button><span class="muet">Tu peux tout y essayer : rien de grave ne peut arriver.</span></div>' : ''}</div>` : ''}`; }).join('')}</div>
+        ${g && ouvert ? `<div class="guide-mission"><ol class="etapes-pause">${g.etapes.map((e, j) => `<li class="on"><span class="num">${j + 1}</span><span>${esc(e)}</span></li>`).join('')}</ol><p class="pouce">💡 ${esc(g.astuce)}</p>${g.entrainement ? '<div class="rang"><button class="btn" style="background:var(--vert)" data-a="entrainement">📂 Ouvrir mon dossier d’entraînement</button><span class="muet">Tu peux tout y essayer : rien de grave ne peut arriver.</span></div>' : ''}</div>` : ''}`; }).join('')}</div>
       <div class="rang entre"><span class="etiquette">${faites} sur ${suivant.missions.length}</span><button class="btn" data-a="passerNiveau" ${faites === suivant.missions.length ? '' : 'disabled'}>Je le montre à un adulte</button></div></div>`;
   } else missions = '<div class="panneau"><b>Tu as ton permis complet.</b><span class="muet">Bravo : tu sais te servir d’un ordinateur, et t’arrêter quand tu as fini.</span></div>';
   const ne = typeof nbEcole === 'function' ? nbEcole() : 0; const te = typeof ECOLE !== 'undefined' ? ECOLE.length : 10;
-  const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits. Bravo !' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:#2FA36B" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
+  const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits. Bravo !' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
   return `<div class="section">${entete('Mon permis')}${n === 1 || ne < te ? ecole : ''}<div class="liste">${niveaux}</div>${missions}${n > 1 && ne === te ? ecole : ''}${vueBadges()}</div>`;
 }
 
@@ -495,7 +553,7 @@ function vueSemaine() {
   const jetons = j.filter((x) => !x.aDeux).reduce((a, x) => a + (x.pris || 0) - (x.rendus || 0), 0);
   const fini = j.filter((x) => x.raison === 'fini').length;
   const fiertes = ['J’ai créé quelque chose', 'J’ai appris un truc', 'J’ai avancé mon exposé', 'J’ai joué', 'J’ai lu'];
-  const barres = parJour.map((mn, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><div style="height:110px;width:100%;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.round(mn / maxJ * 100)}%;min-height:${mn ? 4 : 0}px;background:#2FA36B;border-radius:8px 8px 4px 4px"></div></div><span class="muet" style="font-size:12px">${JOURS[i].slice(0, 3)}</span><b style="font-size:12px">${mn ? mn + ' min' : ''}</b></div>`).join('');
+  const barres = parJour.map((mn, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><div style="height:110px;width:100%;display:flex;align-items:flex-end;justify-content:center"><div style="width:60%;height:${Math.round(mn / maxJ * 100)}%;min-height:${mn ? 4 : 0}px;background:var(--vert);border-radius:var(--r-s) var(--r-s) 4px 4px"></div></div><span class="muet" style="font-size:12px">${JOURS[i].slice(0, 3)}</span><b style="font-size:12px">${mn ? mn + ' min' : ''}</b></div>`).join('');
   const sv = idSemaine(new Date(lundiDe(auj).getTime() + 7 * 86400000));
   const plan = S.vue.plan || ((S.profil.plan && S.profil.plan.semaine === sv) ? S.profil.plan.jours.slice() : [1, 1, 1, 1, 1, 2, 1]);
   S.vue.plan = plan; const somme = plan.reduce((a, b) => a + b, 0); const dispo = S.config.jetonsSemaine;
@@ -506,17 +564,17 @@ function vueSemaine() {
     <div class="astuce"><b>À se demander ensemble</b><span>Qu’est-ce que tu as préféré ? Est-ce que le temps t’a semblé long ou court ? Qu’est-ce que tu aurais fait sans écran ?</span></div>
     <div class="panneau"><h3>Ma semaine prochaine</h3><p class="muet" style="margin:0">Répartis tes ${dispo} jetons. C’est un plan, pas une obligation : on le regardera dimanche prochain.</p>
       <div style="display:flex;gap:6px">${plan.map((v, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><span class="muet" style="font-size:12px">${JOURS[i].slice(0, 3)}</span><button class="rond" style="width:36px;height:36px;font-size:18px" data-a="planPlus" data-i="${i}">+</button><b class="titre" style="font-size:22px">${v}</b><button class="rond" style="width:36px;height:36px;font-size:18px" data-a="planMoins" data-i="${i}">−</button></div>`).join('')}</div>
-      <div class="rang entre"><span class="etiquette" style="${somme > dispo ? 'background:#FDE2E1;color:#B42318' : ''}">${somme} jeton${somme > 1 ? 's' : ''} sur ${dispo}</span><button class="btn" data-a="garderPlan" ${somme > dispo ? 'disabled' : ''}>Garder mon plan</button></div></div></div>`;
+      <div class="rang entre"><span class="etiquette" style="${somme > dispo ? 'background:var(--rouge-pale);color:var(--rouge)' : ''}">${somme} jeton${somme > 1 ? 's' : ''} sur ${dispo}</span><button class="btn" data-a="garderPlan" ${somme > dispo ? 'disabled' : ''}>Garder mon plan</button></div></div></div>`;
 }
 
-const TYPES_EV = { École: '#1F5FA8', Anniversaire: '#E0457B', Sport: '#2FA36B', Sortie: '#E8892A', Autre: '#7C5CFA' };
+const TYPES_EV = { École: '#1F5FA8', Anniversaire: '#E0457B', Sport: 'var(--vert)', Sortie: '#E8892A', Autre: '#7C5CFA' };
 function vueAgenda() {
   const ag = S.docs.agenda || { evenements: [] }; const v = S.vue;
   const mois = v.mois ? new Date(v.mois + '-01T12:00') : new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12);
   const debut = lundiDe(new Date(mois.getFullYear(), mois.getMonth(), 1));
   const auj = isoJour(new Date());
   const cases = Array.from({ length: 42 }, (_, i) => { const d = new Date(debut.getTime() + i * 86400000); const iso = isoJour(d); const evs = ag.evenements.filter((e) => e.date === iso);
-    return `<button data-a="choisirJour" data-d="${iso}" style="min-height:62px;border-radius:10px;padding:4px;text-align:left;background:${iso === v.date ? '#E6EEFF' : '#fff'};box-shadow:${iso === auj ? 'inset 0 0 0 2px #1F5FA8' : 'inset 0 0 0 1px rgba(20,24,60,.08)'};opacity:${d.getMonth() === mois.getMonth() ? 1 : .4};display:flex;flex-direction:column;gap:2px"><b style="font-size:12px">${d.getDate()}</b>${evs.slice(0, 2).map((e) => `<span style="font-size:10px;font-weight:800;color:#fff;background:${TYPES_EV[e.type] || '#7C5CFA'};border-radius:5px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(e.titre)}</span>`).join('')}</button>`; }).join('');
+    return `<button data-a="choisirJour" data-d="${iso}" style="min-height:62px;border-radius:10px;padding:4px;text-align:left;background:${iso === v.date ? 'var(--bleu-pale)' : 'var(--surface-pleine)'};box-shadow:${iso === auj ? 'inset 0 0 0 2px #1F5FA8' : 'inset 0 0 0 1px rgba(20,24,60,.08)'};opacity:${d.getMonth() === mois.getMonth() ? 1 : .4};display:flex;flex-direction:column;gap:2px"><b style="font-size:12px">${d.getDate()}</b>${evs.slice(0, 2).map((e) => `<span style="font-size:10px;font-weight:800;color:#fff;background:${TYPES_EV[e.type] || '#7C5CFA'};border-radius:5px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(e.titre)}</span>`).join('')}</button>`; }).join('');
   const avenir = ag.evenements.filter((e) => e.date >= auj).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
   const titreMois = mois.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   return `<div class="section">${entete('Mon agenda')}
@@ -538,7 +596,31 @@ function vueIdee() {
       <button class="btn" data-a="prendreIdee">Je prends celle-ci</button>
       ${reste > 0 ? `<button class="btn doux" data-a="autreIdee">Une autre (encore ${reste})</button>` : '<span class="muet">C’était la dernière pour aujourd’hui : souvent, la bonne idée est déjà là.</span>'}
     </div>
-    <p class="muet" style="text-align:center;margin:0">Tu peux aussi la transformer : une idée, c’est juste un point de départ.</p></div>`;
+    <p class="muet" style="text-align:center;margin:0">Tu peux aussi la transformer : une idée, c’est juste un point de départ.</p>
+    ${S.ideeOutils && S.ideeOutils.idee === S.idee ? `<div class="panneau idee-outils"><h3>Avec quoi tu commences ?</h3>
+      <div class="tuiles">${S.ideeOutils.l.map((t, k) => `<button class="tuile" data-a="ideeOutil" data-k="${k}"><span class="ic" style="background:${t.couleur}">${ic(t.icone)}</span><span><span class="n">${esc(t.nom)}</span><br><span class="s">${esc(t.sous || '')}</span></span></button>`).join('')}</div>
+      <p class="muet" style="margin:8px 0 0">Ou sur une feuille, avec tes crayons : l’écran peut attendre.</p></div>` : ''}</div>`;
+}
+// Les outils qui vont avec une idée (devinés d'après ses mots).
+const OUTILS_IDEES = [
+  [/film|journal t[ée]l[ée]vis/i, ['interne:animation']],
+  [/enregistre|interview|bruitage|à voix haute|journal t[ée]l/i, ['logiciel:magneto', 'logiciel:audacity']],
+  [/musique|chanson/i, ['site:songmaker', 'site:incredibox']],
+  [/\bBD\b|case/i, ['interne:bd']],
+  [/histoire|suite de ton livre|raconte/i, ['interne:histoires', 'interne:cahier']],
+  [/lettre|recette|écris|pays/i, ['interne:cahier', 'logiciel:writer']],
+  [/Scratch/i, ['logiciel:scratch']],
+  [/dessine|portrait|monstre|affiche|carte|drapeau|r[êe]ve/i, ['logiciel:tuxpaint', 'logiciel:mypaint']],
+  [/photographie|portrait/i, ['logiciel:camera']],
+  [/Lego|construis|machine|ville/i, ['interne:cubes', 'interne:mains']],
+  [/exposé|animal préféré/i, ['interne:exposes']],
+  [/quiz/i, ['interne:fiches']]
+];
+function outilsPourIdee(idee) {
+  const toutes = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles); const cles = [];
+  OUTILS_IDEES.forEach(([re, l]) => { if (re.test(idee)) l.forEach((k) => { if (!cles.includes(k)) cles.push(k); }); });
+  if (!cles.length) cles.push('logiciel:tuxpaint', 'interne:cahier');
+  return cles.map((k) => toutes.find((t) => t.type + ':' + t.ref === k)).filter(Boolean).slice(0, 4);
 }
 
 function vueGalerie() {
@@ -612,7 +694,7 @@ function vueMinuteur() {
 
 function vueDossiers() {
   const d = [['creations', 'Mes créations'], ['exposes', 'Mes exposés'], ['carnets', 'Mes carnets'], ['photos', 'Mes photos'], ['musique', 'Ma musique'], ['livresAudio', 'Mes livres audio'], ['films', 'Mes films']];
-  return `<div class="section">${entete('Mes dossiers')}<p class="muet" style="margin:0">C’est le vrai explorateur de Windows : tu peux y ranger, renommer et créer des dossiers.</p><div class="tuiles">${d.map(([id, n]) => `<button class="tuile" data-a="ouvrirDossier" data-d="${id}"><span class="ic" style="background:#F2B33D">${ic(D.catalogue.ICONES.dossier)}</span><span class="n">${n}</span></button>`).join('')}</div></div>`;
+  return `<div class="section">${entete('Mes dossiers')}<p class="muet" style="margin:0">C’est le vrai explorateur de Windows : tu peux y ranger, renommer et créer des dossiers.</p><div class="tuiles">${d.map(([id, n]) => `<button class="tuile" data-a="ouvrirDossier" data-d="${id}"><span class="ic" style="background:var(--jaune)">${ic(D.catalogue.ICONES.dossier)}</span><span class="n">${n}</span></button>`).join('')}</div></div>`;
 }
 
 // ---------- FIN ----------
@@ -631,7 +713,7 @@ function vueVoile() {
   const v = S.voile;
   if (v.type === 'pin') {
     const cases = Array.from({ length: 4 }, (_, i) => `<span>${v.saisie[i] ? '•' : ''}</span>`).join('');
-    return `<div class="voile"><div class="carte verre" style="width:380px;align-items:center"><h2 style="text-align:center">${esc(v.titre)}</h2><div class="code">${cases}</div>${v.erreur ? '<p style="color:#C0392B;margin:0">Ce n’est pas le bon code.</p>' : ''}<div class="pave">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button data-a="pin" data-k="${k}">${k}</button>`).join('')}<button data-a="pinAnnuler" style="font-size:14px">Annuler</button><button data-a="pin" data-k="0">0</button><button data-a="pinEffacer">⌫</button></div>${v.oubli ? '<button class="btn doux petit" data-a="codeJournalOublie">J’ai oublié mon code</button>' : ''}</div></div>`;
+    return `<div class="voile"><div class="carte verre" style="width:380px;align-items:center"><h2 style="text-align:center">${esc(v.titre)}</h2><div class="code">${cases}</div>${v.erreur ? '<p style="color:var(--rouge);margin:0">Ce n’est pas le bon code.</p>' : ''}<div class="pave">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button data-a="pin" data-k="${k}">${k}</button>`).join('')}<button data-a="pinAnnuler" style="font-size:14px">Annuler</button><button data-a="pin" data-k="0">0</button><button data-a="pinEffacer">⌫</button></div>${v.oubli ? '<button class="btn doux petit" data-a="codeJournalOublie">J’ai oublié mon code</button>' : ''}</div></div>`;
   }
   if (v.type === 'premiersPas') {
     const pas = D.catalogue.PREMIERS_PAS[v.t.ref] || [];
@@ -646,16 +728,29 @@ function vueVoile() {
     const sites = v.sites;
     return `<div class="voile"><div class="carte verre" style="width:min(760px,94vw)"><div class="entete"><h2>Espace parent</h2><button class="btn doux petit" data-a="fermerVoile">Fermer</button></div>
       <div class="panneau"><h3>Tirelire</h3><div class="rang"><label>Jetons par semaine <input class="champ" style="width:90px" type="number" min="0" max="40" data-in="pJetons" value="${v.jetonsSemaine}"></label><label>Maximum par séance <input class="champ" style="width:90px" type="number" min="1" max="8" data-in="pMax" value="${v.maxParSeance}"></label><label>Ajouter tout de suite <input class="champ" style="width:90px" type="number" min="0" max="20" data-in="pAjout" value="${v.ajouter || 0}"></label></div><p class="muet" style="margin:0">Il reste ${jetonsRestants()} jetons cette semaine. Un jeton = 15 minutes.</p></div>
+      ${panneauPlages(v)}
       <div class="panneau"><h3>Ses jeux</h3>${steam.length ? `<div class="rang">${steam.map((j) => `<button class="puce ${jeuxOn.has(j.id) ? 'on' : ''}" data-a="pJeu" data-id="${esc(j.id)}" data-nom="${esc(j.nom)}">${esc(j.nom)}</button>`).join('')}</div>` : '<p class="muet" style="margin:0">Aucun jeu Steam trouvé sur cet ordinateur. Installez-les depuis Steam (Steam Families), puis revenez ici.</p>'}</div>
       <div class="panneau"><h3>Sites en plus</h3><p class="muet" style="margin:0">Les sites des tuiles de Flocon sont toujours permis. Ajoutez ici d’autres sites, un domaine par ligne (par exemple « monecole.fr »). Rien d’autre ne s’ouvre, et les autres navigateurs sont bloqués sur sa session.</p><textarea class="champ" data-in="pSites" rows="4" placeholder="monecole.fr">${esc(sites)}</textarea></div>
       <div class="panneau"><h3>Permis</h3><div class="rang">${D.catalogue.PERMIS.map((x) => `<button class="puce ${Number(v.niveau) === x.n ? 'on' : ''}" data-a="pNiveau" data-n="${x.n}">${x.n}. ${esc(x.nom)}</button>`).join('')}</div><p class="muet" style="margin:0">Au niveau 3, Edge s’ouvre sur sa session, limité aux sites autorisés. Au niveau 4, elle peut fermer Flocon et la fin de séance laisse cinq minutes.</p></div>
       <div class="panneau"><h3>Sur votre téléphone</h3><p class="muet" style="margin:0">Voir la semaine, ajouter des jetons, changer le niveau ou terminer une séance depuis votre téléphone, connecté au Wi-Fi de la maison. Ouvrez cette adresse dans son navigateur, puis tapez votre code :</p><b class="adresse-parent">${(v.adresses || []).map(esc).join('<br>') || 'Cet ordinateur n’est pas connecté à un réseau.'}</b><span class="muet">Si la page ne s’ouvre pas : dans les paramètres Wi-Fi de cet ordinateur, réglez le réseau de la maison sur « Privé ».</span></div>
       <div class="panneau"><h3>Programmes interdits</h3><p class="muet" style="margin:0">Les navigateurs et l’invite de commandes le sont déjà. Ajoutez ici, un par ligne, le nom des programmes à bloquer sur sa session (par exemple les logiciels professionnels de la famille). Pour trouver un nom : clic droit sur le raccourci, Propriétés, la cible se termine par « nom.exe ».</p><textarea class="champ" data-in="pInterdits" rows="3" placeholder="exemple.exe">${esc(v.interdits || '')}</textarea></div>
+      ${typeof revPanneauParent === 'function' ? revPanneauParent() : ''}
       <div class="panneau"><h3>Atelier de première connexion</h3><div class="rang entre"><span class="muet">Pour que ${esc(prenom() || 'votre enfant')} choisisse elle-même ou lui-même son compagnon, son monde et son portrait. Ses créations et sa tirelire ne bougent pas.</span><button class="btn doux petit" data-a="pRefaireAtelier">Refaire l’atelier</button></div></div>
       <div class="panneau"><h3>Changer le code</h3><input class="champ" style="max-width:200px" data-in="pNouveauPin" inputmode="numeric" maxlength="8" placeholder="Nouveau code" value="${esc(v.nouveauPin || '')}"></div>
       <div class="rang entre"><span class="muet">Les changements sont appliqués dans la minute.</span><button class="btn" data-a="pEnregistrer">Enregistrer</button></div></div></div>`;
   }
   return '';
+}
+
+// Plages horaires (espace parent) : par défaut aucune ; « Activer » propose un modèle à ajuster.
+const JOURS_PARENT = [['semaine', 'Lundi, mardi, jeudi, vendredi'], ['mercredi', 'Mercredi'], ['weekend', 'Samedi et dimanche']];
+const PLAGES_MODELE = { semaine: { de: '08:00', a: '19:30' }, mercredi: { de: '09:00', a: '19:30' }, weekend: { de: '09:00', a: '20:00' }, vacances: false };
+function panneauPlages(v) {
+  const p = v.plages;
+  if (!p) return `<div class="panneau"><h3>Plages horaires</h3><div class="rang entre"><span class="muet">Aucune : l’ordinateur s’ouvre à toute heure, dans la limite des jetons.</span><button class="btn doux petit" data-a="pPlagesOn">Fixer des horaires</button></div></div>`;
+  return `<div class="panneau"><h3>Plages horaires</h3><p class="muet" style="margin:0">En dehors de ces heures, pas de séance (sauf « à deux » avec votre code). Une séance en cours est prévenue 10 minutes avant, puis se termine ; les jetons non commencés reviennent dans la tirelire.</p>
+    ${JOURS_PARENT.map(([j, nom]) => { const x = p[j]; return `<div class="rang plage-jour" style="gap:6px 10px"><b style="flex-basis:100%;margin-top:4px">${nom}</b>${x ? `<label>de <input class="champ" style="width:140px" type="time" data-in="pPlage" data-j="${j}" data-k="de" value="${esc(x.de)}"></label><label>à <input class="champ" style="width:140px" type="time" data-in="pPlage" data-j="${j}" data-k="a" value="${esc(x.a)}"></label><button class="btn doux petit" data-a="pPlageLibre" data-j="${j}">Sans limite ce jour-là</button>` : `<span class="muet">Sans limite</span><button class="btn doux petit" data-a="pPlageLibre" data-j="${j}">Fixer des heures</button>`}</div>`; }).join('')}
+    <div class="rang entre"><button class="puce ${p.vacances ? 'on' : ''}" data-a="pVacances">🏖 Vacances scolaires : tous les jours comme le week-end</button><button class="btn doux petit" data-a="pPlagesOff">Retirer les horaires</button></div></div>`;
 }
 
 // ---------- compagnon ----------
@@ -709,7 +804,7 @@ function apresRendu() {
     c.onpointermove = (e) => { if (dessine) trait(e); };
     c.onpointerup = () => { dessine = false; sauverToile(id); };
     function trait(e) {
-      const p = pos(e); ctx.strokeStyle = id === 'toile-avatar' ? S.crayon.couleur : '#1E2A4A'; ctx.lineWidth = id === 'toile-avatar' ? S.crayon.taille : 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const p = pos(e); ctx.strokeStyle = id === 'toile-avatar' ? S.crayon.couleur : 'var(--encre)'; ctx.lineWidth = id === 'toile-avatar' ? S.crayon.taille : 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(dernier[0], dernier[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); dernier = p;
     }
   });
@@ -720,6 +815,7 @@ function apresRendu() {
   if (typeof bdApresRendu === 'function') bdApresRendu();
   if (typeof ecoleApresRendu === 'function') ecoleApresRendu();
   if (window.cubesApresRendu) window.cubesApresRendu();
+  if (typeof clavApresRendu === 'function') clavApresRendu();
   if (typeof visitesApresRendu === 'function') visitesApresRendu();
 }
 function sauverToile(id) {
@@ -769,7 +865,11 @@ async function lancer(t, sansPas) {
   noterTuileVue(t);
   if (t.type === 'projet') { S.vue = { ref: 'projet', id: t.ref }; render(); return; }
   if (t.type === 'logiciel' && !sansPas && D.catalogue.PREMIERS_PAS[t.ref] && !((S.profil.vus || {})[t.ref])) { S.voile = { type: 'premiersPas', t }; render(); return; }
-  if (t.type === 'site') { noterBadge(t); return ouvrirSite(D.catalogue.SITES[t.ref].url, D.catalogue.SITES[t.ref].nom); }
+  if (t.type === 'site') {
+    noterBadge(t);
+    if (D.catalogue.SITES[t.ref].appli) { const r = await F.appliSite(t.ref); if (r && r.ok) { S.ouverture = { nom: t.nom, depuis: Date.now() }; render(); clearTimeout(S.minuteOuverture); S.minuteOuverture = setTimeout(finOuverture, 90000); return; } }
+    return ouvrirSite(D.catalogue.SITES[t.ref].url, D.catalogue.SITES[t.ref].nom);
+  }
   if (t.type === 'interne') return ouvrirVue(t.ref);
   if (S.ouverture) return; // un seul lancement à la fois : un double clic ouvrirait le logiciel deux fois
   const r = await F.lancer({ type: t.type, ref: t.ref });
@@ -815,6 +915,11 @@ async function ouvrirSite(url, nom, recherche) {
   $('#site-fermer').onclick = fermerSite;
   if (recherche) $('#site-cherche').onsubmit = (e) => { e.preventDefault(); const q = $('#site-q').value.trim(); if (q) w.loadURL(recherche + encodeURIComponent(q)); };
   w.addEventListener('did-navigate', (e) => { try { $('#site-adresse').textContent = nom + ' · ' + new URL(e.url).hostname; } catch (x) { /* rien */ } });
+  // Un site qui ne répond pas : un message clair plutôt qu'une page blanche.
+  w.addEventListener('did-fail-load', (e) => {
+    if (!e.isMainFrame || e.errorCode === -3) return; // -3 : navigation interrompue (une redirection), pas une panne
+    toast(nom + ' ne répond pas en ce moment (pas d’Internet, ou le site est en panne). Réessaie plus tard avec « Accueil ».', 8000);
+  });
 }
 
 function fermerSite() { const s = $('#site'); s.classList.remove('ouvert'); s.innerHTML = ''; }
@@ -824,7 +929,7 @@ async function commencer() {
   const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const prevu = a.aDeuxPin ? (S.config.aDeuxMaxMinutes || 120) : a.jetons * 15;
   S.seance = { id, debut: Date.now(), jetons: a.aDeuxPin ? 0 : a.jetons, aDeux: !!a.aDeuxPin, prevu, intention: a.intention, libre: a.libre, humeur: a.humeur || null };
-  S.averti2 = false;
+  S.averti2 = false; S.avertiPlage = false;
   F.seance(id);
   await F.demande({ sessionId: id, jetons: a.aDeuxPin ? 0 : a.jetons, aDeuxPin: a.aDeuxPin || null, fini: false, intention: a.intention, libre: a.libre });
   const vers = { creer: ['creer'], expose: ['apprendre', 'exposes'], devoirs: ['apprendre'], question: ['apprendre', 'pourquoi'], jouer: ['jeux'], ecouter: ['medias', 'musique'] }[a.intention] || [ordreRubriques()[0].id];
@@ -897,7 +1002,7 @@ const A = {
   jetonsMoins: () => { S.accueil.jetons = Math.max(1, S.accueil.jetons - 1); render(); },
   jetonsPlus: () => { S.accueil.jetons = Math.min(Math.min(S.config.maxParSeance, jetonsRestants()), S.accueil.jetons + 1); render(); },
   aDeux: () => demanderPin('À deux : code de l’adulte', (pin) => { S.accueil.aDeuxPin = pin; S.accueil.etape = 'intention'; render(); }),
-  versIntention: () => { S.accueil.aDeuxPin = null; S.accueil.etape = 'intention'; render(); },
+  versIntention: () => { if (S.config.plage && !S.config.plage.ouverte) { render(); return; } S.accueil.aDeuxPin = null; S.accueil.etape = 'intention'; render(); },
   versTirelire: () => { S.accueil.etape = 'tirelire'; render(); },
   intention: (d) => { S.accueil.intention = S.accueil.intention === d.id ? null : d.id; render(); },
   commencer: () => commencer(),
@@ -914,7 +1019,11 @@ const A = {
   pasOuvrir: async () => { const t = S.voile.t; S.profil.vus = Object.assign({}, S.profil.vus, { [t.ref]: true }); await sauverProfil(); S.voile = null; render(); lancer(t, true); },
   pasDebrouille: async () => { const t = S.voile.t; S.profil.vus = Object.assign({}, S.profil.vus, { [t.ref]: true }); await sauverProfil(); S.voile = null; render(); dire('D’accord ! Si tu bloques, clique sur moi.'); lancer(t, true); },
   autreIdee: () => { if (!S.seance) S.seance = { id: 'x', debut: Date.now(), prevu: 30 }; S.seance.tirages = (S.seance.tirages || 0) + 1; if (S.seance.tirages <= 3) S.idee = tirerIdee(); render(); },
-  prendreIdee: () => { S.vue = null; S.rubrique = 'creer'; dire('Bonne idée ! Choisis ton outil : « ' + S.idee + ' »'); render(); },
+  aujIdee: () => { const t = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles).find((x) => x.type === 'interne' && x.ref === 'idee'); if (t) lancer(t); },
+  aujGalerie: () => { const t = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles).find((x) => x.type === 'interne' && x.ref === 'galerie'); if (t) lancer(t); },
+  aujReviser: () => { S.auj = null; if (A.ouvrirRevisions) A.ouvrirRevisions(); },
+  prendreIdee: () => { S.ideeOutils = { idee: S.idee, l: outilsPourIdee(S.idee || '') }; render(); const p = document.querySelector('.idee-outils'); if (p) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+  ideeOutil: (d) => { const t = S.ideeOutils && S.ideeOutils.l[Number(d.k)]; if (t) { dire('Ton idée : « ' + S.idee + ' »'); lancer(t); } },
   premiere: async () => { if (!(S.docs.creations || []).length) return; S.premiere = { i: 0 }; await F.mode(true); dessinerPremiere(); },
   premiereSuiv: () => { if (!S.premiere) return; const n = S.docs.creations.length; if (S.premiere.i < n - 1) { S.premiere.i++; dessinerPremiere(); } else A.premiereFin(); },
   premierePrec: () => { if (!S.premiere) return; S.premiere.i = Math.max(0, S.premiere.i - 1); dessinerPremiere(); },
@@ -1039,7 +1148,8 @@ const A = {
     // Le panneau ne montre que les sites ajoutés : ceux de Flocon sont toujours permis.
     const cat = new Set(Object.values(D.catalogue.SITES).flatMap((s) => s.domaines));
     const sitesActuels = (S.config.sites || []).map((d) => String(d).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '')).filter((d) => d && !cat.has(d));
-    S.voile = { type: 'parent', pin, steam: Array.isArray(steam) ? steam : [], jeux: (S.config.jeux || []).slice(), jetonsSemaine: S.config.jetonsSemaine, maxParSeance: S.config.maxParSeance, niveau: niveau(), ajouter: 0, sites: sitesActuels.join('\n'), interdits: (S.config.interdits || []).join('\n'), nouveauPin: '' };
+    S.voile = { type: 'parent', pin, steam: Array.isArray(steam) ? steam : [], jeux: (S.config.jeux || []).slice(), jetonsSemaine: S.config.jetonsSemaine, maxParSeance: S.config.maxParSeance, niveau: niveau(), ajouter: 0, sites: sitesActuels.join('\n'), interdits: (S.config.interdits || []).join('\n'), nouveauPin: '', plages: S.config.plages ? JSON.parse(JSON.stringify(S.config.plages)) : null };
+    { const v = S.voile; const sitesL = String(v.sites).split(/\s+/).map((x) => x.trim()).filter(Boolean); v.depart = { niveau: Number(v.niveau), jetonsSemaine: Number(v.jetonsSemaine), maxParSeance: Number(v.maxParSeance), jeux: v.jeux.slice(), sites: sitesL, interdits: (S.config.interdits || []).slice(), plages: v.plages ? JSON.parse(JSON.stringify(v.plages)) : null }; }
     F.adresseParent().then((r) => { if (S.voile && S.voile.type === 'parent') { S.voile.adresses = r.adresses; render(); } }).catch(() => {});
     render();
   }),
@@ -1050,6 +1160,10 @@ const A = {
     await F.mode(true); render();
   },
   pNiveau: (d) => { S.voile.niveau = Number(d.n); render(); },
+  pPlagesOn: () => { S.voile.plages = JSON.parse(JSON.stringify(PLAGES_MODELE)); render(); },
+  pPlagesOff: () => { S.voile.plages = null; render(); },
+  pPlageLibre: (d) => { const p = S.voile.plages; p[d.j] = p[d.j] ? null : Object.assign({}, PLAGES_MODELE[d.j]); render(); },
+  pVacances: () => { S.voile.plages.vacances = !S.voile.plages.vacances; render(); },
   humeur: (d) => { S.accueil.humeur = S.accueil.humeur === d.h ? null : d.h; render(); },
   fermerFlocon: () => F.fermer(),
   mission: async (d) => { S.profil.missions = Object.assign({}, S.profil.missions, { [d.k]: !(S.profil.missions || {})[d.k] }); await sauverProfil(); render(); },
@@ -1069,9 +1183,18 @@ const A = {
   pEnregistrer: async () => {
     const v = S.voile;
     const ch = { niveau: Number(v.niveau), jetonsSemaine: Number(v.jetonsSemaine), maxParSeance: Number(v.maxParSeance), jeux: v.jeux, sites: String(v.sites).split(/\s+/).map((x) => x.trim()).filter(Boolean), interdits: String(v.interdits || '').split(/\r?\n/).map((x) => x.trim().replace(/^.*[\\/]/, '')).filter((x) => /\.exe$/i.test(x)) };
+    ch.plages = v.plages || null;
+    if (v.plages && ['semaine', 'mercredi', 'weekend'].some((j) => v.plages[j] && !(v.plages[j].de < v.plages[j].a))) { toast('Plages horaires : l’heure de fin doit être après l’heure de début.', 6000); return; }
     if (Number(v.ajouter) > 0) ch.ajouterJetons = Number(v.ajouter);
     if (v.nouveauPin && String(v.nouveauPin).length >= 4) ch.nouveauPin = String(v.nouveauPin);
+    // N'envoyer que ce qui a changé : si le panneau a été rouvert avant que le gardien ait appliqué
+    // un premier enregistrement, des valeurs encore anciennes ne doivent pas l'annuler.
+    const depart = v.depart || {};
+    ['niveau', 'jetonsSemaine', 'maxParSeance', 'jeux', 'sites', 'interdits', 'plages'].forEach((k) => { if (k in depart && JSON.stringify(depart[k]) === JSON.stringify(ch[k])) delete ch[k]; });
     await F.parent({ pin: v.pin, changements: ch });
+    // En attendant le gardien, l'interface montre déjà les nouvelles valeurs.
+    ['niveau', 'jetonsSemaine', 'maxParSeance', 'jeux', 'interdits', 'plages'].forEach((k) => { if (k in ch) S.config[k] = ch[k]; });
+    if ('sites' in ch) S.config.sites = Array.from(new Set((S.config.sites || []).filter((d) => D.catalogue && Object.values(D.catalogue.SITES).some((x) => x.domaines.includes(d))).concat(ch.sites)));
     S.voile = null; render(); toast('C’est noté : les réglages s’appliquent dans la minute.', 6000);
   }
 };
@@ -1092,6 +1215,7 @@ const SAISIES = {
   livreTitre: (v) => { S.vue.n = Object.assign({}, S.vue.n, { titre: v }); }, livreAuteur: (v) => { S.vue.n = Object.assign({}, S.vue.n, { auteur: v }); }, livreAvis: (v) => { S.vue.n = Object.assign({}, S.vue.n, { avis: v }); },
   pageJournal: (v) => { S.vue.texte = v; },
   fierteTexte: (v) => { S.fin.texte = v; },
+  pPlage: (v, el) => { const p = S.voile.plages; if (p && p[el.dataset.j]) p[el.dataset.j][el.dataset.k] = v; },
   pJetons: (v) => { S.voile.jetonsSemaine = v; }, pMax: (v) => { S.voile.maxParSeance = v; }, pAjout: (v) => { S.voile.ajouter = v; }, pSites: (v) => { S.voile.sites = v; }, pInterdits: (v) => { S.voile.interdits = v; }, evDate: (v) => { S.vue.date = v; }, evTitre: (v) => { S.vue.titre = v; }, pNouveauPin: (v) => { S.voile.nouveauPin = v.replace(/\D/g, ''); }
 };
 function majBouton(ok) { const b = document.querySelector('[data-a="atelierSuiv"],[data-a="commencer"]'); if (b) b.disabled = !ok; }
@@ -1140,6 +1264,7 @@ async function demarrer() {
   if (!S.profil.atelierFait) F.demande({ atelier: true });
   F.surFenetreQuittee(() => { if (S.ouverture && Date.now() - S.ouverture.depuis > 800) finOuverture(); });
   F.surSiteRefuse(() => toast('Cette page n’est pas dans la liste autorisée : elle ne s’ouvre pas.', 5000));
+  if (F.surAppliFermee) F.surAppliFermee((r) => { dire(`${r.nom} n’est pas prévu sur ton ordinateur, alors je l’ai fermé. Si tu en as besoin, demande à un adulte.`); $('#mascotte').innerHTML = vueMascotte(); });
   F.surLogicielEchec((r) => { finOuverture(); dire(`${r.nom} n’a pas réussi à s’ouvrir. Ce n’est pas ta faute : demande à un adulte de regarder (il trouvera des indices dans le journal de Flocon).`); });
   F.surTelechargement((r) => toast(r.ok ? `C’est enregistré : « ${r.nom} » est rangé dans Mes créations.` : `« ${r.nom} » ne peut pas être enregistré ici : seules tes créations (images, sons, musiques, projets) le peuvent.`, 7000));
   const reprise = seanceAReprendre();
