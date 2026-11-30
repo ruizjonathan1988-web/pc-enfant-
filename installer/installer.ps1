@@ -80,8 +80,10 @@ function DemanderEnfant($existants) {
     if (@($existants | Where-Object { $_.compte -eq $compte }).Count) { Refus "« $compte » est déjà un enfant de Flocon."; continue }
     break
   }
-  $j = Demander '  Jetons de 15 minutes par semaine [8 = 2 h]' 'jetons'
-  $j = if ($j -match '^\d+$') { [int]$j } else { 8 }
+  # Par défaut : de quoi faire 1 h par jour en semaine et 1 h 30 le mercredi, le samedi et le dimanche
+  # (4 × 4 + 3 × 6 = 34 jetons), avec ce temps par jour (tempsJour, ci-dessous). Tout se change dans l'Espace parent.
+  $j = Demander '  Jetons de 15 minutes par semaine [34 = 8 h 30 : 1 h par jour, 1 h 30 le mercredi et le week-end]' 'jetons'
+  $j = if ($j -match '^\d+$') { [int]$j } else { 34 }
   $m = Demander '  Maximum de jetons par séance [5 = 1 h 15]' 'max'
   $m = if ($m -match '^\d+$') { [int]$m } else { 5 }
   if (-not (Get-LocalUser -Name $compte -ErrorAction SilentlyContinue)) {
@@ -92,7 +94,10 @@ function DemanderEnfant($existants) {
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $compte -ErrorAction SilentlyContinue
     Ok "Compte « $compte » créé."
   } else { Ok "Le compte « $compte » existe déjà : je l'utilise." }
-  return [ordered]@{ compte = $compte; prenom = $prenom; sid = $null; jetonsSemaine = $j; maxParSeance = $m; niveau = 1; sites = $null; jeux = @(); logiciels = $null }
+  # Temps par jour d'un nouvel enfant (minutes) : identique à TEMPS_JOUR_DEFAUT dans app/lib/tirelire.js.
+  # Seulement ici, pour un enfant ajouté : une mise à jour ne crée jamais ce réglage pour un enfant existant.
+  $tempsJour = [ordered]@{ semaine = 60; mercredi = 90; weekend = 90 }
+  return [ordered]@{ compte = $compte; prenom = $prenom; sid = $null; jetonsSemaine = $j; maxParSeance = $m; niveau = 1; sites = $null; jeux = @(); logiciels = $null; tempsJour = $tempsJour }
 }
 
 # ------------------------------------------------------------------ installation existante ?

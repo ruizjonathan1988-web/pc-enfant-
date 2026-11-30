@@ -23,6 +23,9 @@ const C = {
     const b = c.enfants[0];
     assert.strictEqual(b.compte, 'Brune'); assert.ok(/^S-1-5-21-/.test(b.sid), 'SID renseigné');
     assert.strictEqual(b.jetonsSemaine, 8); assert.strictEqual(b.maxParSeance, 5); assert.strictEqual(b.niveau, 1);
+    // Nouvelle installation : 1 h par jour en semaine, 1 h 30 le mercredi, le samedi et le dimanche.
+    assert.deepStrictEqual(b.tempsJour, { semaine: 60, mercredi: 90, weekend: 90 }, 'temps par jour d’une nouvelle installation');
+    assert.ok(!b.aidesWindows, 'aides de Windows non cochées par défaut');
     assert.ok(Array.isArray(b.jeux), 'jeux est une liste');
     assert.ok(c.pinHash && c.pinSel, 'code parent enregistré');
     const crypto = require('crypto');
@@ -43,6 +46,8 @@ const C = {
     assert.deepStrictEqual(b.sites, ['vikidia.org'], 'un seul site reste une liste');
     assert.ok(Array.isArray(b.jeux) && b.jeux.length === 1 && b.jeux[0].id === '42', 'un seul jeu reste une liste');
     assert.strictEqual(t.niveau, 1); assert.strictEqual(t.jetonsSemaine, 4); assert.strictEqual(t.maxParSeance, 2);
+    assert.deepStrictEqual(t.tempsJour, { semaine: 60, mercredi: 90, weekend: 90 }, 'temps par jour du nouvel enfant');
+    assert.deepStrictEqual(b.tempsJour, { semaine: 60, mercredi: 90, weekend: 90 }, 'temps par jour de Brune gardé');
     assert.ok(/^S-1-5-21-/.test(t.sid));
   },
   photo(fichier) { fs.writeFileSync(fichier, JSON.stringify({ config: config(), etat: lire(path.join(BASE, 'enfants', 'brune', 'etat.json')) })); },
@@ -68,6 +73,7 @@ const C = {
     const b = c.enfants[0];
     assert.strictEqual(b.niveau, 2, 'niveau repris de la 1.4.3');
     assert.deepStrictEqual(b.sites, ['vikidia.org']); assert.strictEqual(b.jeux.length, 1);
+    assert.strictEqual(b.tempsJour, undefined, 'une ancienne installation ne reçoit pas de temps par jour');
     assert.ok(!fs.existsSync(path.join(BASE, 'etat.json')), 'ancienne tirelire déplacée');
     assert.strictEqual(lire(path.join(BASE, 'enfants', 'brune', 'etat.json')).jetonsRestants, 3, 'tirelire reprise');
   },
