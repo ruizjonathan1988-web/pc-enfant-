@@ -13,6 +13,6 @@ function barreOutil(o) {
       ${b(o.imprimer, '🖨 Imprimer', 'imprimer')}
       ${o.etat ? `<span class="barre-outil-etat ${esc(o.etat)}">${etats[o.etat] || ''}</span>` : ''}
       ${o.extra || ''}
-      ${b(o.bloque, 'Je suis bloqué·e', 'doux', 'Je suis bloqué·e : des idées pour avancer')}
+      ${b(o.bloque, 'Je bloque', 'doux', 'Je bloque : des idées pour avancer')}
     </div>`)}</div>`;
 }
