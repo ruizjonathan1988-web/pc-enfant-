@@ -83,10 +83,10 @@
 if (typeof document !== 'undefined') (function () {
   const T = LISME_TEXTE;
   // Les textes longs qui reçoivent un bouton sans rien changer aux outils. On peut en ajouter, ou mettre data-lisme.
-  const CIBLES = ['[data-lisme]:not([data-lisme="non"])', '.bulle-compa .txt', '.consigne-ecole', '.bulle-defi', '.texte-defi', '.page-jeu', '.quiz .panneau', '.retenir', '.astuce', '.chapo'];
+  const CIBLES = ['[data-lisme]:not([data-lisme="non"])', '.bulle-compa .txt', '.consigne-ecole', '.bulle-defi', '.texte-defi', '.page-jeu', '.quiz .panneau', '.retenir', '.astuce', '.chapo', '.annonce-niveau .an-corps', '.visite-bulle > .rang:first-child'];
   const LONGUEUR_MIN = 25; // en dessous, pas de bouton automatique (data-lisme : toujours)
-  // Ce qu'on ne lit pas dans un texte : nos boutons, le nom du compagnon dans sa bulle, les champs, les dessins.
-  const IGNORER = '.lisme-btn,.lisme-lecteur,[data-lisme-ignorer],[data-lisme="non"],script,style,svg,canvas,input,textarea,select,.chut,.retour,.bulle-compa .txt > b';
+  // Ce qu'on ne lit pas dans un texte : les boutons d'action (« Suivant », « Plus tard » ; les choix d'un quiz, eux, sont lus), le nom du compagnon dans sa bulle, les champs, les dessins.
+  const IGNORER = '.btn,.lien,.lisme-btn,.lisme-lecteur,[data-lisme-ignorer],[data-lisme="non"],script,style,svg,canvas,input,textarea,select,.chut,.retour,.bulle-compa .txt > b';
   const ICONE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3.5 9.2h3.8L12.4 5v14l-5.1-4.2H3.5z" fill="currentColor"/><path d="M15.6 8.6a4.8 4.8 0 0 1 0 6.8M18.2 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   const MSG_SANS_VOIX = 'Je ne trouve pas de voix française sur cet ordinateur. Pour l’adulte : Paramètres de Windows › Heure et langue › Voix › Ajouter des voix, puis choisir Français (France).';
 
@@ -202,11 +202,26 @@ if (typeof document !== 'undefined') (function () {
     document.querySelectorAll('.lisme-btn.lit').forEach((b) => { b.classList.remove('lit'); b.setAttribute('aria-pressed', 'false'); });
     return !!l;
   }
+  // Flocon redessine souvent l'écran (la bulle du compagnon, une fenêtre) : le texte lu est alors remplacé par une copie
+  // identique. On la retrouve (même texte) pour continuer à surligner, et on rallume son bouton.
+  function segmentsVivants(l) {
+    if (!l.segments) return null;
+    if (l.segments[0].node.isConnected) return l.segments;
+    for (const el of document.querySelectorAll('.lisme-cible')) {
+      const src = sourceElement(el); const k = src.texte.indexOf(l.texte);
+      if (k < 0 || !src.segments.length) continue;
+      l.segments = src.segments.map((s) => Object.assign({}, s, { debut: s.debut - k }));
+      const b = el.querySelector(':scope > .lisme-btn');
+      if (b && l.bouton && !l.bouton.isConnected) { l.bouton = b; b.classList.add('lit'); b.setAttribute('aria-pressed', 'true'); }
+      return l.segments;
+    }
+    return null;
+  }
   function direPhrase(l) {
     if (L.lecture !== l) return;
     if (l.i >= l.phrases.length) { arreter(); return; }
     const p = l.phrases[l.i]; const jeton = ++l.jeton;
-    let segs = l.segments;
+    let segs = segmentsVivants(l);
     if (!segs) { // un champ : la phrase s'affiche dans le lecteur, et c'est là qu'on surligne
       const zone = lecteur().querySelector('.lisme-texte'); zone.textContent = p.texte;
       segs = [{ node: zone.firstChild, debut: p.debut, depart: 0, longueur: p.texte.length }];
@@ -220,7 +235,9 @@ if (typeof document !== 'undefined') (function () {
     u.onboundary = (e) => {
       if (L.lecture !== l || l.jeton !== jeton || (e.name && e.name !== 'word')) return;
       const m = T.motA(motsPhrase, p.debut + (e.charIndex || 0)); if (!m) return;
-      l.motsVus = true; surligner('lisme-mot', rangeDe(l.segsPhrase, m.debut, m.fin));
+      if (l.segments) l.segsPhrase = segmentsVivants(l) || l.segsPhrase;
+      if (l.segments) surligner('lisme-phrase', rangeDe(l.segsPhrase, p.debut, p.fin));
+      surligner('lisme-mot', rangeDe(l.segsPhrase, m.debut, m.fin));
     };
     const suite = () => { if (L.lecture !== l || l.jeton !== jeton) return; l.i++; direPhrase(l); };
     u.onend = suite;
@@ -233,7 +250,7 @@ if (typeof document !== 'undefined') (function () {
     const voix = await voixFrancaise();
     if (!voix) { if (typeof toast === 'function') toast(MSG_SANS_VOIX, 12000); return false; }
     const propre = T.sansEmojis(src.texte);
-    const l = { phrases: T.phrases(propre), i: 0, mots: T.mots(propre), segments: src.segments, bouton, jeton: 0, voix };
+    const l = { phrases: T.phrases(propre), i: 0, mots: T.mots(propre), segments: src.segments, texte: src.texte, bouton, jeton: 0, voix };
     if (!l.phrases.length) return false;
     L.lecture = l; lecteur();
     if (bouton) { bouton.classList.add('lit'); bouton.setAttribute('aria-pressed', 'true'); }
@@ -262,6 +279,9 @@ if (typeof document !== 'undefined') (function () {
       const explicite = el.hasAttribute('data-lisme');
       if (!explicite && el.textContent.replace(/\s+/g, ' ').trim().length < LONGUEUR_MIN) continue;
       el.classList.add('lisme-cible');
+      // Texte simple : le bouton flotte à droite. Colonne (flex ou grille) : il se pose dans le coin en haut à droite.
+      const st = getComputedStyle(el);
+      if ((/flex/.test(st.display) && /column/.test(st.flexDirection)) || /grid/.test(st.display)) el.classList.add('lisme-coin', st.position === 'static' ? 'lisme-rel' : 'lisme-pos');
       el.insertAdjacentHTML('afterbegin', boutonHtml());
     }
   }

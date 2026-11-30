@@ -1254,6 +1254,28 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.strictEqual(lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json')).quiz['f-a'].meilleur, f.questions.length - 1, 'score gardé');
     await retour(); await page.waitForSelector('[data-a="ouvrirFiche"][data-id="f-a"] .etoiles-ligne'); await retour();
   });
+  // Lis-moi : la vraie voix de Windows. Avec une voix française installée : la leçon est lue, la phrase surlignée.
+  // Sans voix française sur la machine de test : le message pour l'adulte, et aucune erreur.
+  await etape('Lis-moi : une leçon lue à voix haute (voix française du PC), ou le message pour l’adulte', async () => {
+    await rubrique('J’apprends'); await tuile('Mes fiches');
+    await clic('[data-a="fichesMatiere"][data-m="francais"]'); await clic('[data-a="ouvrirFiche"][data-id="f-a"]');
+    await page.waitForSelector('.quiz .panneau > .lisme-btn');
+    const voix = await page.evaluate(async () => { let v = speechSynthesis.getVoices(); for (let k = 0; k < 20 && !v.length; k++) { await new Promise((r) => setTimeout(r, 100)); v = speechSynthesis.getVoices(); } return v.map((x) => `${x.name} (${x.lang}${x.localService ? ', locale' : ', en ligne'})`); });
+    console.log('\n    voix de la machine : ' + (voix.join(' · ') || 'aucune'));
+    const fr = await page.evaluate(() => !!LISME_TEXTE.choisirVoix(speechSynthesis.getVoices()));
+    await clic('.quiz .panneau > .lisme-btn');
+    if (fr) {
+      await page.waitForSelector('#lisme-lecteur');
+      await page.waitForFunction(() => CSS.highlights.has('lisme-phrase'), null, { timeout: 8000 });
+      const mot = await page.waitForFunction(() => CSS.highlights.has('lisme-mot') && [...CSS.highlights.get('lisme-mot')][0].toString(), null, { timeout: 6000 }).then((h) => h.jsonValue()).catch(() => null);
+      console.log('    mot surligné : ' + (mot || 'aucun (la voix n’envoie pas les mots : la phrase reste surlignée)'));
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#lisme-lecteur', { state: 'detached' });
+    } else {
+      await page.waitForFunction(() => /voix française/.test(S.toast || ''), null, { timeout: 5000 });
+    }
+    await retour(); await retour();
+  });
   await etape('Défi du jour : un flocon pour la collection, une seule fois par jour', async () => {
     await rubrique('J’apprends'); await tuile('Mes fiches');
     const bonne = await page.evaluate(() => questionDuJour().q.bonne);
