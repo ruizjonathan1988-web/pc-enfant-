@@ -921,3 +921,9 @@ body:has(.bureau-flocon) #site.fen-site{right:auto;bottom:auto;border-radius:var
 body:has(.bureau-flocon) #site.fen-site.max{border-radius:0}
 body.menu-flocon #site{visibility:hidden}
 @media (max-width:900px){.tc-texte{display:none}.heure-barre{display:none}.menu .apps{grid-template-columns:repeat(3,1fr)}.mdroite{display:none}}
+/* Barre commune des outils (barre-outil.js) */
+.barre-outil{position:sticky;top:0;z-index:5;background:var(--fond, #FBF6EE);padding:6px 0 10px;margin-bottom:8px;border-bottom:2px solid rgba(0,0,0,.06)}
+.barre-outil-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.barre-outil .btn.imprimer{background:#AD4A30;color:#fff}
+.barre-outil-etat{font-weight:800;font-size:var(--t-s)}
+.barre-outil-etat.enregistre{color:#2F7A4F}.barre-outil-etat.modifie{color:#9A5B00}
