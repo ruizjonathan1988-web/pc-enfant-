@@ -26,6 +26,7 @@ header .name{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-over
 .count{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;white-space:nowrap}
 .ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
 .ib:active{background:var(--panel)}
+.ib.on{background:var(--red);color:#fff}
 .ib svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .stagewrap{display:grid;place-items:center;padding:0 8px;position:relative}
 .stage{position:relative;background:#000;overflow:hidden;border-radius:6px;width:100%;max-height:100%;aspect-ratio:16/9}
@@ -101,6 +102,15 @@ input[type=text]{font-size:16px;background:var(--bg);color:var(--ink);border:1px
 .dlg .btns button.ok{background:var(--red);color:#fff}
 .progress{height:6px;background:var(--bg);border-radius:3px;overflow:hidden;margin-top:12px;display:none}
 .progress i{display:block;height:100%;width:0;background:var(--red)}
+/* téléphone plié à moitié : viseur sur la moitié haute, commandes sur la moitié basse */
+.app.half-h{grid-template-columns:minmax(0,1fr);grid-template-rows:var(--fold,50%) auto auto minmax(0,1fr);grid-template-areas:"stage" "head" "strip" "ctrl";row-gap:6px}
+.app.half-h header{grid-area:head;padding-top:14px}.app.half-h .stagewrap{grid-area:stage;padding-top:6px}.app.half-h .strip{grid-area:strip}
+.app.half-h .ctrl{grid-area:ctrl;grid-template-columns:1fr auto 1fr;grid-template-rows:none;align-content:center;padding:6px 16px}
+.app.half-h .ctrl .l,.app.half-h .ctrl .r{flex-direction:row;align-self:center}
+.app.half-v{grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:var(--fold,50%) minmax(0,1fr);grid-template-areas:"stage head" "stage ctrl" "stage strip";column-gap:16px}
+.app.half-v header{grid-area:head}.app.half-v .stagewrap{grid-area:stage}.app.half-v .strip{grid-area:strip}
+.app.half-v .ctrl{grid-area:ctrl;grid-template-columns:1fr auto 1fr;grid-template-rows:none;padding:6px 16px}
+.app.half-v .ctrl .l,.app.half-v .ctrl .r{flex-direction:row;align-self:center}
 @media (prefers-reduced-motion:reduce){.stage .flash.go{animation:none}}
 </style>
 </head>
@@ -110,6 +120,7 @@ input[type=text]{font-size:16px;background:var(--bg);color:var(--ink);border:1px
   <button class="ib" id="bSettings" aria-label="Réglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <div class="name" id="name">film</div>
   <div class="count" id="count">0 image</div>
+  <button class="ib" id="bFront" aria-label="Écran de devant" title="Montrer sur l'écran de devant" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M7 17h0M17 17h0"/></svg></button>
   <button class="ib" id="bExport" aria-label="Exporter"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button>
  </header>
  <div class="stagewrap" id="wrap">
@@ -149,6 +160,7 @@ input[type=text]{font-size:16px;background:var(--bg);color:var(--ink);border:1px
  <div class="row"><label>Caméra</label><div class="seg" data-k="facing"><button data-v="environment">Arrière</button><button data-v="user">Avant</button></div></div>
  <div class="row"><label>Bloquer expo et mise au point<small>Évite le scintillement entre les images</small></label><button class="sw" data-sw="lock" aria-label="Verrouiller"></button></div>
  <div class="row" id="zoomRow" hidden><label>Zoom<small id="zoomVal">1×</small></label><input type="range" id="iZoom" min="1" max="1" step="0.1"></div>
+ <div class="row"><label>Téléphone plié à moitié<small>Viseur en haut, commandes en bas</small></label><div class="seg" data-k="fold"><button data-v="auto">Auto</button><button data-v="on">Toujours</button><button data-v="off">Jamais</button></div></div>
  <div class="row"><label>Vitesse de l'aperçu</label><div class="seg" data-k="fps"><button data-v="8">8</button><button data-v="12">12</button><button data-v="15">15</button><button data-v="24">24</button></div></div>
  <p class="note">Un clavier ou une télécommande Bluetooth en mode clavier déclenche aussi la photo (Entrée ou Espace).</p>
  <button class="big sec" id="bCloseS">Fermer</button>
@@ -180,7 +192,7 @@ input[type=text]{font-size:16px;background:var(--bg);color:var(--ink);border:1px
 <script>
 {
 const $=s=>document.getElementById(s);
-const DEF={project:'film',ratio:'16:9',onion:40,ghosts:'1',grid:true,timer:'0',facing:'environment',lock:false,fps:'12'};
+const DEF={project:'film',ratio:'16:9',onion:40,ghosts:'1',grid:true,timer:'0',facing:'environment',lock:false,fps:'12',fold:'auto'};
 let S=DEF;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem('smcam')||'{}'))}catch(e){}
 const saveS=()=>{try{localStorage.setItem('smcam',JSON.stringify(S))}catch(e){}};
@@ -311,7 +323,7 @@ function syncSettings(){
  document.querySelectorAll('.seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(S[s.dataset.k])===b.dataset.v)));
  document.querySelectorAll('[data-sw]').forEach(b=>{b.classList.toggle('on',!!S[b.dataset.sw]);b.setAttribute('aria-pressed',!!S[b.dataset.sw])});
 }
-document.querySelectorAll('.seg').forEach(s=>s.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=s.dataset.k,old=S[k];S[k]=b.dataset.v;saveS();syncSettings();render();if(k==='ratio')fitStage();if(k==='facing'&&old!==S.facing)startCam()});
+document.querySelectorAll('.seg').forEach(s=>s.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=s.dataset.k,old=S[k];S[k]=b.dataset.v;saveS();syncSettings();render();if(k==='ratio')fitStage();if(k==='fold')applyFold();if(k==='facing'&&old!==S.facing)startCam()});
 document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{const k=b.dataset.sw;S[k]=!S[k];saveS();syncSettings();render();if(k==='lock')lockCam(S.lock)});
 $('iOnion').oninput=e=>{S.onion=+e.target.value;saveS();$('onionVal').textContent=S.onion+' %';render()};
 $('iName').oninput=e=>{S.project=e.target.value;saveS();$('name').textContent=S.project||'film'};
@@ -386,6 +398,55 @@ $('bNew').onclick=async()=>{
  frames.forEach(f=>{URL.revokeObjectURL(f.url);URL.revokeObjectURL(f.turl)});frames=[];await dbClear();render();$('sExport').classList.remove('on');toast('Nouveau film prêt');
 };
 
+/* ---------- pliure (Galaxy Fold, Pixel Fold…) ---------- */
+let foldInfo={state:'flat'};
+function applyFold(f){
+ if(f){foldInfo=f;if(f.front)frontState(f.front)}const app=document.querySelector('.app');let st=foldInfo.state==='half',ori=foldInfo.orientation||'horizontal',pos=foldInfo.pos;
+ if(S.fold==='off')st=false;
+ if(S.fold==='on'&&!st){st=true;ori=innerWidth>innerHeight*1.2?'vertical':'horizontal';pos=null}
+ app.classList.toggle('half-h',st&&ori==='horizontal');app.classList.toggle('half-v',st&&ori==='vertical');
+ if(st){const r=app.getBoundingClientRect(),cs=getComputedStyle(app);
+  const v=ori==='horizontal'?(pos||innerHeight/2)-r.top-parseFloat(cs.paddingTop)-10:(pos||innerWidth/2)-r.left-parseFloat(cs.paddingLeft)-10;
+  app.style.setProperty('--fold',Math.max(120,v)+'px')}
+ requestAnimationFrame(fitStage);
+}
+addEventListener('resize',()=>applyFold());
+(function(){ // navigateur : API des segments d'écran, si présente
+ const h=matchMedia('(vertical-viewport-segments: 2)'),v=matchMedia('(horizontal-viewport-segments: 2)');
+ const probe=()=>{if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())return;
+  if(h.matches)applyFold({state:'half',orientation:'horizontal'});else if(v.matches)applyFold({state:'half',orientation:'vertical'});else applyFold({state:'flat'})};
+ try{h.addEventListener('change',probe);v.addEventListener('change',probe)}catch(e){}probe();
+})();
+
+/* ---------- écran de devant : on y recopie le viseur (Galaxy Z Fold, Pixel Fold) ---------- */
+let frontOn=false,frontBusy=false,frontT=null;
+const fc=document.createElement('canvas');
+function frontState(st){
+ $('bFront').hidden=!(st==='available'||st==='active');
+ frontOn=st==='active';$('bFront').classList.toggle('on',frontOn);
+ clearInterval(frontT);frontT=frontOn?setInterval(sendFront,120):null;
+}
+async function sendFront(){
+ if(frontBusy||!frontOn)return;frontBusy=true;
+ try{
+  const pl=$('player').classList.contains('on');let src=pl?$('pImg'):video,sw,sh;
+  if(pl){sw=src.naturalWidth;sh=src.naturalHeight}else{sw=video.videoWidth;sh=video.videoHeight}
+  if(sw){
+   const r=ratio();let cw=sw,ch=sw/r;if(ch>sh){ch=sh;cw=sh*r}
+   fc.width=640;fc.height=Math.round(640/r);const g=fc.getContext('2d');
+   g.drawImage(src,(sw-cw)/2,(sh-ch)/2,cw,ch,0,0,fc.width,fc.height);
+   if(!pl&&!$('onion').hidden){g.globalAlpha=S.onion/100;g.drawImage($('onion'),0,0,fc.width,fc.height);g.globalAlpha=1}
+   const cd=$('cd').textContent;if(cd){g.fillStyle='#fff';g.font='bold 160px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(cd,fc.width/2,fc.height/2)}
+   await plug('Fold').frame({data:fc.toDataURL('image/jpeg',.7).split(',')[1]});
+  }
+ }catch(e){}
+ frontBusy=false;
+}
+$('bFront').onclick=async()=>{
+ try{if(frontOn)await plug('Fold').stopFront();else{await plug('Fold').startFront();toast('Ouvre le téléphone : l\u2019image s\u2019affiche sur l\u2019écran de devant')}}
+ catch(e){toast('Écran de devant indisponible : '+(e&&e.message||e))}
+};
+
 /* ---------- démarrage ---------- */
 (async()=>{
  db=await openDb();
@@ -394,6 +455,7 @@ $('bNew').onclick=async()=>{
  if(frames.length)toast(frames.length+' images retrouvées');
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
  startCam();
+ if(CAP){try{const F=plug('Fold');F.addListener('fold',applyFold);applyFold(await F.get())}catch(e){}}
 })();
 }
 </script>
