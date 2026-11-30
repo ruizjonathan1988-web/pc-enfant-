@@ -908,9 +908,13 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.fill('[data-in="bdPersoNom"]', 'Lila'); await clic('[data-a="bdPersoGarder"]');
     await page.waitForFunction(() => { const c = planche().cases[S.vue.casesel]; return c.persos && c.persos.length === 1; }, null, { timeout: 10000 });
     assert.ok(fs.existsSync(path.join(docs('Mes personnages'), 'Lila.png')), 'Lila rangée dans Mes personnages');
+    // La taille de départ dépend maintenant du découpage de la planche (Petit/Moyen/Grand) : on compare avant/après.
+    const l0 = await page.evaluate(() => planche().cases[S.vue.casesel].persos[0].l);
     await clic('[data-a="bdPersoTaille"][data-d="1"]'); await clic('[data-a="bdPersoRetourner"]');
     const q = await page.evaluate(() => planche().cases[S.vue.casesel].persos[0]);
-    assert.ok(q.l === 48 && q.flip === true, 'personnage agrandi et retourné');
+    assert.ok(q.l === Math.min(150, l0 + 4) && q.l > l0 && q.flip === true, 'personnage agrandi et retourné (' + l0 + ' → ' + q.l + ')');
+    await clic('[data-a="bdPersoTailleFixe"][data-k="p"]');
+    assert.ok(await page.evaluate(() => planche().cases[S.vue.casesel].persos[0].t === 'p'), 'taille « Petit » choisie');
     await clic('[data-a="bdFeuille"]'); await clic('[data-a="bdFeuilleChoix"] >> nth=0'); await clic('[data-a="bdFeuilleMode"][data-k="quadrillage"]');
     await clic('[data-a="bdFeuilleImprimer"]'); await pause(3500);
     assert.ok(creationsAvec(/^Mes personnages à reproduire\.pdf$/).length, 'feuille au quadrillage');
