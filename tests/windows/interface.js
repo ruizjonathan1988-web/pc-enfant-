@@ -87,10 +87,16 @@ async function glisser(sel, dx, dy, ox, oy) {
 }
 // Mode découverte : les options avancées sont repliées derrière « Plus d'outils » ; le robot l'ouvre avant de s'en servir.
 const plusOutils = async (cle) => { const b = page.locator(`[data-a="outilsPlus"][data-k="${cle}"]`).first(); await b.waitFor(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); await page.waitForSelector(`[data-a="outilsPlus"][data-k="${cle}"][aria-expanded="true"]`); };
-// « Dessiner » est la porte unique du dessin : Colorier (Coloriages) et Reproduire un modèle (Dessin au quadrillage)
-// s'ouvrent par sa carte, et la fenêtre « Dessiner » laisse la place à l'outil.
+// « Dessiner » est la porte du dessin : Colorier (Coloriages) et Reproduire un modèle (Dessin au quadrillage)
+// s'ouvrent par sa carte, et la fenêtre « Dessiner » laisse la place à l'outil. Le menu montre ses outils à plat (section
+// « Dessiner » de « Je crée ») : la porte s'ouvre par la recherche, comme une enfant qui tape « dessiner ».
+async function porteDessiner() {
+  await ouvrirMenuFlocon(); await page.fill('#q', 'dessiner');
+  await clic('#m-apps .app.premier[data-k="interne:dessiner"]');
+  await page.waitForSelector('.dessiner .dessiner-cartes');
+}
 async function parDessiner(carte, ref) {
-  await rubrique('Je crée'); await tuile('Dessiner');
+  await porteDessiner();
   await clic(`.dessiner [data-a="dessinerOuvrir"][data-carte="${carte}"]`);
   await page.waitForFunction((r) => S.vue && S.vue.ref === r, ref);
   assert.strictEqual(await page.locator('.fen[data-k="interne:dessiner"]').count(), 0, '« Dessiner » s’efface devant l’outil choisi');
@@ -205,6 +211,23 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.strictEqual(ids[0], 'tout');
     assert.strictEqual(ids[1], 'lire', 'son envie « lire » passe en premier');
     assert.strictEqual((await page.textContent('#menu [data-a="menuCat"][data-id="lire"]')).trim(), 'Je lis');
+  });
+  await etape('Menu Flocon : « Je crée » en paragraphes, titres de sections et applis grisées du permis', async () => {
+    await clic('#menu [data-a="menuCat"][data-id="creer"]');
+    const titres = await page.$$eval('#m-apps .m-section .m-sec-titre', (l) => l.map((h) => h.childNodes[0].textContent.trim()));
+    assert.deepStrictEqual(titres, ['Dessiner', 'Musique et sons', 'Faire un film', 'Coder', 'Construire et bricoler'], 'les titres des sections : ' + titres.join(', '));
+    assert.ok(await page.locator('#m-apps .m-section:first-child [data-k="interne:idee"]').count(), '« Une idée d’activité » en haut');
+    assert.ok((await page.textContent('#m-apps .m-sec-titre:has-text("Coder") small')).includes('Inventer des jeux et des animations'), 'le sous-titre de « Coder »');
+    assert.strictEqual(await page.locator('#m-apps [data-k="interne:dessiner"]').count(), 0, 'plus de porte « Dessiner » dans la rubrique');
+    const dessiner = await page.$$eval('#m-apps .m-section:has(.m-sec-titre:has-text("Dessiner")) .app', (l) => l.map((b) => b.dataset.k));
+    ['interne:coloriages', 'interne:quadrillage', 'interne:galerie'].forEach((k) => assert.ok(dessiner.includes(k), k + ' dans la section Dessiner'));
+    assert.ok(await page.locator('#m-apps [data-a="tuile"][data-k="site:blockly"] .n:text-is("Apprendre pas à pas")').count(), 'Blockly dans « Coder »');
+    if (await page.evaluate(() => niveau() < 3 && !(D.absents || []).includes('krita'))) {
+      assert.ok(await page.locator('#m-apps .app.grise[data-k="logiciel:krita"][title="Au niveau 3 de ton permis"]:has-text("Niveau 3")').count(), 'l’Atelier de peinture visible, grisé');
+      assert.strictEqual(await page.locator('#m-apps [data-a="tuile"][data-k="logiciel:krita"]').count(), 0, 'et pas cliquable');
+    }
+    await clic('#menu [data-a="menuCat"][data-id="apprendre"]');
+    assert.strictEqual(await page.locator('#m-apps [data-k="site:blockly"]').count(), 0, 'Blockly a quitté « J’apprends »');
   });
   await etape('Menu Flocon : toutes les tuiles des rubriques y sont, les masquées restent masquées', async () => {
     await clic('#menu [data-a="menuCat"][data-id="tout"]');
@@ -484,7 +507,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   });
   await etape('Logiciel absent : premiers pas puis message clair', async () => {
     // « Dessiner » regroupe Dessin (Tux Paint), Peinture et Atelier de peinture : on choisit Dessin dedans.
-    await rubrique('Je crée'); await tuile('Dessiner');
+    await porteDessiner();
     await page.waitForSelector('.dessiner [data-a="dessinerChoix"][data-ref="tuxpaint"]');
     for (const c of ['colorier', 'modele']) assert.ok(await page.locator(`.dessiner [data-carte="${c}"]`).count(), `la carte « ${c} » de Dessiner`);
     assert.strictEqual(await page.locator('.dessiner .dessiner-cartes > .dessiner-carte').count(), 5, 'un seul écran, cinq cartes, sans sous-liste');
@@ -1260,7 +1283,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(await page.evaluate(() => !S.vue), 'retour au bureau');
   });
   await etape('L’école de l’ordinateur : clic, double-clic, glisser, clic droit, accents, Ctrl+Z', async () => {
-    await rubrique('Mes outils'); assert.strictEqual(await page.locator('[data-a="tuile"]', { hasText: 'L’école de l’ordi' }).count(), 1, 'tuile de l’école');
+    await rubrique('J’apprends'); assert.strictEqual(await page.locator('[data-a="tuile"]', { hasText: 'L’école de l’ordi' }).count(), 1, 'tuile de l’école'); // déplacée depuis « Mes outils »
     await page.evaluate(() => ouvrirVue('ecole'));
     let jeu = 'liste';
     try {

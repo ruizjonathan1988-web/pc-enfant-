@@ -1072,3 +1072,30 @@ body.menu-flocon #site{visibility:hidden}
 .dessiner-carte:not(.ferme):hover,.dessiner-carte:not(.ferme):focus-visible{transform:translateY(-2px);box-shadow:0 0 0 3px var(--accent,#AD4A30),0 8px 20px rgba(80,50,20,.14)}
 .dessiner-carte.ferme{opacity:.55;cursor:default}
 /* ===== fin Dessiner ===== */
+/* ===== Menu en paragraphes : dans une rubrique, les applis rangées en sections à plat (bureau.js, paragraphesHtml) ===== */
+/* Un peu plus haut quand l'écran le permet : plus de sections visibles d'un coup. */
+.menu:not(.compact){height:min(700px,calc(100% - 100px));width:min(1240px,calc(100% - 24px))}
+.menu:not(.compact) .mdroite{width:230px}
+.menu .apps.m-paragraphes{display:flex;flex-direction:column;gap:18px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),rgba(0,0,0,.35));mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),rgba(0,0,0,.35))}
+.m-section{display:flex;flex-direction:column;gap:6px}
+.m-sec-titre{margin:0;padding:0 6px 4px;font-family:'Outfit';font-size:var(--t-l);font-weight:700;line-height:1.2;border-bottom:2px solid color-mix(in srgb,var(--sec) 25%,transparent)}
+.m-sec-titre small{font-family:'Nunito';font-size:var(--t-s);font-weight:600;color:var(--douce);margin-left:6px}
+.m-grille{display:grid;grid-template-columns:repeat(6,1fr);gap:4px 8px;align-items:start}
+/* Des icônes posées sur la page, comme dans le menu Démarrer : la carte blanche n'apparaît qu'au survol. */
+.menu .m-grille .app{background:none;box-shadow:none;padding:8px 4px;gap:6px;font-size:var(--t-s);border-radius:var(--r-m,12px)}
+.menu .m-grille .app:hover,.menu .m-grille .app:focus-visible{background:#fff;box-shadow:0 2px 10px rgba(80,50,20,.10);transform:none}
+/* Une section d'une seule appli, sans titre (« Une idée d'activité ») : une bande en largeur, avec sa description. */
+.m-section.m-seule .m-grille{grid-template-columns:1fr}
+.menu .m-section.m-seule .app{flex-direction:row;justify-content:flex-start;gap:14px;padding:8px 14px;background:#fff;box-shadow:0 2px 10px rgba(80,50,20,.08);text-align:left;font-size:var(--t-m)}
+.m-section.m-seule .m-txt{display:flex;flex-direction:column;gap:2px}
+.m-section.m-seule .app .sous{display:block;font-size:var(--t-s);color:var(--douce);font-weight:600}
+/* Pas encore ouverte par le permis : visible, grisée, avec le niveau qui l'ouvre. */
+.menu .app.grise{cursor:default}
+.menu .m-grille .app.grise:hover{background:none;box-shadow:none}
+.menu .app.grise > :not(.niv){opacity:.5;filter:grayscale(.5)}
+.menu .app.grise .niv{font-size:var(--t-xs);font-weight:700;line-height:1.2;color:var(--douce);white-space:nowrap}
+.menu.compact .apps.m-paragraphes{max-height:min(520px,calc(100vh - 340px));overflow:auto;gap:12px}
+.menu.compact .m-grille{grid-template-columns:repeat(6,1fr);gap:2px}
+.menu.compact .m-sec-titre{font-size:var(--t-m)}
+@media (max-width:900px){.m-grille{grid-template-columns:repeat(3,1fr)}}
+/* ===== fin Menu en paragraphes ===== */

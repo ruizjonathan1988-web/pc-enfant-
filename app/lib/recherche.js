@@ -29,7 +29,9 @@
     'interne:ecrans': ['écrans malins', 'écran', 'écrans', 'piège', 'pièges', 'sécurité', 'danger', 'arnaque', 'publicité'],
     'projet:papier': ['du papier à l’écran', 'papier', 'animer', 'animer un dessin'],
     'projet:livre': ['mon livre', 'livret', 'illustrer', 'brochure', 'en faire un livre'],
-    'site:arcade': ['mes jeux vidéo', 'jeu vidéo', 'jeux vidéo', 'makecode', 'arcade'],
+    'site:arcade': ['mes jeux vidéo', 'jeu vidéo', 'jeux vidéo', 'makecode', 'arcade', 'coder', 'programmer'],
+    // « Apprendre pas à pas » : Blockly Games (son ancien nom), dans la section « Coder » de « Je crée ».
+    'site:blockly': ['blockly', 'blockly games', 'coder', 'code', 'programmer', 'programmation', 'blocs', 'labyrinthe'],
     'site:songmaker': ['musique', 'chanson', 'son', 'piano', 'note', 'notes', 'mélodie', 'composer'],
     'site:incredibox': ['beat', 'rythme', 'rap', 'chanter'],
     'interne:histoires': ['histoire', 'livre jeu', 'aventure', 'conte', 'choix'],
@@ -58,7 +60,7 @@
     'cat:jeux': ['jeu', 'jeux', 'jouer', 'jouet', 'game', 'games'],
     'logiciel:minecraft': ['minecraft', 'mine', 'blocs'],
     'logiciel:scratch': ['programmer', 'code', 'coder', 'inventer un jeu', 'chat'],
-    'logiciel:tuxpaint': ['dessiner', 'peinture', 'tux', 'tuxpaint', 'tux paint'],
+    'logiciel:tuxpaint': ['dessin', 'dessiner', 'peinture', 'tux', 'tuxpaint', 'tux paint'],
     'logiciel:writer': ['word', 'traitement de texte', 'libreoffice', 'mise en page'],
     'logiciel:calculatrice': ['calcul', 'calculette', 'compter'],
     'logiciel:camera': ['photo', 'selfie', 'caméra'],
@@ -81,7 +83,7 @@
   const ANCIENS_NOMS = {
     'interne:mains': ['Mes mains'], 'interne:quadrillage': ['Au quadrillage'], 'interne:idee': ['Une idée', 'Je m’ennuie'],
     'interne:ecrans': ['Écrans malins'], 'projet:papier': ['Du papier à l’écran'], 'site:arcade': ['Mes jeux vidéo'],
-    'interne:dessiner': ['Dessin et peinture']
+    'interne:dessiner': ['Dessin et peinture'], 'site:blockly': ['Blockly Games']
   };
   // Les applis où l'on regarde ou écoute passent derrière celles où l'on crée, à égalité de mot
   // (« musique » : Mélodies avant Ma musique ; « film » : Mon film avant Mes films), et MakeCode Arcade, qui vient

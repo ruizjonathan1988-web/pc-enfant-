@@ -183,7 +183,7 @@ const tailleBureau = () => TAILLES[prefs().taille] ? prefs().taille : (grandBure
 const CATS_MENU = [['tout', 'Tout', 'dossier'], ['creer', 'Je crée', 'colo'], ['ecrire', 'J’écris', 'cahier'], ['lire', 'Je lis', 'lecture'], ['decouvrir', 'Je découvre', 'vikidia'], ['apprendre', 'J’apprends', 'revise'], ['jeux', 'Je joue', 'cubes'], ['outils', 'Mes outils', 'perso']];
 // Rubrique d'une envie → catégories du menu. « Mes photos et ma musique » : les photos sont dans « Je crée »
 // (on les prend soi-même), la musique et les films dans « Je joue » (les loisirs) ; les deux passent devant.
-const ENVIE_VERS_CAT = { creer: ['creer'], lire: ['lire'], decouvrir: ['decouvrir'], apprendre: ['apprendre'], jeux: ['jeux'], medias: ['creer', 'jeux'] };
+const ENVIE_VERS_CAT = { creer: ['creer'], lire: ['lire'], decouvrir: ['decouvrir'], apprendre: ['apprendre'], jeux: ['jeux'], medias: ['jeux'] };
 // L'intention d'accueil (« Je viens… ») → la catégorie sur laquelle le menu s'ouvre en arrivant.
 const INTENTION_VERS_CAT = { creer: 'creer', devoirs: 'apprendre', jouer: 'jeux', ecouter: 'jeux', expose: 'apprendre', question: 'apprendre' };
 // Les tuiles propres au bureau (rangées dans « Mes outils »).
@@ -195,8 +195,8 @@ const TUILES_BUREAU = [
 ];
 function categorieDe(rub, t) {
   if (t.ref === 'journal') return 'ecrire'; // le journal intime : on l'écrit
-  // Mes photos : on les prend soi-même (Je crée) ; Ma musique et Mes films : on écoute, on regarde (Je joue, les loisirs).
-  if (rub === 'medias') return t.ref === 'photos' ? 'creer' : 'jeux';
+  // Photos et musique (Mes photos, Ma musique, Mes films) : dans « Je joue », les loisirs, en une section à elles.
+  if (rub === 'medias') return 'jeux';
   return rub === 'style' ? 'outils' : rub;
 }
 // « Mes dessins » est la tuile du catalogue (interne:galerie, dans « Je crée ») : l'icône du bureau (bureau:dessins)
@@ -212,8 +212,8 @@ function entreesMenu() {
     tuilesRubrique(r).forEach((t) => { const k = t.type + ':' + t.ref; if (vues.has(k)) return; vues.add(k); out.push({ t, k, cat: categorieDe(r.id, t) }); });
   });
   TUILES_BUREAU.forEach((t) => { const k = t.type + ':' + t.ref; if (!HORS_MENU.includes(k)) out.push({ t, k, cat: 'outils' }); });
-  // Les tuiles regroupées (Dessin, Peinture, Atelier de peinture, Mon livre) : pas dans la liste du menu, mais la
-  // recherche les trouve, et une icône épinglée ou une fenêtre ouverte garde leur nom.
+  // Les tuiles regroupées (la porte « Dessiner », Mon livre) : pas dans la liste du menu, mais la recherche les
+  // trouve, et une icône épinglée ou une fenêtre ouverte garde leur nom.
   const cachees = (typeof tuilesRegroupees === 'function' ? tuilesRegroupees() : []).map((t) => ({ t, k: t.type + ':' + t.ref, cat: 'creer' })).filter((e) => !vues.has(e.k));
   cacheMenu = { cle, l: out, cachees, index: new Map(out.concat(cachees).map((e) => [e.k, e])) };
   return out;
@@ -614,12 +614,12 @@ function recentsMenuHtml() {
   return `<div id="m-recents"><div class="mcarte"><h4>${L('reprendre', 16)} Reprendre</h4>${l.slice(0, 2).map((x, i) => recentHtml(x, i, 'mrep')).join('') || '<span class="muet">Tes créations apparaîtront ici.</span>'}</div>
     ${im.length ? `<div class="mcarte"><h4>Mes dernières créations</h4><div class="mmini">${im.map((x) => `<button data-a="menuOuvrir" data-k="interne:galerie" title="${esc(x.nom)}"><img src="${esc(x.url)}" alt="" loading="lazy"></button>`).join('')}</div></div>` : ''}</div>`;
 }
-function carteMenu(e, i, premier) {
+function carteMenu(e, i, premier, taille) {
   const t = e.t; const grand = grandBureau();
   const interne = t.type === 'bureau' || t.type === 'cat';
   const p = interne ? 0 : palier(t);
   const badge = p ? `<span class="badge-tuile" title="${esc(PALIERS[p - 1].nom)}">${'★'.repeat(p)}</span>` : (!interne && !tuilesConnues().includes(cleBadge(t))) ? '<span class="badge-nouveau">Nouveau</span>' : '';
-  return `<button class="app ${premier && i === 0 ? 'premier' : ''}" data-a="tuile" data-k="${esc(e.k)}" title="${esc(t.sous || '')}">${badge}${iconeTuile(t, grand ? 44 : 64)}<span class="n">${esc(t.nom)}</span></button>`;
+  return `<button class="app ${premier && i === 0 ? 'premier' : ''}" data-a="tuile" data-k="${esc(e.k)}" title="${esc(t.sous || '')}">${badge}${iconeTuile(t, taille || (grand ? 44 : 64))}<span class="n">${esc(t.nom)}</span></button>`;
 }
 // « Mes applications » : ses applis épinglées à la barre d'abord, puis celles qu'elle ouvre le plus souvent (le nombre de
 // jours où elle les a ouvertes, jamais affiché), puis les épinglées par défaut. Rien à gagner : c'est un raccourci.
@@ -632,7 +632,7 @@ function mesApplis(n) {
   EPINGLEES_MENU.forEach(ajoute);
   return l.map(entree);
 }
-// « Dessiner » mène à Coloriages et au quadrillage (rangés dedans, regroupe: 'dessiner').
+// « Dessiner » : la porte du dessin, gardée comme raccourci (le menu montre ses outils dans la section « Dessiner »).
 const EPINGLEES_MENU = ['interne:bd', 'interne:animation', 'interne:dessiner', 'interne:cubes', 'site:songmaker', 'interne:cahier', 'interne:journal', 'interne:carnetLecture', 'site:vikidia', 'interne:clavier', 'interne:revisions'];
 function menuListe() {
   const m = S.menu; if (!m) return;
@@ -648,6 +648,10 @@ function menuListe() {
     l = m.cat === 'tout' ? entreesMenu() : entreesMenu().filter((e) => e.cat === m.cat);
     titre = m.cat === 'tout' ? 'Toutes mes applis' : (CATS_MENU.find((c) => c[0] === m.cat) || [])[1];
   }
+  // Une rubrique (ou « Tout ») : les applis en paragraphes, section après section, sur la même page.
+  const cat = m.q.trim() ? null : grandBureau() ? m.filtre : m.cat === 'tout' ? (m.voirTout ? 'tout' : null) : m.cat;
+  const paragraphes = cat === 'tout' ? sectionsTout() : cat ? sectionsRubrique(cat) : null;
+  if (paragraphes) l = paragraphes.flatMap((x) => x.l.filter((e) => !e.grise));
   const voir = document.getElementById('m-voir');
   if (voir) { const montrer = !m.q.trim() && m.cat === 'tout'; voir.hidden = !montrer; voir.textContent = m.voirTout ? '‹ Mes applications' : 'Tout afficher ›'; }
   S.menuListe = l; S.menuTrouve = !m.q.trim() || trouve;
@@ -656,16 +660,80 @@ function menuListe() {
   const a = document.getElementById('m-apps');
   if (a) {
     const creaHtml = crea.length ? `<div class="m-crea"><b>Mes créations</b><div class="reco">${crea.map((i) => recentHtml(tous[i], i, 'mrep', 'data-tous="1"')).join('')}</div></div>` : '';
-    const apps = l.map((e, i) => carteMenu(e, i, premier)).join('');
+    const apps = paragraphes ? paragraphesHtml(paragraphes, cat) : l.map((e, i) => carteMenu(e, i, premier)).join('');
     // Rien parmi les applis mais une de ses créations : ses créations d'abord.
     a.innerHTML = titre === 'Dans tes créations :' ? creaHtml.replace('<b>Mes créations</b>', '') + `<div class="m-crea"><b>Ça peut aussi t’intéresser</b></div>` + apps : apps + creaHtml;
     a.scrollTop = 0;
+    if (paragraphes) requestAnimationFrame(() => montrerSuite(a));
   }
   // Rien trouvé : le compagnon réfléchit avec elle.
   const cp = document.getElementById('m-compa'); if (cp) cp.src = imgPoseMenu(perdu ? 'reflechit' : 'salut');
   const tc = document.getElementById('m-titre-compa'); if (tc) { tc.hidden = !perdu; tc.src = imgPoseMenu('reflechit'); }
+  if (a) a.classList.toggle('m-paragraphes', !!paragraphes);
   const auj = document.getElementById('aujourdhui'); if (auj) auj.hidden = !!m.q.trim();
   document.querySelectorAll('#m-cats [data-a="menuCat"]').forEach((b) => b.classList.toggle('on', !m.q.trim() && b.dataset.id === m.cat));
+}
+
+// ---------- Le menu en paragraphes : chaque rubrique rangée en petites sections (SECTIONS_MENU, catalogue.js) ----------
+// Tout est visible à plat : pas de porte qui mène à une autre porte. Une appli que le permis n'ouvre pas encore reste
+// visible, grisée (« Au niveau N de ton permis »), comme dans « Dessiner ». Un logiciel pas installé reste caché.
+const COULEURS_CATS = { creer: '#B8501F', ecrire: '#1F5FA8', lire: '#8E3A16', decouvrir: '#0E7C79', apprendre: '#23784F', jeux: '#5B3FD6', outils: '#4A5268' };
+// Les applis de la rubrique que le niveau du permis n'ouvre pas encore (pas les regroupées, pas les logiciels absents).
+function grisees(cat) {
+  const out = []; const vues = new Set();
+  D.catalogue.RUBRIQUES.filter((r) => r.id !== 'style' && r.id !== 'jeux').forEach((r) => r.tuiles.forEach((t) => {
+    const k = t.type + ':' + t.ref;
+    if (vues.has(k) || t.regroupe || !t.niveau || t.niveau <= niveau() || categorieDe(r.id, t) !== cat) return;
+    if (t.type === 'logiciel' && (D.absents || []).includes(t.ref)) return;
+    vues.add(k); out.push({ t, k, cat, grise: true });
+  }));
+  return out;
+}
+// [{ titre, sous, l: [entrées] }] : les sections de la rubrique, dans l'ordre du catalogue ; une section vide est
+// retirée, et une section dont toutes les applis sont grisées aussi si elle en a plus d'une (elle encombrerait).
+function sectionsRubrique(cat) {
+  const ouvertes = entreesMenu().filter((e) => e.cat === cat);
+  const toutes = ouvertes.concat(grisees(cat));
+  const parCle = new Map(toutes.map((e) => [e.k, e]));
+  const defs = ((D.catalogue.SECTIONS_MENU || {})[cat] || []);
+  const rangees = new Set(defs.flatMap((d) => d.tuiles));
+  const reste = toutes.filter((e) => !rangees.has(e.k));
+  const l = defs.map((d) => ({ titre: d.titre, sous: d.sous, l: d.tuiles.map((k) => parCle.get(k)).filter(Boolean).concat(d.autres ? reste : []) }));
+  if (!defs.some((d) => d.autres) && reste.length) l.push({ titre: null, l: reste });
+  return l.filter((x) => x.l.length && (x.l.some((e) => !e.grise) || x.l.length === 1));
+}
+// « Tout » : les rubriques l'une après l'autre, avec leur nom pour titre ; dedans, les applis dans l'ordre des sections,
+// sans leurs titres ni les applis grisées (sinon la page devient trop longue).
+function sectionsTout() {
+  return categoriesMenu().slice(1).map(([id, nom]) => ({ titre: nom, cat: id, l: sectionsRubrique(id).flatMap((x) => x.l.filter((e) => !e.grise)) })).filter((x) => x.l.length);
+}
+// Une page qui défile doit montrer qu'il y a une suite. Si le bas de la zone tombe juste entre deux sections (rien de
+// coupé, la section suivante entièrement cachée), on la raccourcit pour couper la dernière rangée d'icônes visible :
+// on voit qu'il y a encore quelque chose dessous (et le fondu du bas, style.css, le souligne).
+function montrerSuite(a) {
+  a.style.maxHeight = '';
+  const H = a.clientHeight; if (!H || a.scrollHeight <= H + 4) return;
+  const haut = a.getBoundingClientRect().top;
+  const boites = [...a.querySelectorAll('.m-sec-titre, .app')].map((x) => { const r = x.getBoundingClientRect(); return { top: r.top - haut, bas: r.bottom - haut }; });
+  if (boites.some((b) => b.top < H - 24 && b.bas > H)) return; // quelque chose dépasse déjà en bas
+  const visibles = boites.filter((b) => b.bas <= H); if (!visibles.length) return;
+  const der = visibles.reduce((m, b) => b.top > m.top ? b : m);
+  a.style.maxHeight = Math.max(160, Math.round(der.top + (der.bas - der.top) * 0.55)) + 'px';
+}
+function carteGrisee(e) {
+  const t = e.t;
+  const phrase = `Au niveau ${t.niveau} de ton permis`;
+  return `<div class="app grise" data-k="${esc(e.k)}" aria-disabled="true" title="${esc(phrase)}" aria-label="${esc(t.nom + ' : ' + phrase)}">${iconeTuile(t, grandBureau() ? 44 : 56)}<span class="n">${esc(t.nom)}</span><span class="niv" aria-hidden="true">Niveau ${t.niveau}</span></div>`;
+}
+function paragraphesHtml(sections, cat) {
+  return sections.map((x) => {
+    const c = COULEURS_CATS[x.cat || cat] || 'var(--encre)';
+    const tete = x.titre ? `<h3 class="m-sec-titre" style="color:${c}">${esc(x.titre)}${x.sous ? ` <small>${esc(x.sous)}</small>` : ''}</h3>` : '';
+    // Une seule appli sans titre (« Une idée d'activité ») : une bande en largeur, avec ce qu'elle fait.
+    const seule = !x.titre && x.l.length === 1 && !x.l[0].grise && !grandBureau() && cat !== 'tout';
+    const cartes = x.l.map((e, i) => e.grise ? carteGrisee(e) : carteMenu(e, i, false, grandBureau() ? 44 : seule ? 48 : 56)).join('');
+    return `<section class="m-section${seule ? ' m-seule' : ''}" style="--sec:${c}">${tete}<div class="m-grille">${seule ? cartes.replace('<span class="n">', '<span class="m-txt"><span class="n">').replace('</span></button>', `</span><span class="sous">${esc(x.l[0].t.sous || '')}</span></span></button>`) : cartes}</div></section>`;
+  }).join('');
 }
 
 // Après chaque rendu de l'app : remplir la liste du menu s'il est ouvert.
@@ -711,7 +779,7 @@ function vuePerso() {
 // la recherche, le bureau et la barre des tâches les ouvrent encore directement.
 // [logiciel, nom, niveau du permis, ce qu'il fait]
 const CHOIX_DESSINER = [
-  ['tuxpaint', 'Dessin', 1, 'Tux Paint : des formes, des tampons et la « Magie »'],
+  ['tuxpaint', 'Dessin libre', 1, 'Tux Paint : des formes, des tampons et la « Magie »'],
   ['mypaint', 'Peinture', 2, 'MyPaint : de vrais pinceaux, une grande feuille'],
   ['krita', 'Atelier de peinture', 3, 'Krita : des calques, comme les illustrateurs']
 ];
