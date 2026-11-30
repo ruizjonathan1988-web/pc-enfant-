@@ -32,13 +32,23 @@ function chercher(exe) {
 const refs = new Set(CAT.RUBRIQUES.flatMap((r) => r.tuiles).filter((t) => t.type === 'logiciel').map((t) => t.ref).concat(['minecraft']));
 // Lance vraiment le logiciel, comme Flocon, et regarde s'il tient 20 secondes.
 // Un programme qui rend la main avec le code 0 (calc.exe ouvre la Calculatrice de Windows) n'est pas en échec.
-function essayer(chemin, dossier) {
+// Pour information : le temps avant que sa fenêtre apparaisse, guetté comme le fait Flocon (logiciels-ouverts.js).
+const LO = require('../../app/lib/logiciels-ouverts');
+const RACINES = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs'), 'C:\\Games'];
+function essayer(chemin, dossier, ref) {
   return new Promise((ok) => {
+    const debut = Date.now();
     const p = require('child_process').spawn(chemin, [], { detached: true, stdio: 'ignore', cwd: dossier || path.dirname(chemin) });
-    let fini = false;
-    p.once('error', (e) => { fini = true; ok('ne démarre pas : ' + e.message); });
-    p.once('exit', (code) => { if (fini) return; fini = true; ok(code === 0 ? 'rend la main (code 0)' : 'SE FERME aussitôt (code ' + code + ')'); });
-    setTimeout(() => { if (fini) return; fini = true; ok('s’ouvre et tient'); try { execFileSync('taskkill', ['/F', '/T', '/PID', String(p.pid)], { stdio: 'ignore' }); } catch (e) { /* rien */ } }, 20000);
+    let fini = false, fenetre = 'pas de fenêtre vue en 20 s';
+    const guet = LO.attendreFenetre(LO.empreinte({ ref, pid: p.pid, exe: chemin }, RACINES), {
+      lancerPs: (cmd) => require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }),
+      dureeS: 20, pauseMs: 500, delaiLentMs: 21000, pidFlocon: process.pid,
+      surOuvert: (f, ms) => { fenetre = `fenêtre en ${(ms / 1000).toFixed(1)} s (${f.processus} « ${String(f.titre).replace(/\|/g, '/')} »)`; }
+    });
+    const finir = (r) => { if (fini) return; fini = true; guet.arreter(); ok(r + ' ; ' + fenetre); };
+    p.once('error', (e) => finir('ne démarre pas : ' + e.message));
+    p.once('exit', (code) => { if (code === 0) { setTimeout(() => finir('rend la main (code 0)'), Math.max(0, 20000 - (Date.now() - debut))); return; } finir('SE FERME aussitôt (code ' + code + ')'); });
+    setTimeout(() => { if (fini) return; finir('s’ouvre et tient'); try { execFileSync('taskkill', ['/F', '/T', '/PID', String(p.pid)], { stdio: 'ignore' }); } catch (e) { /* rien */ } }, 20000);
   });
 }
 const chemin0 = (l) => (l.chemins || []).map(developper).find((c) => fs.existsSync(c));
@@ -58,9 +68,9 @@ for (const ref of refs) {
   const choisir = (n) => { const c = menu.filter((m) => m.Name && m.Name.toLowerCase().includes(n.toLowerCase())); return c.find((m) => m.Name.toLowerCase() === n.toLowerCase()) || (l.menuExact ? null : c.sort((a, b) => a.Name.length - b.Name.length)[0]); };
   const entree = !chemin && noms.map(choisir).find(Boolean);
   if (chemin) {
-    let r = ref === 'explorateur' ? 'non lancé' : await essayer(chemin);
+    let r = ref === 'explorateur' ? 'non lancé' : await essayer(chemin, null, ref);
     // Klavaro plante parfois au démarrage : on essaie aussi depuis son dossier d'installation, pour comprendre.
-    if (/SE FERME/.test(r) && /\\bin\\[^\\]+$/i.test(chemin)) r += ' ; depuis ' + path.dirname(path.dirname(chemin)) + ' : ' + await essayer(chemin, path.dirname(path.dirname(chemin)));
+    if (/SE FERME/.test(r) && /\\bin\\[^\\]+$/i.test(chemin)) r += ' ; depuis ' + path.dirname(path.dirname(chemin)) + ' : ' + await essayer(chemin, path.dirname(path.dirname(chemin)), ref);
     if (/SE FERME|ne démarre pas/.test(r)) manquants++;
     lignes.push(`| ${l.nom} | trouvé : ${chemin} ; ${r} |`);
   }
