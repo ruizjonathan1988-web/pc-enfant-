@@ -96,7 +96,7 @@ function vueExposes() {
     const consigne = `<h3>Étape ${i + 1} · ${esc(et.titre)}</h3><ol class="ex-faire">${et.faire.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>${exPistes(et.bloque)}<div class="astuce"><b>Astuce</b><span>${esc(et.astuce)}</span></div>`;
     const zone = () => `<label class="ex-label">${esc(et.zone)}</label><textarea class="champ" data-in="noteExpose" rows="7" placeholder="${esc(et.exemple)}">${esc(st.notes || '')}</textarea>`;
     const corps = [exEtapeSujet, exEtapeChercher, exEtapeNotes, exEtapePlan, exEtapeImages, exEtapeOral][i](x, zone);
-    const bas = `<div class="rang ex-bas">${i > 0 ? `<button class="btn doux petit" data-a="etapeExpose" data-i="${i - 1}">‹ Étape ${i}</button>` : ''}<span style="flex:1"></span><button class="btn petit" style="background:${st.fait ? 'var(--vert)' : 'var(--encre)'}" data-a="etapeFaite">${st.fait ? '✓ Étape faite' : 'J’ai fini cette étape'}</button>${i < 5 ? `<button class="btn doux petit" data-a="etapeExpose" data-i="${i + 1}">Étape ${i + 2} ›</button>` : ''}</div>`;
+    const bas = `<div class="rang ex-bas">${i > 0 ? `<button class="btn doux petit" data-a="etapeExpose" data-i="${i - 1}">‹ Étape ${i}</button>` : ''}<button class="btn petit" style="background:var(--bleu)" data-a="documentWord" title="Tout ton exposé dans un document Word, à retoucher dans Writer">Mon document Word</button><span style="flex:1"></span><button class="btn petit" style="background:${st.fait ? 'var(--vert)' : 'var(--encre)'}" data-a="etapeFaite">${st.fait ? '✓ Étape faite' : 'J’ai fini cette étape'}</button>${i < 5 ? `<button class="btn doux petit" data-a="etapeExpose" data-i="${i + 1}">Étape ${i + 2} ›</button>` : ''}</div>`;
     return `<div class="section exposes">${barre}<p class="muet" style="margin:0">${esc(exDate(x.pourQuand))}</p>${onglets}
       <div class="panneau">${consigne}${corps}${bas}</div>${exVoileCam()}</div>`;
   }
@@ -139,7 +139,7 @@ function exEtapeImages(x) {
     <div class="rang"><button class="btn imprimer" data-a="exImprimer">🖨 Imprimer ${x.forme === 'fiches' ? 'mes fiches' : 'mon affiche'}</button><span class="muet">Le PDF est aussi rangé dans Mes créations.</span></div>
     <details class="ex-plus"><summary>Aller plus loin avec un logiciel</summary><div class="rang">
       <button class="btn doux petit" data-a="outilExpose" data-type="logiciel" data-ref="impress">Diaporama</button><button class="btn doux petit" data-a="outilExpose" data-type="logiciel" data-ref="krita">Peinture</button><button class="btn doux petit" data-a="outilExpose" data-type="logiciel" data-ref="writer">Affiche ou texte</button>
-      <button class="btn petit" style="background:var(--bleu)" data-a="documentWord">Mon document Word</button><button class="btn doux petit" data-a="dossierExposes">Mon dossier d’exposés</button></div></details>`;
+      <button class="btn doux petit" data-a="dossierExposes">Mon dossier d’exposés</button></div></details>`;
 }
 function exEtapeOral(x) {
   const s = exSections(x);
@@ -161,7 +161,7 @@ h1{font-size:30pt;margin:0;text-align:center;color:#1F5FA8}h2{font-size:17pt;mar
 p{margin:0 0 1.5mm;font-size:12.5pt;line-height:1.35}.bloc{border:1.2mm solid #E8DCC4;border-radius:5mm;padding:4mm 5mm}
 .grille{display:grid;grid-template-columns:1fr 1fr;gap:5mm;flex:1;min-height:0}.grille.n3 .bloc:first-child{grid-column:1/3}
 .imgs{display:flex;gap:5mm;justify-content:center;max-height:70mm}.imgs figure{margin:0;display:flex;flex-direction:column;align-items:center;min-width:0}
-figure img{max-height:60mm;max-width:100%;object-fit:contain;border-radius:2mm}figcaption{font-size:10pt;font-style:italic;text-align:center;margin-top:1mm}
+figure{align-self:center}figure img{max-height:60mm;max-width:100%;object-fit:contain;border-radius:2mm}figcaption{font-size:10pt;font-style:italic;text-align:center;margin-top:1mm}
 .grande img{max-height:120mm}.sources{font-size:9pt;color:#56607A;margin-top:auto}
 .cartes{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:88mm;gap:0}.carte{border:0.4mm dashed #888;padding:6mm;display:flex;flex-direction:column;gap:3mm}
 .carte .n{font-size:24pt;font-weight:bold;color:#1F5FA8}.carte .mots{font-size:20pt;line-height:1.4}`;

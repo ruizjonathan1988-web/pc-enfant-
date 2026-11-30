@@ -11,6 +11,14 @@ Fait :
 - Impression par F.fairePdf(..., { imprimer: true }).
 - Données compatibles : etapes[0..5].notes/fait ; le plan est recopié en texte dans etapes[3].notes (document Word).
 
+- Document Word : la date (choisie au calendrier) est écrite en toutes lettres (lib/docx.js).
+- « Mon document Word » reste visible à chaque étape (le Testeur Windows le clique dès l'étape 2).
+
+Vérifié (Linux, banc Electron + Xvfb) : tests unitaires ; parcours complet (création, 6 étapes, plan, image,
+affiche, fiches, fiches de l'oral, document Word) ; scénario exposé de tests/windows/interface.js rejoué ; PDF regardés.
+
 Reste à faire / à vérifier :
-- Banc d'interface (captures) et tests/windows/interface.js à repasser.
+- Testeur Windows (interface.js) sur vrai Windows : non lancé ici.
+- Impression réelle (fenêtre d'impression Windows) et caméra réelle : non testées (caméra factice dans le banc).
+- Champ date : affiché selon la langue du système (jj/mm/aaaa attendu sur Windows français), vu en anglais dans le banc.
 - Envoi (push) de la branche refusé par le système de permissions : à faire par Jon ou le coordinateur.
