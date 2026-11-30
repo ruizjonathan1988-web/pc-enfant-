@@ -119,7 +119,7 @@ function vueQuadrillage() {
 function qdBarre(imprimer) {
   const aide = S.vue.qdAide ? `<div class="panneau qd-aide" id="qd-aide"><div class="qd-aide-tete"><h3>Des pistes pour avancer</h3><button class="btn doux petit" data-a="qdBloque">Fermer</button></div>
     <ol>${QD_PISTES.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol></div>` : '';
-  return barreOutil({ titre: 'Dessiner au quadrillage', imprimer: imprimer ? 'qdImprimer' : null, bloque: 'qdBloque' }) + aide;
+  return barreOutil({ lisme: true, titre: 'Dessiner au quadrillage', imprimer: imprimer ? 'qdImprimer' : null, bloque: 'qdBloque' }) + aide;
 }
 // Le fil des 3 étapes, toujours visible en haut.
 function qdEtapes(actives) {

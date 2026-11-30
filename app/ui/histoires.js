@@ -112,7 +112,7 @@ const PISTES_HISTOIRE = [
   'Raconte la suite à voix haute à quelqu’un, ou dessine l’endroit sur une feuille.'
 ];
 function histBarre(titre, o) {
-  return barreOutil(Object.assign({ titre, bloque: 'hBloqueAide' }, o || {})) +
+  return barreOutil(Object.assign({ lisme: true, titre, bloque: 'hBloqueAide' }, o || {})) +
     (HIST.aide ? `<div class="panneau h-pistes"><div class="rang entre"><b>Des pistes pour avancer</b><button class="btn doux petit" data-a="hBloqueAide">Fermer</button></div><ul>${PISTES_HISTOIRE.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '');
 }
 

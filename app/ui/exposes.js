@@ -90,7 +90,7 @@ function vueExposes() {
     exPrepare(x);
     const i = Math.max(0, Math.min(5, v.etape || 0)); const et = EX_ETAPES[i]; const st = x.etapes[i];
     const fait = x.etapes.filter((e) => e && e.fait).length;
-    const barre = barreOutil({ titre: 'Mon exposé : ' + x.sujet, imprimer: 'exImprimer', etat: EX.etat, bloque: 'exBloque',
+    const barre = barreOutil({ lisme: true, titre: 'Mon exposé : ' + x.sujet, imprimer: 'exImprimer', etat: EX.etat, bloque: 'exBloque',
       extra: `<span class="etiquette">${fait} étape${fait > 1 ? 's' : ''} sur 6</span>` });
     const onglets = `<div class="etapes-expose">${EX_ETAPES.map((e, k) => `<button class="${k === i ? 'on' : (x.etapes[k].fait ? 'fait' : '')}" data-a="etapeExpose" data-i="${k}">${x.etapes[k].fait ? '✓ ' : ''}${k + 1}<b>${esc(e.nom)}</b></button>`).join('')}</div>`;
     const consigne = `<h3>Étape ${i + 1} · ${esc(et.titre)}</h3><ol class="ex-faire">${et.faire.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>${exPistes(et.bloque)}<div class="astuce"><b>Astuce</b><span>${esc(et.astuce)}</span></div>`;

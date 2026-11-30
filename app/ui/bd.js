@@ -172,7 +172,7 @@ function bdPistes() {
 }
 function bdBloqueHtml() { return BD.bloque ? `<div class="panneau bd-bloque"><div class="rang entre"><h3>Des pistes pour avancer</h3><button class="btn doux petit" data-a="bdBloque">Fermer</button></div><ul>${bdPistes().map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; }
 function bdBarre(titre, imprimer, extra) {
-  return barreOutil({ titre, annuler: 'bdAnnuler', retablir: 'bdRetablir', imprimer, etat: BD_HISTO.etat, bloque: 'bdBloque', extra }) + bdBloqueHtml();
+  return barreOutil({ lisme: true, titre, annuler: 'bdAnnuler', retablir: 'bdRetablir', imprimer, etat: BD_HISTO.etat, bloque: 'bdBloque', extra }) + bdBloqueHtml();
 }
 function vueAlbumBD(a) {
   return `<div class="section bd">${bdBarre(a.titre, 'bdImprimerAlbum', `<button class="btn doux petit" data-a="bdVides">Planches vides</button><button class="btn doux petit" data-a="bdFeuille">Mes personnages à imprimer</button>`)}
