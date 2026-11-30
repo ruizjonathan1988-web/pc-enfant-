@@ -59,7 +59,7 @@ const clic = (sel) => page.locator(sel).first().click();
 // « rubrique » choisit la catégorie (au niveau 3, le menu compact montre « Toutes les applis »), « tuile » clique
 // sur la première appli dont le nom commence par ce texte (et la cherche dans « Tout » si elle est ailleurs).
 const ouvrirMenuFlocon = async () => { if (!(await page.locator('#menu').count())) await clic('#demarrer'); await page.waitForSelector('#menu'); };
-const CATEGORIES = { 'Tout': 'tout', 'Je crée': 'creer', 'J’écris': 'ecrire', 'Mes lectures': 'lire', 'Je lis': 'lire', 'Je découvre': 'decouvrir', 'J’apprends': 'apprendre', 'Mes jeux': 'jeux', 'Je joue': 'jeux', 'Photos et musique': 'jeux', 'Mes outils': 'outils' };
+const CATEGORIES = { 'Tout': 'tout', 'Je crée': 'creer', 'J’écris': 'ecrire', 'Mes lectures': 'lire', 'Je lis': 'lire', 'Je découvre': 'decouvrir', 'J’apprends': 'apprendre', 'Mes jeux': 'jeux', 'Je joue': 'jeux', 'Je regarde et j’écoute': 'medias', 'Mes outils': 'outils' };
 const toutesLesApplis = async () => { if (await page.locator('#menu.compact').count()) { if (!(await page.locator('#m-tous.on').count())) await clic('#m-tous'); return true; } return false; };
 const carte = (texte) => page.locator('#m-apps [data-a="tuile"]').filter({ has: page.locator('.n', { hasText: new RegExp('^' + texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }) }).first();
 async function tuile(texte) {
@@ -205,12 +205,33 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   await etape('Menu Flocon : les catégories s’ouvrent, ses envies d’abord', async () => {
     await ouvrirMenuFlocon();
     const n = await page.locator('#menu [data-a="menuCat"]').count();
-    assert.strictEqual(n, 8, '« Tout » et sept catégories');
+    assert.strictEqual(n, 9, '« Tout » et huit catégories');
     for (let i = 0; i < n; i++) { await page.locator('#menu [data-a="menuCat"]').nth(i).click(); assert.ok(await page.locator('#m-apps [data-a="tuile"]').count() > 0, 'des applis dans chaque catégorie'); }
     const ids = await page.$$eval('#menu [data-a="menuCat"]', (l) => l.map((b) => b.dataset.id));
     assert.strictEqual(ids[0], 'tout');
     assert.strictEqual(ids[1], 'lire', 'son envie « lire » passe en premier');
     assert.strictEqual((await page.textContent('#menu [data-a="menuCat"][data-id="lire"]')).trim(), 'Je lis');
+  });
+  await etape('Menu Flocon : « Je regarde et j’écoute » après « Je joue », avec Mes photos, Ma musique et Mes films', async () => {
+    const ids = await page.$$eval('#menu [data-a="menuCat"]', (l) => l.map((b) => b.dataset.id));
+    assert.strictEqual(ids.indexOf('medias'), ids.indexOf('jeux') + 1, 'juste après « Je joue » : ' + ids.join(', '));
+    const b = page.locator('#menu [data-a="menuCat"][data-id="medias"]');
+    assert.strictEqual((await b.textContent()).trim(), 'Je regarde et j’écoute');
+    // Son nom tient sur une ligne dans la liste de gauche, comme les autres rubriques.
+    const h = await page.$$eval('#menu [data-a="menuCat"]', (l) => l.map((x) => Math.round(x.getBoundingClientRect().height)));
+    assert.ok(h.every((x) => x === h[0]), 'toutes les rubriques sur une ligne (même hauteur) : ' + h.join(', '));
+    assert.ok(await b.evaluate((e) => e.scrollWidth <= e.clientWidth), 'le nom n’est pas coupé');
+    await b.click(); await page.waitForSelector('#menu [data-a="menuCat"][data-id="medias"].on');
+    assert.strictEqual(await page.textContent('#m-titre'), 'Je regarde et j’écoute');
+    assert.deepStrictEqual(await page.$$eval('#m-apps [data-a="tuile"]', (l) => l.map((x) => x.dataset.k)), ['interne:photos', 'interne:musique', 'interne:films'], 'Mes photos, Ma musique, Mes films');
+    await clic('#menu [data-a="menuCat"][data-id="jeux"]');
+    const jeux = await page.$$eval('#m-apps [data-a="tuile"]', (l) => l.map((x) => x.dataset.k));
+    assert.ok(jeux.includes('logiciel:minecraft'), '« Je joue » garde ses jeux');
+    ['interne:photos', 'interne:musique', 'interne:films'].forEach((k) => assert.ok(!jeux.includes(k), k + ' n’est plus dans « Je joue »'));
+    assert.strictEqual(await page.locator('#m-apps .m-sec-titre:has-text("Photos et musique")').count(), 0, 'plus de section « Photos et musique »');
+    // Le bouton de l'idée du jour tient sur une ligne.
+    const pb = await page.locator('[data-a="ideePenseBete"]').evaluate((e) => ({ h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight) || 20, sw: e.scrollWidth, cw: e.clientWidth }));
+    assert.ok(pb.sw <= pb.cw && pb.h < 2 * pb.lh + 8, '« En pense-bête » sur une ligne : ' + JSON.stringify(pb));
   });
   await etape('Menu Flocon : « Je crée » en paragraphes, titres de sections et applis grisées du permis', async () => {
     await clic('#menu [data-a="menuCat"][data-id="creer"]');
@@ -434,30 +455,20 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.fill('[data-in="noteExpose"]', 'Comment vivent les loups ?'); await pause(1200);
     await clic('[data-a="etapeFaite"]');
     await page.waitForSelector('text=1 étape sur 6');
-    await clic('[data-a="documentWord"]'); await pause(1500);
+    // Writer (LibreOffice) : à partir du niveau 3. Avant, « Mon document Word » est grisé et les logiciels
+    // LibreOffice de l'étape 5 aussi ; le document Word est vérifié au niveau 3 (« Exposé au niveau 3 »).
+    assert.strictEqual(await page.locator('[data-a="documentWord"]').count(), 0, 'pas de document Word au niveau 1');
+    assert.ok(await page.locator('.outil-niveau[data-k="documentWord"][disabled]:has-text("Niveau 3")').count(), '« Mon document Word » grisé, « Niveau 3 »');
     const d = path.join(os.homedir(), 'Documents', 'Mes exposés');
-    const docx = fs.readdirSync(d).filter((f) => f.endsWith('.docx'));
-    assert.ok(docx.length, 'un .docx dans Mes exposés');
-    const b = fs.readFileSync(path.join(d, docx[0])); assert.strictEqual(b.readUInt32LE(0), 0x04034b50, 'archive Word valide');
+    assert.strictEqual(fs.readdirSync(d).filter((f) => f.endsWith('.docx')).length, 0, 'aucun .docx créé au niveau 1');
     const json = fs.readdirSync(d).find((f) => f.endsWith('.json'));
     assert.strictEqual(lire(path.join(d, json)).etapes[0].notes, 'Comment vivent les loups ?', 'les notes sont enregistrées');
-    assert.ok(texteDocx(path.join(d, docx[0])).includes('Comment vivent les loups'), 'les notes sont dans le document Word');
-  });
-  await etape('Exposé : le document Word suit ses nouvelles notes', async () => {
-    await clic('[data-a="etapeExpose"][data-i="0"]');
-    await page.fill('[data-in="noteExpose"]', 'Ils vivent en meute.'); await pause(1200);
-    await clic('[data-a="documentWord"]'); await page.waitForSelector('text=avec tes dernières notes'); await pause(800);
-    const d = path.join(os.homedir(), 'Documents', 'Mes exposés'); const f = path.join(d, fs.readdirSync(d).find((x) => x.endsWith('.docx')));
-    assert.ok(texteDocx(f).includes('Ils vivent en meute'), 'document régénéré avec les nouvelles notes');
-  });
-  await etape('Exposé : un document retouché dans Writer n’est jamais écrasé', async () => {
-    const d = path.join(os.homedir(), 'Documents', 'Mes exposés'); const f = path.join(d, fs.readdirSync(d).find((x) => x.endsWith('.docx')));
-    const plusTard = new Date(Date.now() + 120000); fs.utimesSync(f, plusTard, plusTard); // comme si elle l'avait enregistré dans Writer
-    await page.fill('[data-in="noteExpose"]', 'Changement à ne pas écrire.'); await pause(1200);
-    await clic('[data-a="documentWord"]'); await page.waitForSelector('text=retouché dans Writer');
-    assert.ok(!texteDocx(f).includes('Changement'), 'son travail dans Writer est gardé');
+    await clic('[data-a="etapeExpose"][data-i="4"]'); await page.evaluate(() => document.querySelectorAll('details.ex-plus').forEach((x) => { x.open = true; }));
+    for (const ref of ['writer', 'impress']) assert.ok(await page.locator(`.ex-plus .outil-niveau[disabled][data-ref="${ref}"]:has-text("Niveau 3")`).count(), ref + ' grisé au niveau 1');
+    assert.strictEqual(await page.locator('.ex-plus [data-a="outilExpose"][data-ref="writer"], .ex-plus [data-a="outilExpose"][data-ref="impress"]').count(), 0, 'LibreOffice pas cliquable avant le niveau 3');
     await retour(); await page.waitForSelector('[data-in="nouveauSujet"]'); await retour();
   });
+  // ---------- (Les étapes du document Word de l'exposé sont au niveau 3, plus bas.) ----------
   await etape('Carnets : lecture, journal, Grand Pourquoi', async () => {
     await rubrique('Mes lectures'); await tuile('Mon carnet de lecture');
     await page.fill('[data-in="livreTitre"]', 'Le Petit Prince'); await clic('[data-a="noteLivre"][data-k="5"]'); await clic('[data-a="ajouterLivre"]');
@@ -594,7 +605,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     const f = fs.readdirSync(d).find((x) => x.endsWith('.json'));
     const x = lire(path.join(d, f));
     assert.strictEqual(x.titre, 'Le renard des neiges'); assert.ok(x.texte.includes('renard tout blanc'), 'texte enregistré');
-    assert.strictEqual(await page.locator('[data-a="texteWriter"]').count(), 0, 'Writer seulement à partir du niveau 2');
+    assert.strictEqual(await page.locator('[data-a="texteWriter"]').count(), 0, 'Writer seulement à partir du niveau 3');
   });
   await etape('Mon cahier : imprimer prépare un vrai document', async () => {
     await clic('[data-a="texteImprimer"]'); await page.waitForSelector('text=part à l’imprimante');
@@ -1312,12 +1323,22 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     jeu = 'annuler'; await page.evaluate((i) => A.ecoleJeu({ id: i }), 'annuler'); await pause(200); await page.type('#eco-saisie', 'flocon'); await clic('#eco-oups'); await page.keyboard.press('Control+z'); await page.waitForSelector('.bravo-ecole');
     } catch (e) { await page.screenshot({ path: path.join(CAPTURES, 'ecole-' + jeu + '.png') }).catch(() => {}); throw new Error('jeu « ' + jeu + ' » : ' + e.message.split('\n')[0] + ' ' + (e.message.match(/<[^>]+> (from|subtree)[^\n]*/) || [''])[0]); }
     const p = lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json'));
-    assert.strictEqual(Object.keys(p.ecole || {}).length, 6, 'six étoiles');
+    assert.strictEqual(Object.keys(p.ecole || {}).length, 6, 'six jeux faits');
+    // Ni étoiles ni total ni « Bravo » : la liste dit seulement « Déjà fait » ou « À découvrir ».
+    await page.evaluate(() => A.ecoleListe()); await page.waitForSelector('.grille-ecole');
+    const liste = await page.textContent('.section.ecole');
+    assert.ok(!/★|⭐|étoile|bravo|sur 10/i.test(liste), 'ni étoile ni total dans l’école : ' + liste.slice(0, 200));
+    assert.strictEqual(await page.locator('.carte-ecole.fait .etat:text-is("Déjà fait")').count(), 6, 'six jeux « Déjà fait »');
+    assert.strictEqual(await page.locator('.carte-ecole:not(.fait) .etat:text-is("À découvrir")').count(), 4, 'quatre « À découvrir »');
+    await clic('.carte-ecole[data-id="clic"]'); await page.waitForSelector('#eco-flocon'); // les leçons s'ouvrent toujours
     await retour(); await retour();
   });
   await etape('Permis : « Montre-moi » et le dossier d’entraînement', async () => {
     await page.evaluate(() => ouvrirVue('permis'));
-    assert.ok((await page.textContent('.affiche-ecole')).includes('6 sur 10'), 'étoiles de l’école sur le permis');
+    const ecole = await page.textContent('.affiche-ecole');
+    assert.ok(!/★|étoile|sur 10/.test(ecole), 'ni étoile ni total de l’école sur le permis : ' + ecole);
+    assert.strictEqual(await page.locator('.affiche-ecole .ecole-courte li.fait .etat:text-is("Déjà fait")').count(), 6, 'les six jeux faits de l’école sur le permis');
+    assert.strictEqual(await page.locator('.affiche-ecole .ecole-courte li:not(.fait) .etat:text-is("À découvrir")').count(), 4, 'et les quatre à découvrir');
     await clic('[data-a="guideMission"][data-k="2-1"]'); await page.waitForSelector('.guide-mission');
     await clic('[data-a="entrainement"]'); await pause(1500);
     const d = path.join(os.homedir(), 'Documents', 'Entraînement'); assert.ok(fs.existsSync(path.join(d, 'dessin à renommer.jpg')), 'fichiers d’entraînement');
@@ -1478,6 +1499,14 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('.mission-encours [data-k="3-b-epingle"]');
     await fermerFenetre('interne:permis'); await page.waitForFunction(() => !S.vue);
   });
+  await etape('Niveau 2 : LibreOffice attend le niveau 3, on écrit dans Mon cahier', async () => {
+    await rubrique('J’écris');
+    assert.strictEqual(await page.locator('#m-apps [data-a="tuile"][data-k="logiciel:writer"]').count(), 0, 'Mise en page pas cliquable au niveau 2');
+    if (!(await page.evaluate(() => (D.absents || []).includes('writer')))) assert.ok(await page.locator('#m-apps .app.grise[data-k="logiciel:writer"]:has-text("Niveau 3")').count(), 'Mise en page grisée, « Niveau 3 »');
+    await carte('Mon cahier').click(); await clic('[data-a="ouvrirTexte"]'); await page.waitForSelector('[data-a="texteImprimer"]');
+    assert.strictEqual(await page.locator('[data-a="texteWriter"]').count(), 0, 'pas de Writer dans Mon cahier au niveau 2');
+    await fermerFenetre('interne:cahier'); await page.waitForFunction(() => !S.vue);
+  });
   await etape('Espace parent : mauvais code refusé', async () => {
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]');
     await code('9999'); await page.waitForSelector('text=Ce n’est pas le bon code');
@@ -1541,6 +1570,43 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.deepStrictEqual(noms, noms.slice().sort((a, b) => a.localeCompare(b, 'fr')), 'ordre alphabétique');
     await page.fill('#q', 'vikipedia'); await page.waitForSelector('#m-apps .app.premier .n:has-text("Vikidia")');
     await page.keyboard.press('Escape'); await page.waitForSelector('#menu', { state: 'detached' });
+  });
+  // Writer (LibreOffice) arrive au niveau 3 : le document Word de l'exposé commencé au niveau 1 (mêmes vérifications
+  // qu'avant, sur ses notes du niveau 1), et « Mettre en page dans Writer » dans Mon cahier.
+  await etape('Exposé au niveau 3 : document Word, avec ses notes du niveau 1', async () => {
+    await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); });
+    await tuile('Mes exposés'); await clic('[data-a="ouvrirExpose"]'); await clic('[data-a="etapeExpose"][data-i="0"]');
+    await page.waitForSelector('[data-in="noteExpose"]');
+    await clic('[data-a="documentWord"]'); await pause(1500);
+    const d = path.join(os.homedir(), 'Documents', 'Mes exposés');
+    const docx = fs.readdirSync(d).filter((f) => f.endsWith('.docx'));
+    assert.ok(docx.length, 'un .docx dans Mes exposés');
+    const b = fs.readFileSync(path.join(d, docx[0])); assert.strictEqual(b.readUInt32LE(0), 0x04034b50, 'archive Word valide');
+    assert.ok(texteDocx(path.join(d, docx[0])).includes('Comment vivent les loups'), 'les notes du niveau 1 sont dans le document Word');
+    await clic('[data-a="etapeExpose"][data-i="4"]'); await page.evaluate(() => document.querySelectorAll('details.ex-plus').forEach((x) => { x.open = true; }));
+    for (const ref of ['writer', 'impress']) assert.ok(await page.locator(`.ex-plus [data-a="outilExpose"][data-ref="${ref}"]:not([disabled])`).count(), ref + ' cliquable au niveau 3');
+    assert.strictEqual(await page.locator('.ex-plus .outil-niveau').count(), 0, 'plus rien de grisé au niveau 3');
+    await clic('[data-a="etapeExpose"][data-i="0"]'); await page.waitForSelector('[data-in="noteExpose"]');
+  });
+  await etape('Exposé : le document Word suit ses nouvelles notes', async () => {
+    await page.fill('[data-in="noteExpose"]', 'Ils vivent en meute.'); await pause(1200);
+    await clic('[data-a="documentWord"]'); await page.waitForSelector('text=avec tes dernières notes'); await pause(800);
+    const d = path.join(os.homedir(), 'Documents', 'Mes exposés'); const f = path.join(d, fs.readdirSync(d).find((x) => x.endsWith('.docx')));
+    assert.ok(texteDocx(f).includes('Ils vivent en meute'), 'document régénéré avec les nouvelles notes');
+  });
+  await etape('Exposé : un document retouché dans Writer n’est jamais écrasé', async () => {
+    const d = path.join(os.homedir(), 'Documents', 'Mes exposés'); const f = path.join(d, fs.readdirSync(d).find((x) => x.endsWith('.docx')));
+    const plusTard = new Date(Date.now() + 120000); fs.utimesSync(f, plusTard, plusTard); // comme si elle l'avait enregistré dans Writer
+    await page.fill('[data-in="noteExpose"]', 'Changement à ne pas écrire.'); await pause(1200);
+    await clic('[data-a="documentWord"]'); await page.waitForSelector('text=retouché dans Writer');
+    assert.ok(!texteDocx(f).includes('Changement'), 'son travail dans Writer est gardé');
+    await retour(); await page.waitForSelector('[data-in="nouveauSujet"]'); await retour();
+  });
+  await etape('Mon cahier au niveau 3 : « Mettre en page dans Writer »', async () => {
+    await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); });
+    await tuile('Mon cahier'); await clic('[data-a="ouvrirTexte"]');
+    await page.waitForSelector('[data-a="texteWriter"]');
+    await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); });
   });
   await etape('Niveau 3 : plusieurs fenêtres en même temps, celle de derrière revient d’un clic', async () => {
     await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); }); // Personnaliser, ouvert pour l'espace parent

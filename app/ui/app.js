@@ -12,6 +12,19 @@ function lundiDe(date) { const d = new Date(date.getFullYear(), date.getMonth(),
 const idSemaine = (date) => isoJour(lundiDe(date));
 const jourIdx = (date) => (date.getDay() + 6) % 7;
 const niveau = () => (S.config && S.config.niveau) || 1;
+// Le niveau du permis qu'il faut pour un outil : celui de sa tuile du catalogue, ou celui du logiciel (Impress n'a pas
+// de tuile). LibreOffice (Writer, Impress) : niveau 3 ; avant, on écrit dans « Mon cahier ».
+function niveauOutil(type, ref) {
+  const t = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles).find((x) => x.type === type && x.ref === ref);
+  return (t && t.niveau) || (type === 'logiciel' && (D.catalogue.NIVEAUX_LOGICIELS || {})[ref]) || 1;
+}
+const outilOuvert = (type, ref) => niveauOutil(type, ref) <= niveau();
+// Un bouton d'outil (exposés, projets) : grisé avec « Niveau N » tant que le permis ne l'ouvre pas.
+function boutonOutil(type, ref, nom, classe) {
+  const n = niveauOutil(type, ref);
+  if (n > niveau()) return `<button class="btn doux petit outil-niveau" disabled aria-disabled="true" data-type="${type}" data-ref="${esc(ref)}" title="Au niveau ${n} de ton permis">${esc(nom)} <span class="niv">Niveau ${n}</span></button>`;
+  return `<button class="${classe || 'btn doux petit'}" data-a="outilExpose" data-type="${type}" data-ref="${esc(ref)}" data-nom="${esc(nom)}">${esc(nom)}</button>`;
+}
 const S = {
   ecran: 'chargement', etape: 0, profil: null, config: null, etat: null,
   accueil: { etape: 'tirelire', jetons: 1, aDeuxPin: null, intention: null, libre: '' },
@@ -474,7 +487,7 @@ function vueCahier() {
       <input class="champ titre-texte" data-in="texteTitre" value="${esc(x.titre || '')}" placeholder="Le titre de mon texte">
       <textarea class="champ page-texte" data-in="texteCorps" placeholder="Il était une fois…">${esc(x.texte || '')}</textarea>
       <div class="rang entre"><span class="muet">Tout est enregistré au fur et à mesure, dans Documents, Mes textes.</span>
-      <span class="rang"><button class="btn doux" data-a="ouvrirLivre" title="Écrire, illustrer, imprimer en petit livre">En faire un livre</button><button class="btn doux" data-a="texteImprimer">Imprimer</button>${niveau() >= 2 ? '<button class="btn doux" data-a="texteWriter">Mettre en page dans Writer</button>' : ''}</span></div></div>`;
+      <span class="rang"><button class="btn doux" data-a="ouvrirLivre" title="Écrire, illustrer, imprimer en petit livre">En faire un livre</button><button class="btn doux" data-a="texteImprimer">Imprimer</button>${outilOuvert('logiciel', 'writer') ? '<button class="btn doux" data-a="texteWriter">Mettre en page dans Writer</button>' : ''}</span></div></div>`;
   }
   return `<div class="section">${entete('Mon cahier')}
     <div class="panneau"><div class="rang"><input class="champ" data-in="nouveauTexte" placeholder="Le titre de ton nouveau texte" value="${esc(v.titre || '')}"><button class="btn" data-a="creerTexte">Commencer</button></div></div>
@@ -513,7 +526,8 @@ function vuePermis() {
       <div class="rang entre"><span class="etiquette">${faites} sur ${total}</span><button class="btn" data-a="passerNiveau" ${faites === total ? '' : 'disabled'}>Je le montre à un adulte</button></div></div>`;
   } else missions = '<div class="panneau"><b>Tu as ton permis complet.</b><span class="muet">Tu sais te servir d’un ordinateur, et t’arrêter quand tu as fini.</span></div>';
   const ne = typeof nbEcole === 'function' ? nbEcole() : 0; const te = typeof ECOLE !== 'undefined' ? ECOLE.length : 10;
-  const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits.' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
+  // Sans étoiles ni total : la liste des jeux de l'école, chacun « Déjà fait » ou « À découvrir » (ecole.js).
+  const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits.' : 'Les premiers pas : la souris, le clavier, les fenêtres, en petits jeux.'}</p>${typeof ecoleListeCourte === 'function' ? ecoleListeCourte() : ''}</div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
   return `<div class="section">${entete('Mon permis')}${n === 1 || ne < te ? ecole : ''}<div class="liste">${niveaux}</div>${missions}${n > 1 && ne === te ? ecole : ''}</div>`; // « Mes badges » retiré : pas de badges dans Flocon
 }
 
@@ -598,12 +612,15 @@ function outilsPourIdee(idee) {
   const toutes = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles); const cles = [];
   OUTILS_IDEES.forEach(([re, l]) => { if (re.test(idee)) l.forEach((k) => { if (!cles.includes(k)) cles.push(k); }); });
   if (!cles.length) cles.push('logiciel:tuxpaint', 'interne:cahier');
-  return cles.map((k) => toutes.find((t) => t.type + ':' + t.ref === k)).filter(Boolean).slice(0, 4);
+  return cles.map((k) => toutes.find((t) => t.type + ':' + t.ref === k)).filter((t) => t && tuileOuverte(t)).slice(0, 4);
 }
 
 function vueProjet() {
   const p = D.catalogue.PROJETS[S.vue.id];
-  const outils = p.outils.map(([type, ref, nom]) => `<button class="btn petit" data-a="outilExpose" data-type="${type}" data-ref="${ref}" data-nom="${esc(nom)}">${esc(nom)}</button>`).join('');
+  // Writer avant le niveau 3 : « Mon cahier » à sa place (s'il n'y est pas déjà), sinon le bouton grisé « Niveau 3 ».
+  const aCahier = p.outils.some(([type, ref]) => type === 'interne' && ref === 'cahier');
+  const outils = p.outils.map(([type, ref, nom]) => (type === 'logiciel' && ref === 'writer' && !outilOuvert(type, ref) && !aCahier) ? ['interne', 'cahier', nom] : [type, ref, nom])
+    .map(([type, ref, nom]) => boutonOutil(type, ref, nom, 'btn petit')).join('');
   return `<div class="section">${entete(p.titre)}<p class="chapo" style="margin:0">${esc(p.chapo)}</p>
     <div class="panneau"><div class="etapes-projet">${p.etapes.map(([t, d]) => `<div><span><b>${esc(t)}</b><br><span class="muet">${esc(d)}</span></span></div>`).join('')}</div>
     <div class="rang">${outils}<button class="btn doux petit" data-a="ouvrirDossier" data-d="creations">Mes créations</button></div></div></div>`;
@@ -1022,7 +1039,7 @@ const A = {
   jaiFini: () => allerFin(false),
   // exposés
   // creerExpose, ouvrirExpose, etapeExpose, etapeFaite, documentWord : dans exposes.js.
-  outilExpose: (d) => { if (d.type === 'site') lancer({ type: 'site', ref: d.ref }); else if (d.type === 'interne') ouvrirVue(d.ref); else lancer({ type: 'logiciel', ref: d.ref, nom: d.nom || ({ writer: 'Writer', impress: 'Impress', krita: 'Krita', audacity: 'Audacity', stopmotion: 'Stop Motion Studio' })[d.ref] || d.ref }); },
+  outilExpose: (d) => { if (!outilOuvert(d.type, d.ref)) { dire('Ça, ce sera au niveau ' + niveauOutil(d.type, d.ref) + ' de ton permis.'); return; } if (d.type === 'site') lancer({ type: 'site', ref: d.ref }); else if (d.type === 'interne') ouvrirVue(d.ref); else lancer({ type: 'logiciel', ref: d.ref, nom: d.nom || ({ writer: 'Writer', impress: 'Impress', krita: 'Krita', audacity: 'Audacity', stopmotion: 'Stop Motion Studio' })[d.ref] || d.ref }); },
   dossierExposes: () => F.ouvrirDossier('exposes'),
   // carnets
   ajouterQuestion: async () => { const q = (S.vue.q || '').trim(); if (!q) return; S.docs.pourquoi.questions.unshift({ q, r: '', date: new Date().toISOString() }); S.vue.q = ''; await ecrireCarnet('pourquoi', 'grand-pourquoi.json'); render(); },
@@ -1107,7 +1124,7 @@ const A = {
   // « En faire un livre » (Mon cahier) : le projet guidé « Mon livre », dans la même fenêtre ; le texte est enregistré avant.
   ouvrirLivre: async () => { await sauverToutDeSuite(); S.vue = { ref: 'projet', id: 'livre' }; render(); },
   texteImprimer: async () => { await sauverTexteMaintenant(); const r = await F.documentTexte(S.vue.fichier, 'imprimer'); toast(r && r.ok ? 'Ton texte part à l’imprimante.' : 'L’impression n’a pas marché.', 5000); },
-  texteWriter: async () => { await sauverTexteMaintenant(); const r = await F.documentTexte(S.vue.fichier, 'ouvrir'); toast(!(r && r.ok) ? 'Le document n’a pas pu être créé.' : r.garde ? 'Ton document a été retouché dans Writer : je l’ouvre tel quel.' : 'Ton texte s’ouvre dans Writer, pour la mise en page.', 6000); },
+  texteWriter: async () => { if (!outilOuvert('logiciel', 'writer')) return; await sauverTexteMaintenant(); const r = await F.documentTexte(S.vue.fichier, 'ouvrir'); toast(!(r && r.ok) ? 'Le document n’a pas pu être créé.' : r.garde ? 'Ton document a été retouché dans Writer : je l’ouvre tel quel.' : 'Ton texte s’ouvre dans Writer, pour la mise en page.', 6000); },
   mettreCodeJournal: () => choisirCodeJournal(),
   enleverCodeJournal: async () => { delete S.profil.codeJournal; await sauverProfil(); render(); toast('Ton journal n’a plus de code secret.'); },
   // Code oublié : un adulte l'efface avec son code, sans lire le journal.

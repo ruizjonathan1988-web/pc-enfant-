@@ -1,5 +1,5 @@
 'use strict';
-/* global S, A, SAISIES, F, D, render, toast, esc, ic, dire, barreOutil, sauverPlusTard, ouvrirSite, ouvrirVue, prenom */
+/* global S, A, SAISIES, F, D, render, toast, esc, ic, dire, barreOutil, outilOuvert, boutonOutil, sauverPlusTard, ouvrirSite, ouvrirVue, prenom */
 // MES EXPOSÉS : préparer un exposé de classe en six étapes, de la question au jour de l'oral.
 // Flocon guide et met en page ; l'élève cherche, écrit avec ses mots et présente. Le but : une affiche ou des
 // fiches imprimées, et des fiches pour l'oral à tenir en main. Tout reste dans Documents, « Mes exposés ».
@@ -101,7 +101,7 @@ function vueExposes() {
     const consigne = `<h3>Étape ${i + 1} · ${esc(et.titre)}</h3><ol class="ex-faire">${et.faire.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>${exPistes(et.bloque)}<div class="astuce"><b>Astuce</b><span>${esc(et.astuce)}</span></div>`;
     const zone = () => `<label class="ex-label">${esc(et.zone)}</label><textarea class="champ" data-in="noteExpose" rows="7" placeholder="${esc(et.exemple)}">${esc(st.notes || '')}</textarea>`;
     const corps = [exEtapeSujet, exEtapeChercher, exEtapeNotes, exEtapePlan, exEtapeImages, exEtapeOral][i](x, zone);
-    const bas = `<div class="rang ex-bas">${i > 0 ? `<button class="btn doux petit" data-a="etapeExpose" data-i="${i - 1}">‹ Étape ${i}</button>` : ''}<button class="btn petit" style="background:var(--bleu)" data-a="documentWord" title="Tout ton exposé dans un document Word, à retoucher dans Writer">Mon document Word</button><span style="flex:1"></span><button class="btn petit" style="background:${st.fait ? 'var(--vert)' : 'var(--encre)'}" data-a="etapeFaite">${st.fait ? '✓ Étape faite' : 'J’ai fini cette étape'}</button>${i < 5 ? `<button class="btn doux petit" data-a="etapeExpose" data-i="${i + 1}">Étape ${i + 2} ›</button>` : ''}</div>`;
+    const bas = `<div class="rang ex-bas">${i > 0 ? `<button class="btn doux petit" data-a="etapeExpose" data-i="${i - 1}">‹ Étape ${i}</button>` : ''}${outilOuvert('logiciel', 'writer') ? '<button class="btn petit" style="background:var(--bleu)" data-a="documentWord" title="Tout ton exposé dans un document Word, à retoucher dans Writer">Mon document Word</button>' : '<button class="btn doux petit outil-niveau" data-k="documentWord" disabled aria-disabled="true" title="Au niveau 3 de ton permis. En attendant, imprime ton affiche ou tes fiches à l’étape 5.">Mon document Word <span class="niv">Niveau 3</span></button>'}<span style="flex:1"></span><button class="btn petit" style="background:${st.fait ? 'var(--vert)' : 'var(--encre)'}" data-a="etapeFaite">${st.fait ? '✓ Étape faite' : 'J’ai fini cette étape'}</button>${i < 5 ? `<button class="btn doux petit" data-a="etapeExpose" data-i="${i + 1}">Étape ${i + 2} ›</button>` : ''}</div>`;
     return `<div class="section exposes">${barre}<p class="muet" style="margin:0">${esc(exDate(x.pourQuand))}</p>${onglets}
       <div class="panneau">${consigne}${corps}${bas}</div>${exVoileCam()}</div>`;
   }
@@ -143,7 +143,7 @@ function exEtapeImages(x) {
     <div class="rang"><button class="puce ${x.forme === 'affiche' ? 'on' : ''}" data-a="exForme" data-f="affiche">Une affiche (1 grande page)</button><button class="puce ${x.forme === 'fiches' ? 'on' : ''}" data-a="exForme" data-f="fiches">Des fiches (1 page par partie)</button></div>
     <div class="rang"><button class="btn imprimer" data-a="exImprimer">🖨 Imprimer ${x.forme === 'fiches' ? 'mes fiches' : 'mon affiche'}</button><span class="muet">Le PDF est aussi rangé dans Mes créations.</span></div>
     <details class="ex-plus"><summary>Aller plus loin avec un logiciel</summary><div class="rang">
-      <button class="btn doux petit" data-a="outilExpose" data-type="logiciel" data-ref="impress">Diaporama</button><button class="btn doux petit" data-a="outilExpose" data-type="logiciel" data-ref="krita">Peinture</button><button class="btn doux petit" data-a="outilExpose" data-type="logiciel" data-ref="writer">Affiche ou texte</button>
+      ${boutonOutil('logiciel', 'impress', 'Diaporama')}${boutonOutil('logiciel', 'krita', 'Peinture')}${boutonOutil('logiciel', 'writer', 'Affiche ou texte')}
       <button class="btn doux petit" data-a="dossierExposes">Mon dossier d’exposés</button></div></details>`;
 }
 function exEtapeOral(x) {
@@ -279,6 +279,7 @@ Object.assign(A, {
     toast(r && r.ok ? 'Tes fiches pour l’oral partent à l’impression. Découpe-les sur les pointillés.' : 'Je n’ai pas pu préparer l’impression.', 6000);
   },
   documentWord: async () => {
+    if (!outilOuvert('logiciel', 'writer')) return; // Writer : niveau 3 (le bouton est grisé avant)
     await exSauverMaintenant();
     const r2 = await F.documentExpose(S.vue.fichier);
     toast(!(r2 && r2.ok) ? 'Le document n’a pas pu être créé.' : r2.garde ? 'Ton document a été retouché dans Writer : je l’ouvre tel quel, sans l’écraser.' : 'Ton document s’ouvre dans Writer, avec tes dernières notes. Il est rangé dans « Mes exposés ».', 6000);

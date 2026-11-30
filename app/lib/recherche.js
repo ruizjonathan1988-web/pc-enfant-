@@ -69,8 +69,9 @@
     'interne:minuteur': ['chrono', 'chronomètre', 'sablier', 'temps'],
     'interne:permis': ['permis', 'niveau', 'autonomie'],
     'interne:photos': ['photo', 'foto', 'appareil photo', 'image'],
-    'interne:musique': ['musique', 'chanson'],
-    'interne:films': ['film', 'regarder'],
+    // Rubrique « Je regarde et j'écoute » : Mes photos, Ma musique, Mes films.
+    'interne:musique': ['musique', 'chanson', 'écouter'],
+    'interne:films': ['film', 'regarder', 'regardé'],
     'interne:ecole': ['souris', 'apprendre l’ordinateur', 'clic'],
     // « imprimer » : on imprime ses fichiers depuis ses dossiers (pas l'imprimante 3D de l'Atelier 3D).
     'interne:dossiers': ['dossier', 'fichier', 'ranger', 'imprimer', 'impression', 'clé usb', 'usb', 'clé'],

@@ -446,6 +446,8 @@ button.on .case{border-color:var(--accent);background:var(--surface-pleine)}
 .carte-ecole .e{font-size:40px;line-height:1;font-weight:800}
 .carte-ecole .num{position:absolute;top:8px;left:10px;width:26px;height:26px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:var(--t-s)}
 .carte-ecole.fait{background:var(--accent-pale)}.carte-ecole.fait .num{background:var(--accent);color:#fff}
+.carte-ecole .etat{font-size:var(--t-s);color:var(--douce)}.carte-ecole.fait .etat{color:var(--encre);font-weight:700}
+.ecole-courte{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.ecole-courte li{background:var(--surface-pleine);border-radius:999px;padding:3px 10px;font-size:var(--t-s);display:flex;align-items:center;gap:5px}.ecole-courte .e{font-size:15px}.ecole-courte .etat{color:var(--douce)}.ecole-courte li.fait{background:var(--accent-pale)}.ecole-courte li.fait .etat{font-weight:700;color:var(--encre)}
 .consigne-ecole{display:flex;gap:var(--e-3);align-items:flex-start;background:var(--surface-pleine);border-radius:var(--r-l);padding:var(--e-3) var(--e-4);box-shadow:var(--ombre-m)}
 .consigne-ecole .givre{font-size:40px;line-height:1}
 .aire-ecole{position:relative;min-height:380px;background:linear-gradient(180deg,var(--accent-pale),var(--surface-pleine));border-radius:var(--r-xl);box-shadow:inset 0 0 0 3px var(--trait);overflow:hidden;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
@@ -780,13 +782,14 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 /* menu Flocon : « Bonjour … » (niveaux 1 et 2) */
 .menu{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);z-index:40;border-radius:var(--r-xl);display:flex;overflow:hidden;width:min(1080px,calc(100% - 24px));height:min(610px,calc(100% - 100px));background:rgba(253,249,242,.95)!important;animation:menu-arrive var(--duree) var(--courbe)}
 @keyframes menu-arrive{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translateX(-50%)}}
-.mcote{width:200px;flex:none;background:rgba(244,236,224,.85);padding:18px 12px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--ligne);overflow:auto}
+/* 224px : « Je regarde et j’écoute », la plus longue rubrique, tient sur une ligne (vérifié en 1366×768). */
+.mcote{width:224px;flex:none;background:rgba(244,236,224,.85);padding:18px 12px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--ligne);overflow:auto}
 .mava{width:92px;height:92px;flex:none;border-radius:50%;margin:0 auto;background:#fff;border:4px solid #fff;box-shadow:0 4px 14px rgba(80,50,20,.18);overflow:hidden;position:relative}
 .mava img{width:100%;height:100%;object-fit:cover}
 .mava img.ava-compa{height:130%;object-position:50% 0}
 .mnom{text-align:center;font-size:var(--t-l);margin:6px 0 8px}
 .cats{display:flex;flex-direction:column;gap:2px}
-.cats button{display:flex;align-items:center;gap:10px;padding:4px 10px 4px 6px;border-radius:var(--r-m);font-size:var(--t-m);text-align:left}
+.cats button{display:flex;align-items:center;gap:10px;padding:4px 10px 4px 6px;border-radius:var(--r-m);font-size:var(--t-m);text-align:left;white-space:nowrap}
 .cats button:hover{background:rgba(255,255,255,.7)}
 .cats button.on{background:#fff;box-shadow:0 1px 4px rgba(80,50,20,.12);font-weight:800}
 .cats button.on:before{content:"";width:4px;height:22px;border-radius:2px;background:var(--accent);margin:0 -4px 0 -4px}
@@ -818,6 +821,7 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 #m-recents{display:flex;flex-direction:column;gap:12px}
 .mcarte{background:#fff;border-radius:var(--r-l);padding:12px;box-shadow:0 2px 10px rgba(80,50,20,.07);display:flex;flex-direction:column;gap:4px}
 .mcarte h4{margin:0 0 4px;font-size:var(--t-s);color:var(--douce);display:flex;align-items:center;gap:6px}
+.mcarte .m-pb{white-space:nowrap;align-self:flex-start}
 .mrep:hover{background:var(--ivoire)}
 .ideec{margin:0 0 6px;font-size:var(--t-m);line-height:1.3}
 .mmini{display:flex;gap:6px}
@@ -1099,3 +1103,6 @@ body.menu-flocon #site{visibility:hidden}
 .menu.compact .m-sec-titre{font-size:var(--t-m)}
 @media (max-width:900px){.m-grille{grid-template-columns:repeat(3,1fr)}}
 /* ===== fin Menu en paragraphes ===== */
+/* Un outil que le permis n'ouvre pas encore (Writer, Impress avant le niveau 3) : grisé, avec son niveau. */
+.btn.outil-niveau[disabled]{opacity:.6;pointer-events:auto;cursor:not-allowed}
+.btn.outil-niveau .niv{font-size:var(--t-xs);font-weight:700;color:var(--douce);margin-left:4px}

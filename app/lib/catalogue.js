@@ -16,8 +16,10 @@ const LOGICIELS = {
   gcompris: { nom: 'GCompris', manuel: 'depuis gcompris.net (le paquet winget n’installe que l’outil des enseignants)', menuExact: true, chemins: [PF + '\\GCompris-Qt\\bin\\gcompris-qt.exe', PF + '\\GCompris\\bin\\gcompris-qt.exe', PF + '\\KDE\\GCompris\\bin\\gcompris-qt.exe'], menu: 'GCompris' },
   magneto: { nom: 'Magnétophone', windows11: true, chemins: [], menus: ['Magnétophone', 'Enregistreur audio', 'Enregistreur vocal', 'Sound Recorder'] },
   krita: { nom: 'Krita', chemins: [PF + '\\Krita (x64)\\bin\\krita.exe', PF + '\\Krita\\bin\\krita.exe'], menu: 'Krita' },
-  writer: { nom: 'LibreOffice Writer', chemins: [PF + '\\LibreOffice\\program\\swriter.exe'], menu: 'LibreOffice Writer' },
-  impress: { nom: 'LibreOffice Impress', chemins: [PF + '\\LibreOffice\\program\\simpress.exe'], menu: 'LibreOffice Impress' },
+  // LibreOffice (Writer, Impress) : à partir du niveau 3 du permis, partout (menu, exposés, projets). Avant, on
+  // écrit dans « Mon cahier ». niveau : lu par niveauOutil (app.js) pour les boutons hors du menu.
+  writer: { nom: 'LibreOffice Writer', chemins: [PF + '\\LibreOffice\\program\\swriter.exe'], menu: 'LibreOffice Writer', niveau: 3 },
+  impress: { nom: 'LibreOffice Impress', chemins: [PF + '\\LibreOffice\\program\\simpress.exe'], menu: 'LibreOffice Impress', niveau: 3 },
   audacity: { nom: 'Audacity', chemins: [PF + '\\Audacity 4\\bin\\Audacity4.exe', PF + '\\Audacity\\Audacity.exe'], menu: 'Audacity' },
   calculatrice: { nom: 'Calculatrice', chemins: ['%SystemRoot%\\System32\\calc.exe'], menu: 'Calculatrice' },
   camera: { nom: 'Caméra', uri: 'microsoft.windows.camera:' },
@@ -125,7 +127,7 @@ const RUBRIQUES = [
     { type: 'interne', ref: 'bd', nom: 'Ma BD', sous: 'Au crayon, puis en album', icone: I.bulle, couleur: '#E0457B' },
     { type: 'interne', ref: 'cahier', nom: 'Mon cahier', sous: 'Histoires, lettres, et en faire un livre', icone: I.texte, couleur: '#1F5FA8' },
     { type: 'interne', ref: 'journal', nom: 'Mon journal', sous: 'Rien que pour moi', icone: I.coeur, couleur: '#D4537E' },
-    { type: 'logiciel', ref: 'writer', nom: 'Mise en page', sous: 'LibreOffice Writer', icone: I.texte, couleur: '#174A85', niveau: 2 }
+    { type: 'logiciel', ref: 'writer', nom: 'Mise en page', sous: 'LibreOffice Writer', icone: I.texte, couleur: '#174A85', niveau: 3 }
   ] },
   { id: 'lire', nom: 'Mes lectures', tuiles: [
     { type: 'interne', ref: 'carnetLecture', nom: 'Mon carnet de lecture', sous: 'Les livres que j’ai lus', icone: I.livre, couleur: '#B0471B' },
@@ -157,7 +159,7 @@ const RUBRIQUES = [
     { type: 'site', ref: 'calcul', nom: 'Calcul mental', sous: 'Calculatice', icone: I.calcul, couleur: '#5B3FD6' }
   ] },
   { id: 'jeux', nom: 'Mes jeux', tuiles: [] }, // rempli par le parent
-  { id: 'medias', nom: 'Photos et musique', tuiles: [
+  { id: 'medias', nom: 'Je regarde et j\u2019écoute', tuiles: [
     { type: 'interne', ref: 'photos', nom: 'Mes photos', sous: 'Et l’appareil photo', icone: I.photo, couleur: '#13A39F' },
     { type: 'interne', ref: 'musique', nom: 'Ma musique', sous: 'Et mon casque', icone: I.casque, couleur: '#7C5CFA' },
     { type: 'interne', ref: 'films', nom: 'Mes films', sous: 'Choisis avec un adulte', icone: I.film, couleur: '#E0457B' }
@@ -204,8 +206,11 @@ const SECTIONS_MENU = {
     { titre: 'Vidéos pour apprendre', tuiles: ['site:lumni', 'site:fondamentaux', 'site:khan', 'site:lama'] }
   ],
   jeux: [
-    { titre: 'Mes jeux', tuiles: ['logiciel:minecraft'], autres: true },
-    { titre: 'Photos et musique', tuiles: ['interne:photos', 'interne:musique', 'interne:films'] }
+    { titre: 'Mes jeux', tuiles: ['logiciel:minecraft'], autres: true }
+  ],
+  // « Je regarde et j'écoute » : une rubrique à elle (avant, une section « Photos et musique » de « Je joue »).
+  medias: [
+    { titre: null, tuiles: ['interne:photos', 'interne:musique', 'interne:films'] }
   ],
   outils: [
     { titre: 'Organiser', tuiles: ['interne:agenda', 'interne:semaine', 'bureau:pensebete'] },
@@ -325,8 +330,8 @@ PERMIS.forEach((p) => { if (GUIDES_PERMIS[p.n]) p.guides = GUIDES_PERMIS[p.n]; }
 // Ce que chaque niveau change sur le bureau de Flocon (affiché dans « Mon permis » et annoncé au passage de niveau).
 const BUREAU_PERMIS = {
   1: ['Une fenêtre à la fois, toujours en grand.', 'Le menu « Bonjour », rangé selon tes envies.', 'Tes icônes, tes pense-bêtes, ton fond d’écran et la corbeille.'],
-  2: ['Tu déplaces tes fenêtres et tu changes leur taille (une à la fois).', 'De nouvelles applis : l’Atelier 3D, la Peinture, la Mise en page et l’Explorateur de fichiers.'],
-  3: ['Le vrai menu, comme sur tous les ordinateurs : épinglées, « Toutes les applis », recherche.', 'Plusieurs fenêtres en même temps.', 'Internet, avec ses vrais onglets, seulement sur tes sites.'],
+  2: ['Tu déplaces tes fenêtres et tu changes leur taille (une à la fois).', 'De nouvelles applis : l’Atelier 3D, la Peinture et l’Explorateur de fichiers.'],
+  3: ['Le vrai menu, comme sur tous les ordinateurs : épinglées, « Toutes les applis », recherche.', 'Plusieurs fenêtres en même temps.', 'Internet, avec ses vrais onglets, seulement sur tes sites.', 'La Mise en page (LibreOffice Writer) pour tes textes : avant, tout s’écrit dans « Mon cahier ».'],
   4: ['Tu fermes Flocon toi-même, avec la croix de la barre des tâches.', 'Quand ton temps est fini, tu as cinq minutes pour terminer tranquillement.']
 };
 // Les missions du bureau : faites pour de vrai, vues toutes seules par le bureau (bureau.js, fenetres.js,

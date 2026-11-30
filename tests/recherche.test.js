@@ -115,6 +115,14 @@ assert.ok(R.chercher('dessin', entrees).apps.some((e) => e.cle === 'logiciel:tux
 // Les applis déplacées se trouvent toujours directement.
 ['journal', 'mon journal'].forEach((q) => premier(q, 'interne:journal'));
 ['école de l’ordi', 'ecole de lordi', 'souris'].forEach((q) => premier(q, 'interne:ecole'));
+// La rubrique « Je regarde et j'écoute » : « photo », « musique », « film », « écouter », « regarder » trouvent ses applis.
+const propose = (q, k) => { const r = R.chercher(q, entrees); assert.ok(r.trouve && r.apps.some((e) => e.cle === k), `« ${q} » propose ${nomDe(k)} : ${r.apps.slice(0, 5).map((e) => e.nom).join(', ')}`); };
+['photo', 'photos', 'foto'].forEach((q) => premier(q, 'interne:photos'));
+['musique', 'muzik', 'chanson', 'écouter', 'ecouté'].forEach((q) => propose(q, 'interne:musique'));
+['film', 'films', 'filme', 'regarder'].forEach((q) => propose(q, 'interne:films'));
+['regarder', 'regardé', 'regardé un film'].forEach((q) => premier(q, 'interne:films'));
+['ma musique'].forEach((q) => propose(q, 'interne:musique'));
+['mes films'].forEach((q) => propose(q, 'interne:films'));
 // Toutes les applis du catalogue sont trouvées par leur nom exact, parmi les trois premières (Ma musique et Mes films
 // passent volontairement derrière Mélodies et Mon film, voir RECULS).
 RUBRIQUES.forEach((r) => r.tuiles.forEach((t) => { const r3 = R.chercher(t.nom, entrees); assert.ok(r3.trouve && r3.apps.slice(0, 3).some((e) => e.cle === t.type + ':' + t.ref), `« ${t.nom} » : ${r3.apps.slice(0, 3).map((e) => e.nom).join(', ')}`); }));

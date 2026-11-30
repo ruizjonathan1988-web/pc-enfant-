@@ -180,12 +180,11 @@ const accentBureau = () => { const a = prefs().accent; return TEINTES_ANCIENNES[
 const tailleBureau = () => TAILLES[prefs().taille] ? prefs().taille : (grandBureau() ? 'm' : 'g');
 
 // ---------- ce que contient le menu : toutes les tuiles des rubriques ----------
-const CATS_MENU = [['tout', 'Tout', 'dossier'], ['creer', 'Je crée', 'colo'], ['ecrire', 'J’écris', 'cahier'], ['lire', 'Je lis', 'lecture'], ['decouvrir', 'Je découvre', 'vikidia'], ['apprendre', 'J’apprends', 'revise'], ['jeux', 'Je joue', 'cubes'], ['outils', 'Mes outils', 'perso']];
-// Rubrique d'une envie → catégories du menu. « Mes photos et ma musique » : les photos sont dans « Je crée »
-// (on les prend soi-même), la musique et les films dans « Je joue » (les loisirs) ; les deux passent devant.
-const ENVIE_VERS_CAT = { creer: ['creer'], lire: ['lire'], decouvrir: ['decouvrir'], apprendre: ['apprendre'], jeux: ['jeux'], medias: ['jeux'] };
+const CATS_MENU = [['tout', 'Tout', 'dossier'], ['creer', 'Je crée', 'colo'], ['ecrire', 'J’écris', 'cahier'], ['lire', 'Je lis', 'lecture'], ['decouvrir', 'Je découvre', 'vikidia'], ['apprendre', 'J’apprends', 'revise'], ['jeux', 'Je joue', 'cubes'], ['medias', 'Je regarde et j’écoute', 'photos'], ['outils', 'Mes outils', 'perso']];
+// Rubrique d'une envie → catégories du menu. « Mes photos et ma musique » : la rubrique « Je regarde et j'écoute ».
+const ENVIE_VERS_CAT = { creer: ['creer'], lire: ['lire'], decouvrir: ['decouvrir'], apprendre: ['apprendre'], jeux: ['jeux'], medias: ['medias'] };
 // L'intention d'accueil (« Je viens… ») → la catégorie sur laquelle le menu s'ouvre en arrivant.
-const INTENTION_VERS_CAT = { creer: 'creer', devoirs: 'apprendre', jouer: 'jeux', ecouter: 'jeux', expose: 'apprendre', question: 'apprendre' };
+const INTENTION_VERS_CAT = { creer: 'creer', devoirs: 'apprendre', jouer: 'jeux', ecouter: 'medias', expose: 'apprendre', question: 'apprendre' };
 // Les tuiles propres au bureau (rangées dans « Mes outils »).
 const TUILES_BUREAU = [
   { type: 'bureau', ref: 'dessins', nom: 'Mes dessins', sous: 'Mes dessins et mes créations', couleur: '#C9962E' },
@@ -195,8 +194,7 @@ const TUILES_BUREAU = [
 ];
 function categorieDe(rub, t) {
   if (t.ref === 'journal') return 'ecrire'; // le journal intime : on l'écrit
-  // Photos et musique (Mes photos, Ma musique, Mes films) : dans « Je joue », les loisirs, en une section à elles.
-  if (rub === 'medias') return 'jeux';
+  // Mes photos, Ma musique, Mes films : leur propre rubrique, « Je regarde et j'écoute » (id medias).
   return rub === 'style' ? 'outils' : rub;
 }
 // « Mes dessins » est la tuile du catalogue (interne:galerie, dans « Je crée ») : l'icône du bureau (bureau:dessins)
@@ -603,7 +601,7 @@ function menuHtml() {
     </div>
     <aside class="mdroite">
       ${recentsMenuHtml()}
-      <div class="mcarte"><h4>L’idée du jour</h4><p class="ideec">${esc(idee)}</p><button class="btn doux petit" data-a="ideePenseBete">${L('note', 16)} En faire un pense-bête</button></div>
+      <div class="mcarte"><h4>L’idée du jour</h4><p class="ideec">${esc(idee)}</p><button class="btn doux petit m-pb" data-a="ideePenseBete" title="Mettre cette idée en pense-bête sur mon bureau">${L('note', 16)} En pense-bête</button></div>
     </aside>
   </div>`;
 }
@@ -677,7 +675,7 @@ function menuListe() {
 // ---------- Le menu en paragraphes : chaque rubrique rangée en petites sections (SECTIONS_MENU, catalogue.js) ----------
 // Tout est visible à plat : pas de porte qui mène à une autre porte. Une appli que le permis n'ouvre pas encore reste
 // visible, grisée (« Au niveau N de ton permis »), comme dans « Dessiner ». Un logiciel pas installé reste caché.
-const COULEURS_CATS = { creer: '#B8501F', ecrire: '#1F5FA8', lire: '#8E3A16', decouvrir: '#0E7C79', apprendre: '#23784F', jeux: '#5B3FD6', outils: '#4A5268' };
+const COULEURS_CATS = { creer: '#B8501F', ecrire: '#1F5FA8', lire: '#8E3A16', decouvrir: '#0E7C79', apprendre: '#23784F', jeux: '#5B3FD6', medias: '#0B6B75', outils: '#4A5268' };
 // Les applis de la rubrique que le niveau du permis n'ouvre pas encore (pas les regroupées, pas les logiciels absents).
 function grisees(cat) {
   const out = []; const vues = new Set();

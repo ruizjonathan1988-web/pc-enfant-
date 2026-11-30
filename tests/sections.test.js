@@ -27,5 +27,14 @@ assert.strictEqual(tuile('logiciel:tuxpaint')[1].nom, 'Dessin libre');
 assert.strictEqual(tuile('interne:journal')[0], 'ecrire', 'Mon journal dans « J’écris »');
 assert.strictEqual(tuile('interne:ecole')[0], 'apprendre', 'L’école de l’ordi dans « J’apprends »');
 assert.ok(sec('apprendre', 'Apprendre l’ordinateur').includes('interne:ecole'));
-assert.ok(sec('jeux', 'Photos et musique').includes('interne:photos') && !sec('creer', 'Faire un film').includes('interne:photos'), 'Mes photos dans « Photos et musique »');
+// « Je regarde et j'écoute » (medias) : Mes photos, Ma musique et Mes films, sortis de « Je joue » (qui garde ses jeux).
+assert.deepStrictEqual(SECTIONS_MENU.medias.flatMap((s) => s.tuiles), ['interne:photos', 'interne:musique', 'interne:films'], 'Mes photos, Ma musique, Mes films dans « Je regarde et j’écoute »');
+assert.ok(!SECTIONS_MENU.jeux.some((s) => s.tuiles.some((k) => ['interne:photos', 'interne:musique', 'interne:films'].includes(k))) && !sec('creer', 'Faire un film').includes('interne:photos'), 'plus dans « Je joue » ni dans « Je crée »');
+assert.ok(sec('jeux', 'Mes jeux').includes('logiciel:minecraft') && SECTIONS_MENU.jeux.find((s) => s.titre === 'Mes jeux').autres, '« Je joue » garde « Mes jeux »');
+assert.strictEqual(RUBRIQUES.find((r) => r.id === 'medias').nom, 'Je regarde et j’écoute');
+// LibreOffice : à partir du niveau 3 du permis (avant, on écrit dans « Mon cahier »).
+assert.strictEqual(tuile('logiciel:writer')[1].niveau, 3, 'Mise en page (Writer) au niveau 3');
+const { LOGICIELS } = require('../app/lib/catalogue');
+['writer', 'impress'].forEach((k) => assert.strictEqual(LOGICIELS[k].niveau, 3, k + ' au niveau 3'));
+RUBRIQUES.flatMap((r) => r.tuiles).filter((t) => t.type === 'logiciel' && /LibreOffice/.test(t.sous + ' ' + ((LOGICIELS[t.ref] || {}).nom || ''))).forEach((t) => assert.ok(t.niveau >= 3, t.nom + ' (LibreOffice) au niveau 3'));
 console.log('Sections du menu : ' + rangees.size + ' applis rangées, chacune une fois.');
