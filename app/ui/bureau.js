@@ -632,7 +632,8 @@ function mesApplis(n) {
   EPINGLEES_MENU.forEach(ajoute);
   return l.map(entree);
 }
-const EPINGLEES_MENU = ['interne:bd', 'interne:animation', 'interne:coloriages', 'interne:cubes', 'interne:quadrillage', 'site:songmaker', 'interne:cahier', 'interne:journal', 'interne:carnetLecture', 'site:vikidia', 'interne:clavier', 'interne:revisions'];
+// « Dessiner » mène à Coloriages et au quadrillage (rangés dedans, regroupe: 'dessiner').
+const EPINGLEES_MENU = ['interne:bd', 'interne:animation', 'interne:dessiner', 'interne:cubes', 'site:songmaker', 'interne:cahier', 'interne:journal', 'interne:carnetLecture', 'site:vikidia', 'interne:clavier', 'interne:revisions'];
 function menuListe() {
   const m = S.menu; if (!m) return;
   let l, titre, premier = false, crea = [], perdu = false, trouve = false;
@@ -703,7 +704,11 @@ function vuePerso() {
   </div>`;
 }
 
-// ---------- Dessiner : une seule tuile, trois logiciels selon le permis ----------
+// ---------- Dessiner : la porte unique du dessin, un seul écran, tout visible d'un coup ----------
+// Cinq grandes cartes côte à côte, sans sous-liste : Colorier (Coloriages), Dessin, Peinture, Atelier de peinture
+// (selon le permis : ceux qui ne sont pas encore débloqués restent visibles, grisés), Reproduire un modèle (quadrillage).
+// Coloriages et Dessin au quadrillage ne sont plus des tuiles du menu (regroupe: 'dessiner', catalogue.js) :
+// la recherche, le bureau et la barre des tâches les ouvrent encore directement.
 // [logiciel, nom, niveau du permis, ce qu'il fait]
 const CHOIX_DESSINER = [
   ['tuxpaint', 'Dessin', 1, 'Tux Paint : des formes, des tampons et la « Magie »'],
@@ -713,16 +718,27 @@ const CHOIX_DESSINER = [
 function vueDessiner() {
   const n = niveau(); const abs = D.absents || [];
   const tuile = (ref) => D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles).find((t) => t.type === 'logiciel' && t.ref === ref);
-  const cartes = CHOIX_DESSINER.map(([ref, nom, niv, quoi]) => {
+  const logiciels = CHOIX_DESSINER.map(([ref, nom, niv, quoi]) => {
     const t = tuile(ref); const ouvert = n >= niv; const absent = abs.includes(ref);
     const note = !ouvert ? `Au niveau ${niv} de ton permis` : absent ? 'Pas encore installé : demande à un adulte' : quoi;
-    return `<button class="dessiner-choix ${ouvert && !absent ? '' : 'ferme'}" data-a="dessinerChoix" data-ref="${ref}" ${ouvert && !absent ? '' : 'disabled'}>${t ? iconeTuile(t, 72) : ''}<b>${esc(nom)}</b><span class="muet">${esc(note)}</span></button>`;
+    return `<button class="dessiner-carte dessiner-choix ${ouvert && !absent ? '' : 'ferme'}" data-a="dessinerChoix" data-ref="${ref}" ${ouvert && !absent ? '' : 'disabled'}>${t ? iconeTuile(t, 96) : ''}<b>${esc(nom)}</b><span class="muet">${esc(note)}</span></button>`;
   }).join('');
+  const porte = (carte, k, icone, titre, quoi) => `<button class="dessiner-carte" data-a="dessinerOuvrir" data-k="${k}" data-carte="${carte}">${imgIcone(icone, 96)}<b>${esc(titre)}</b><span class="muet">${esc(quoi)}</span></button>`;
   return `<div class="section dessiner">${entete('Dessiner')}
-    <p class="muet" style="margin:0">Choisis ton logiciel. Tes dessins enregistrés dans « Mes créations » sont dans « Mes dessins ».</p>
-    <div class="dessiner-choix-l">${cartes}</div>
-    <div class="rang"><button class="btn doux petit" data-a="menuOuvrir" data-k="interne:galerie">${L('ouvrir', 16)} Mes dessins</button><button class="btn doux petit" data-a="menuOuvrir" data-k="interne:coloriages">Coloriages</button><button class="btn doux petit" data-a="menuOuvrir" data-k="interne:quadrillage">Dessin au quadrillage</button></div>
+    <p class="muet" style="margin:0">Qu’est-ce que tu as envie de faire ?</p>
+    <div class="dessiner-cartes">
+      ${porte('colorier', 'interne:coloriages', 'colo', 'Colorier', 'Coloriages magiques, mandalas, pixels')}
+      ${logiciels}
+      ${porte('modele', 'interne:quadrillage', 'quadri', 'Reproduire un modèle', 'Recopier une image case par case')}
+    </div>
+    <div class="rang"><button class="btn doux petit" data-a="menuOuvrir" data-k="interne:galerie">${L('ouvrir', 16)} Mes dessins</button></div>
     <p class="muet" style="margin:0">Ou sur une feuille, avec tes crayons : l’écran peut attendre.</p></div>`;
+}
+// Colorier ou Reproduire un modèle : la porte « Dessiner » se referme, l'outil s'ouvre à sa place (pas deux fenêtres).
+async function dessinerOuvrir(k) {
+  if (!entree(k)) return;
+  const f = fenDeCle('interne:dessiner'); if (f) await fenFermer(f);
+  await ouvrirEntree(k);
 }
 
 // ---------- Raccourcis : épingler au bureau, à la barre, ou retirer (clic droit, à partir du niveau 2) ----------
@@ -815,7 +831,8 @@ Object.assign(A, {
   menuOuvrir: (d) => ouvrirEntree(d.k),
   // « Tout afficher » / « ‹ Mes applications » : dans la catégorie « Tout » du menu.
   menuVoirTout: () => { if (!S.menu) return; S.menu.voirTout = !S.menu.voirTout; S.menu.cat = 'tout'; S.menu.q = ''; const q = document.getElementById('q'); if (q) q.value = ''; menuListe(); },
-  // « Dessiner » : Dessin, Peinture ou Atelier de peinture, selon le permis.
+  // « Dessiner » : Colorier, Reproduire un modèle, ou Dessin, Peinture ou Atelier de peinture selon le permis.
+  dessinerOuvrir: (d) => dessinerOuvrir(d.k),
   dessinerChoix: (d) => { const c = CHOIX_DESSINER.find((x) => x[0] === d.ref); if (!c || niveau() < c[2]) return; const t = entree('logiciel:' + c[0]); if (t) lancer(t.t); },
   tuile: (d) => { gesteMenu(); return ouvrirEntree(d.k); },
   // L'icône d'une appli ouverte : la fenêtre active se réduit, une autre revient au premier plan.

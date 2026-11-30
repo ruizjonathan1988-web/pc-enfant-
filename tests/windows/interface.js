@@ -87,6 +87,14 @@ async function glisser(sel, dx, dy, ox, oy) {
 }
 // Mode découverte : les options avancées sont repliées derrière « Plus d'outils » ; le robot l'ouvre avant de s'en servir.
 const plusOutils = async (cle) => { const b = page.locator(`[data-a="outilsPlus"][data-k="${cle}"]`).first(); await b.waitFor(); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); await page.waitForSelector(`[data-a="outilsPlus"][data-k="${cle}"][aria-expanded="true"]`); };
+// « Dessiner » est la porte unique du dessin : Colorier (Coloriages) et Reproduire un modèle (Dessin au quadrillage)
+// s'ouvrent par sa carte, et la fenêtre « Dessiner » laisse la place à l'outil.
+async function parDessiner(carte, ref) {
+  await rubrique('Je crée'); await tuile('Dessiner');
+  await clic(`.dessiner [data-a="dessinerOuvrir"][data-carte="${carte}"]`);
+  await page.waitForFunction((r) => S.vue && S.vue.ref === r, ref);
+  assert.strictEqual(await page.locator('.fen[data-k="interne:dessiner"]').count(), 0, '« Dessiner » s’efface devant l’outil choisi');
+}
 async function rubrique(texte) {
   if (texte === 'Mon style') { await tuile('Personnaliser'); await page.waitForSelector('[data-a="espaceParent"]'); return; } // l'ancien « Mon style » est dans Personnaliser
   await ouvrirMenuFlocon();
@@ -259,6 +267,12 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('#m-apps .app.premier .n:has-text("Coloriages")');
     assert.strictEqual(await page.textContent('#m-titre'), 'Tu cherchais peut-être :');
     await page.press('#q', 'Enter'); await page.waitForFunction(() => S.vue && S.vue.ref === 'coloriages');
+    await clic('[data-a="fermerOutil"]'); await page.waitForFunction(() => !S.vue);
+    // Coloriages est rangé dans « Dessiner », mais la recherche « coloriage » l'ouvre directement.
+    await clic('#loupe'); await page.fill('#q', 'coloriage');
+    await page.waitForSelector('#m-apps .app.premier .n:has-text("Coloriages")');
+    assert.strictEqual(await page.textContent('#m-titre'), 'Résultats');
+    await clic('#m-apps .app.premier'); await page.waitForFunction(() => S.vue && S.vue.ref === 'coloriages');
     await clic('[data-a="fermerOutil"]'); await page.waitForFunction(() => !S.vue);
     await clic('#loupe'); await page.fill('#q', 'xqzwv');
     await page.waitForFunction(() => document.querySelectorAll('#m-apps [data-a="tuile"]').length === 4);
@@ -472,6 +486,9 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     // « Dessiner » regroupe Dessin (Tux Paint), Peinture et Atelier de peinture : on choisit Dessin dedans.
     await rubrique('Je crée'); await tuile('Dessiner');
     await page.waitForSelector('.dessiner [data-a="dessinerChoix"][data-ref="tuxpaint"]');
+    for (const c of ['colorier', 'modele']) assert.ok(await page.locator(`.dessiner [data-carte="${c}"]`).count(), `la carte « ${c} » de Dessiner`);
+    assert.strictEqual(await page.locator('.dessiner .dessiner-cartes > .dessiner-carte').count(), 5, 'un seul écran, cinq cartes, sans sous-liste');
+    assert.ok(await page.locator('.dessiner [data-a="menuOuvrir"][data-k="interne:galerie"]').count(), 'le lien « Mes dessins »');
     if (await page.evaluate(() => niveau()) < 3) assert.ok(await page.locator('.dessiner [data-a="dessinerChoix"][data-ref="krita"][disabled]').count(), 'l’Atelier de peinture attend le niveau 3');
     await clic('.dessiner [data-a="dessinerChoix"][data-ref="tuxpaint"]');
     await page.waitForSelector('text=Premiers pas avec');
@@ -923,7 +940,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await retour(); await retour();
   });
   await etape('Coloriages : mandala imprimé, coloriage magique vérifié', async () => {
-    await rubrique('Je crée'); await tuile('Coloriages');
+    await parDessiner('colorier', 'coloriages');
     await clic('[data-a="colMode"][data-m="mandala"]'); await clic('#col-svg path >> nth=0'); await clic('[data-a="colImprimer"]'); await pause(3000);
     assert.ok(creationsAvec(/^Mandala\.pdf$/).length, 'mandala PDF');
     await retour(); await clic('[data-a="colMode"][data-m="magique"]'); await clic('[data-a="colMagie"][data-t="tables69"]');
@@ -962,7 +979,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await retour(); await retour();
   });
   await etape('Coloriages : nouveaux dessins en pixels, mon dessin au feutre devient un coloriage', async () => {
-    await rubrique('Je crée'); await tuile('Coloriages');
+    await parDessiner('colorier', 'coloriages');
     await clic('[data-a="colMode"][data-m="pixel"]');
     for (const k of ['chouette', 'baleine', 'cactus', 'papillon', 'robot', 'voiture', 'pingouin', 'fraise', 'chateau']) { await clic(`[data-a="colSprite"][data-s="${k}"]`); await page.waitForSelector('#col-svg rect.px'); }
     await retour(); await clic('[data-a="colMode"][data-m="dessin"]');
@@ -977,7 +994,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await retour(); await retour();
   });
   await etape('Mes pixels et mes perles : dessin au pot et au miroir, animation, plan de perles à l’échelle', async () => {
-    await rubrique('Je crée'); await tuile('Coloriages');
+    await parDessiner('colorier', 'coloriages');
     await clic('[data-a="colMode"][data-m="mespixels"]'); await clic('[data-a="pxNouveau"][data-n="16"]');
     await page.waitForSelector('#px-toile');
     const b = await page.locator('#px-toile').boundingBox(); const t = b.width / 16;
@@ -1216,14 +1233,14 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   await etape('Les personnages de Flocon : dans la banque de la BD, à colorier, et au quadrillage', async () => {
     const idx = lire(path.join(__dirname, '..', '..', 'app', 'ui', 'img', 'personnages', 'index.json'));
     assert.strictEqual(idx.length, 8, 'huit personnages'); assert.ok(idx.every((p) => p.poses.length >= 6 && p.poses.every((x) => x.contour)), 'des poses, chacune avec son contour');
-    await rubrique('Je crée'); await tuile('Coloriages'); await clic('[data-a="colPersos"]');
+    await parDessiner('colorier', 'coloriages'); await clic('[data-a="colPersos"]');
     await page.waitForSelector('[data-a="coldChoisirPerso"]');
     await clic('[data-a="coldChoisirPerso"] >> nth=0'); await page.waitForSelector('#cold-place canvas', { timeout: 15000 });
     assert.ok(await page.locator('text=Colorie Lila').count(), 'le coloriage porte le nom du personnage');
     await retour();
   });
   await etape('Dessiner au quadrillage : grille vide, modèle quadrillé, une case à la fois, impression, photo à côté du modèle', async () => {
-    await rubrique('Je crée'); await tuile('Dessin au quadrillage');
+    await parDessiner('modele', 'quadrillage');
     await page.waitForSelector('#qd-accueil [data-a="qdSource"]');
     await clic('[data-a="qdBloque"]'); await page.waitForSelector('#qd-aide'); await clic('[data-a="qdBloque"]');
     await clic('[data-a="qdGrilleVide"]'); await page.waitForSelector('#qd-apercu'); await clic('[data-a="qdImprimer"][data-q="grille"]'); await pause(3000);

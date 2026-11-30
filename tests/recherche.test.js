@@ -97,6 +97,11 @@ premier('livraudio', 'interne:livresAudio');
 ['animer mes dessins', 'animer mes dessin', 'du papier à l’écran', 'du papié a lécran', 'papier'].forEach((q) => premier(q, 'projet:papier'));
 ['internet sans piège', 'internet sans piege', 'écrans malins', 'ecran malin', 'piège'].forEach((q) => premier(q, 'interne:ecrans'));
 ['dessin au quadrillage', 'au quadrillage', 'quadrillage', 'cadrillage', 'quadriage'].forEach((q) => premier(q, 'interne:quadrillage'));
+// Coloriages et Dessin au quadrillage sont rangés dans « Dessiner » (regroupe: 'dessiner') : la recherche les ouvre
+// toujours directement, fautes comprises.
+['coloriage', 'coloriages', 'colorillage', 'coloriaje', 'kolorier', 'colorier', 'mandala'].forEach((q) => premier(q, 'interne:coloriages'));
+['quadrillage', 'quadrilage', 'cadriage', 'kadrillage', 'quadriller', 'recopier un modèle'].forEach((q) => premier(q, 'interne:quadrillage'));
+['coloriages', 'quadrillage'].forEach((q) => assert.ok(R.chercher(q, entrees).trouve, `« ${q} » : trouvé, pas seulement proposé`));
 ['créer un jeu', 'creer un jeu', 'mes jeux vidéo', 'jeu vidéo', 'makecode', 'arcade'].forEach((q) => premier(q, 'site:arcade'));
 ['mon livre', 'livret', 'en faire un livre'].forEach((q) => premier(q, 'projet:livre'));
 ['mon cahier', 'cahier', 'cahié'].forEach((q) => premier(q, 'interne:cahier'));

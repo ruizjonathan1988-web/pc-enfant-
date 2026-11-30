@@ -96,16 +96,17 @@ const RUBRIQUES = [
     { type: 'interne', ref: 'galerie', nom: 'Mes dessins', sous: 'Mes dessins, mes créations et la première en famille', icone: I.photo, couleur: '#E0457B' },
     { type: 'logiciel', ref: 'scratch', nom: 'Scratch', sous: 'Jeux et animations', icone: I.code, couleur: '#F28C28' },
     { type: 'interne', ref: 'animation', nom: 'Mon film', sous: 'Mon studio d\u2019animation', icone: I.film, couleur: '#E0457B' },
-    // « Dessiner » : une seule tuile, qui propose Dessin, Peinture ou Atelier de peinture selon le permis (vueDessiner,
-    // bureau.js). Les trois logiciels restent dans le catalogue (regroupe: 'dessiner') : la recherche les trouve encore.
-    { type: 'interne', ref: 'dessiner', nom: 'Dessiner', sous: 'Dessin, peinture, atelier de peinture', icone: I.pinceau, couleur: '#E8692A' },
+    // « Dessiner » : la porte unique du dessin (vueDessiner, bureau.js), trois cartes par envie : Colorier (Coloriages),
+    // Dessiner librement (Dessin, Peinture ou Atelier de peinture selon le permis), Reproduire un modèle (Dessin au
+    // quadrillage). Ces outils restent dans le catalogue (regroupe: 'dessiner') : la recherche les trouve et les ouvre.
+    { type: 'interne', ref: 'dessiner', nom: 'Dessiner', sous: 'Colorier, dessiner, peindre, reproduire un modèle', icone: I.pinceau, couleur: '#E8692A' },
     { type: 'logiciel', ref: 'tuxpaint', nom: 'Dessin', sous: 'Tux Paint', icone: I.pinceau, couleur: '#FF7A45', regroupe: 'dessiner' },
     { type: 'logiciel', ref: 'mypaint', nom: 'Peinture', sous: 'MyPaint, des vrais pinceaux', icone: I.pinceau, couleur: '#E8692A', niveau: 2, regroupe: 'dessiner' },
     { type: 'logiciel', ref: 'krita', nom: 'Atelier de peinture', sous: 'Krita, pour aller plus loin', icone: I.pinceau, couleur: '#C2410C', niveau: 3, regroupe: 'dessiner' },
     { type: 'site', ref: 'incredibox', nom: 'Mes beats', sous: 'Incredibox', icone: I.beat, couleur: '#7C5CFA' },
     { type: 'site', ref: 'songmaker', nom: 'Mélodies', sous: 'Song Maker', icone: I.note, couleur: '#2B7BD6' },
-    { type: 'interne', ref: 'quadrillage', nom: 'Dessin au quadrillage', sous: 'Recopier un modèle case par case', icone: I.palette, couleur: '#3E6FD8' },
-    { type: 'interne', ref: 'coloriages', nom: 'Coloriages', sous: 'Magiques, mandalas, pixels', icone: I.palette, couleur: '#F2B33D' },
+    { type: 'interne', ref: 'quadrillage', nom: 'Dessin au quadrillage', sous: 'Recopier un modèle case par case', icone: I.palette, couleur: '#3E6FD8', regroupe: 'dessiner' },
+    { type: 'interne', ref: 'coloriages', nom: 'Coloriages', sous: 'Magiques, mandalas, pixels', icone: I.palette, couleur: '#F2B33D', regroupe: 'dessiner' },
     { type: 'interne', ref: 'cubes', nom: 'Atelier 3D', sous: 'Des cubes, puis en vrai', icone: I.cube, couleur: '#2FA36B', niveau: 2 },
     { type: 'site', ref: 'arcade', nom: 'Créer un jeu', sous: 'MakeCode Arcade, après Scratch', icone: I.code, couleur: '#3949AB', niveau: 3 },
     { type: 'interne', ref: 'mains', nom: 'Bricolage', sous: 'Des défis loin de l\u2019écran', icone: I.ciseaux, couleur: '#F28C28' },
