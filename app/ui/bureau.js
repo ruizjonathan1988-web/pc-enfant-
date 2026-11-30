@@ -16,7 +16,7 @@ const HAUT_BARRE = 76; // hauteur de la barre des tâches (le fond d'écran s'ar
 // ---------- icônes dessinées ----------
 // Clé de tuile (type:ref) → icône dessinée (img/bureau/icones). Les autres tuiles gardent leur icône actuelle.
 const ICONES_DESSINEES = {
-  'interne:dessiner': 'dessiner', 'interne:bd': 'bd', 'interne:animation': 'film', 'interne:coloriages': 'colo', 'interne:cubes': 'cubes', 'interne:mains': 'mains',
+  'interne:dessiner': 'dessiner', 'site:incredibox': 'beats', 'interne:bd': 'bd', 'interne:animation': 'film', 'interne:coloriages': 'colo', 'interne:cubes': 'cubes', 'interne:mains': 'mains',
   'interne:quadrillage': 'quadri', 'site:songmaker': 'melo', 'interne:histoires': 'histoire', 'interne:cahier': 'cahier',
   'interne:journal': 'journal', 'interne:carnetLecture': 'lecture', 'site:vikidia': 'vikidia', 'interne:clavier': 'clavier',
   'interne:revisions': 'revise', 'interne:agenda': 'historique', 'bureau:corbeille': 'corbeille', 'interne:permis': 'permis',
