@@ -105,6 +105,19 @@ premier('livraudio', 'interne:livresAudio');
 ['créer un jeu', 'creer un jeu', 'mes jeux vidéo', 'jeu vidéo', 'makecode', 'arcade'].forEach((q) => premier(q, 'site:arcade'));
 ['mon livre', 'livret', 'en faire un livre'].forEach((q) => premier(q, 'projet:livre'));
 ['mon cahier', 'cahier', 'cahié'].forEach((q) => premier(q, 'interne:cahier'));
+// Le menu en paragraphes : la section « Coder » de « Je crée » (Blockly Games devient « Apprendre pas à pas »).
+['coder', 'codé', 'programmer', 'programé', 'scratch', 'scrach'].forEach((q) => premier(q, 'logiciel:scratch'));
+['coder', 'codé', 'programmer'].forEach((q) => { const cles = R.chercher(q, entrees).apps.map((e) => e.cle); ['site:blockly', 'logiciel:scratch'].forEach((k) => assert.ok(cles.includes(k), `« ${q} » propose ${nomDe(k)}`)); });
+['blockly', 'blocly', 'blockli', 'blockly games', 'apprendre pas à pas', 'aprendre pas a pas'].forEach((q) => premier(q, 'site:blockly'));
+// « Dessin » (Tux Paint) devient « Dessin libre » : le nouveau nom, Tux Paint et leurs fautes le trouvent.
+['dessin libre', 'desin libre', 'dessin libr', 'tux paint', 'tuxpaint'].forEach((q) => premier(q, 'logiciel:tuxpaint'));
+assert.ok(R.chercher('dessin', entrees).apps.some((e) => e.cle === 'logiciel:tuxpaint'), '« dessin » propose Dessin libre');
+// Les applis déplacées se trouvent toujours directement.
+['journal', 'mon journal'].forEach((q) => premier(q, 'interne:journal'));
+['école de l’ordi', 'ecole de lordi', 'souris'].forEach((q) => premier(q, 'interne:ecole'));
+// Toutes les applis du catalogue sont trouvées par leur nom exact, parmi les trois premières (Ma musique et Mes films
+// passent volontairement derrière Mélodies et Mon film, voir RECULS).
+RUBRIQUES.forEach((r) => r.tuiles.forEach((t) => { const r3 = R.chercher(t.nom, entrees); assert.ok(r3.trouve && r3.apps.slice(0, 3).some((e) => e.cle === t.type + ':' + t.ref), `« ${t.nom} » : ${r3.apps.slice(0, 3).map((e) => e.nom).join(', ')}`); }));
 
 // Faux positifs : rien de « trouvé », seulement « Tu cherchais peut-être ».
 ['youtube', 'caca', 'fortnite'].forEach((q) => { const r = R.chercher(q, entrees); assert.strictEqual(r.trouve, false, `« ${q} » ne trouve rien`); assert.strictEqual(r.titre, 'Tu cherchais peut-être :'); assert.ok(r.apps.length <= 4); });

@@ -322,8 +322,8 @@ function tuilesRubrique(r) {
     const jeux = jeuxChoisis().map((j) => ({ type: 'jeu', ref: j.id, nom: j.nom, sous: 'Choisi avec un adulte', icone: D.catalogue.ICONES.manette, couleur: '#5B3FD6' }));
     return [{ type: 'logiciel', ref: 'minecraft', nom: 'Minecraft', sous: 'Édition Java, en solo', icone: D.catalogue.ICONES.cube, couleur: 'var(--vert)' }].concat(jeux);
   }
-  // Les tuiles regroupées (Dessin, Peinture, Atelier de peinture dans « Dessiner » ; Mon livre dans « Mon cahier »)
-  // ne sont pas dans le menu : la recherche les trouve encore (tuilesRegroupees, bureau.js).
+  // Les tuiles regroupées (la porte « Dessiner », remplacée dans le menu par la section « Dessiner » ; Mon livre dans
+  // « Mon cahier ») ne sont pas dans le menu : la recherche les trouve encore (tuilesRegroupees, bureau.js).
   return r.tuiles.filter((t) => !t.regroupe && tuileOuverte(t));
 }
 const tuileOuverte = (t) => (!t.niveau || t.niveau <= niveau()) && !(t.type === 'logiciel' && (D.absents || []).includes(t.ref));
