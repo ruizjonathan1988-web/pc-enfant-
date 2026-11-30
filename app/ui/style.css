@@ -938,6 +938,8 @@ body.menu-flocon #site{visibility:hidden}
 .lisme-coin.lisme-rel{position:relative}
 .lisme-coin{padding-right:52px !important}
 .lisme-coin > .lisme-btn:not(.btn){position:absolute;top:8px;right:8px;margin:0}
+/* Bulles des visites : taille calculée au pixel près pour rester à l'écran ; le bouton se pose sur le coin, sans rien pousser. */
+.visite-bulle > .lisme-cible > .lisme-btn:not(.btn){position:absolute;top:10px;right:10px;margin:0}
 ::highlight(lisme-phrase){background-color:rgba(245,183,0,.22)}
 ::highlight(lisme-mot){background-color:#F5B700;color:#1E2A4A}
 .lisme-lecteur{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:var(--r-rond);max-width:min(820px,94vw);animation:flocon-arrivee var(--duree,.3s) var(--courbe,ease)}
