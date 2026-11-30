@@ -927,3 +927,35 @@ body.menu-flocon #site{visibility:hidden}
 .barre-outil .btn.imprimer{background:#AD4A30;color:#fff}
 .barre-outil-etat{font-weight:800;font-size:var(--t-s)}
 .barre-outil-etat.enregistre{color:#2F7A4F}.barre-outil-etat.modifie{color:#9A5B00}
+
+/* ===== Quadrillage (quadrillage.js) : 1 je choisis · 2 je règle · 3 j'imprime ===== */
+.qd-etapes{list-style:none;margin:0 0 var(--e-3);padding:0;display:flex;gap:var(--e-2);flex-wrap:wrap}
+.qd-etapes li{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:var(--r-rond);background:var(--surface);box-shadow:inset 0 0 0 1px var(--trait);font-weight:700;color:var(--encre-2,#5b6475)}
+.qd-etapes li span{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--trait);color:#fff;font-weight:800}
+.qd-etapes li.on{color:var(--accent)}.qd-etapes li.on span{background:var(--accent)}
+.qd-choix{max-height:360px}
+.qd-tuile-vide{display:flex !important;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fff !important;box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent);font-size:var(--t-s)}
+.qd-mini-grille{width:46%;aspect-ratio:3/4;background-image:linear-gradient(#9aa4b5 1px,transparent 1px),linear-gradient(90deg,#9aa4b5 1px,transparent 1px);background-size:25% 25%;border-right:1px solid #9aa4b5;border-bottom:1px solid #9aa4b5}
+.qd-grand{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,1fr);gap:var(--e-4);align-items:start}
+.qd-apercu canvas,.qd-reglages canvas{width:100%;height:auto;max-height:70vh;object-fit:contain;display:block;border-radius:var(--r-s);cursor:pointer;background:var(--surface-pleine)}
+.qd-reglages{display:flex;flex-direction:column;gap:var(--e-3)}
+.qd-bloc{display:flex;flex-direction:column;gap:var(--e-2)}
+.qd-bloc h3{margin:0;color:var(--accent)}
+.qd-choisi{flex-direction:row;align-items:center;flex-wrap:wrap}
+.qd-choisi .qd-nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.qd-note{margin:0;font-size:var(--t-s)}
+.qd-options{padding-top:var(--e-2);border-top:1px dashed var(--trait)}
+.qd-aide{margin-bottom:var(--e-3)}
+.qd-aide-tete{display:flex;align-items:center;justify-content:space-between;gap:var(--e-2)}.qd-aide-tete h3{margin:0}
+.qd-aide ol{margin:var(--e-2) 0 0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:var(--e-2)}
+.qd-aide li{background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-2) var(--e-3);display:flex;flex-direction:column;gap:2px;font-size:var(--t-s)}
+.qd-aide li b{color:var(--accent);font-size:var(--t-m)}
+.qd-zoom{align-items:center;text-align:center}
+.qd-zoom canvas{width:min(100%,460px);height:auto;max-height:44vh;object-fit:contain;display:block;margin:0 auto;border-radius:var(--r-s);background:var(--surface-pleine)}
+.qd-nomcase{font:800 30px Outfit,sans-serif;color:var(--accent);margin-bottom:var(--e-2)}
+.qd-camera{position:relative;width:min(100%,640px);aspect-ratio:4/3;background:#111;border-radius:var(--r-m);overflow:hidden}
+.qd-camera video{width:100%;height:100%;object-fit:cover}
+.qd-compte{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 120px Outfit,sans-serif;color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.5);pointer-events:none}
+.qd-compare{max-width:100%;max-height:56vh;border-radius:var(--r-m);box-shadow:var(--ombre-l)}
+@media (max-width:900px){.qd-grand,.qd-aide ol{grid-template-columns:1fr}}
+/* ===== fin Quadrillage ===== */
