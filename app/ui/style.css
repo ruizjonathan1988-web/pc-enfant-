@@ -927,3 +927,12 @@ body.menu-flocon #site{visibility:hidden}
 .barre-outil .btn.imprimer{background:#AD4A30;color:#fff}
 .barre-outil-etat{font-weight:800;font-size:var(--t-s)}
 .barre-outil-etat.enregistre{color:#2F7A4F}.barre-outil-etat.modifie{color:#9A5B00}
+/* ---------- Ma BD : barre commune, pistes « Je bloque », navigation entre planches ---------- */
+.section.bd .bd-nav{display:inline-flex;align-items:center;gap:6px}
+.section.bd .bd-nav .muet{font-size:var(--t-s);white-space:nowrap}
+.section.bd .bd-bloque{margin-bottom:var(--e-3)}
+.section.bd .bd-bloque ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+.section.bd .bd-titre-album label{display:flex;align-items:center;gap:var(--e-3);flex-wrap:wrap}
+.section.bd .bd-titre-album .champ{flex:1;min-width:200px}
+.section.bd .bd-perso-reglages{display:flex;flex-direction:column;gap:var(--e-2)}
+.section.bd .zone-planche{height:calc(100vh - 330px)}
