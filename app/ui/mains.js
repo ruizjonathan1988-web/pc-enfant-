@@ -8,7 +8,6 @@
 /* global S, D, F, A, SAISIES, esc, entete, toast, render, pluieDeFlocons */
 
 const MAINS = { flux: null, chrono: null, photo: null, decompte: false };
-const PALIERS_MAINS = [{ n: 1, nom: 'Petites mains', e: '✋' }, { n: 5, nom: 'Mains habiles', e: '🙌' }, { n: 15, nom: 'Mains de génie', e: '🧠' }, { n: 31, nom: 'Maître des défis', e: '🏆' }];
 const HUMEURS_MAINS = [{ id: 'facile', e: '😄', nom: 'Trop facile' }, { id: 'reussi', e: '💪', nom: 'Dur, mais réussi' }, { id: 'appris', e: '🤔', nom: 'Raté, mais j’ai appris' }];
 const DUREES = [{ id: 'tout', nom: 'Toutes les durées' }, { id: 'court', nom: 'Moins de 30 min', max: 29 }, { id: 'moyen', nom: '30 à 45 min', min: 30, max: 45 }, { id: 'long', nom: 'Plus long', min: 46 }];
 
@@ -32,7 +31,7 @@ function vueMains() {
   const cat = v.cat || 'tout'; const duree = v.duree || 'tout'; const ceQueJai = !!v.ceQueJai && placardRempli();
   const du = DUREES.find((x) => x.id === duree) || DUREES[0];
   const liste = defis().filter((d) => (cat === 'tout' || d.cat === cat) && (du.min === undefined || d.duree >= du.min) && (du.max === undefined || d.duree <= du.max) && (!ceQueJai || !manquants(d).length));
-  const n = nbReussis(); const palier = PALIERS_MAINS.filter((p) => n >= p.n).pop(); const suivant = PALIERS_MAINS.find((p) => n < p.n);
+  const n = nbReussis();
   return `<div class="section mains">${entete('Bricolage', '<span class="etiquette">loin de l’écran</span>')}
     <div class="panneau affiche-mains"><div class="grow"><h3>Pas de modèle à recopier ici !</h3><p class="muet" style="margin:4px 0 0">Un défi, du matériel et ton imagination. Ta création ne ressemblera à aucune autre, et c’est ça le but.</p>
       <div class="rang" style="margin-top:12px"><button class="btn" data-a="mainsSurprise">🎲 Un défi surprise</button><button class="btn doux" data-a="mainsPlacard">🧺 Ce que j’ai à la maison${placardRempli() ? ` (${Object.values(placard()).filter(Boolean).length})` : ''}</button></div></div>
@@ -173,12 +172,10 @@ Object.assign(A, {
     if (!S.vue.humeur) { toast('Dis-moi d’abord comment ça s’est passé.'); return; }
     let photo = '', chemin = '';
     if (MAINS.photo) { const r = await F.creationPhoto('Défi ' + d.titre, MAINS.photo.octets); if (r && r.ok) { photo = r.nom; chemin = r.chemin || ''; } }
-    const avant = nbReussis();
     S.profil.defisMains = S.profil.defisMains || {};
     (S.profil.defisMains[d.id] = S.profil.defisMains[d.id] || []).push({ le: new Date().toISOString(), mesure: String(S.vue.mesure || '').trim().slice(0, 12), ameliore: String(S.vue.ameliore || '').trim().slice(0, 120), humeur: S.vue.humeur, photo });
     await F.profil(S.profil);
     MAINS.photo = null; couperCamMains();
-    const palier = PALIERS_MAINS.find((p) => avant < p.n && nbReussis() >= p.n);
     S.vue = { ref: 'mains', id: d.id, depuis: S.vue.depuis, bravo: true }; render();
     const z = document.querySelector('.mains'); if (z) z.insertAdjacentHTML('afterbegin', `<div class="panneau bravo-mains"><h3>✋ C’est fait : ton défi « ${esc(d.titre)} » est noté.</h3><p style="margin:0">${photo ? 'Ta photo est rangée dans ta galerie. ' : ''}Regarde « Encore plus fort » pour aller plus loin.</p>${chemin && typeof libelleMontrer === 'function' ? `<div class="rang"><button class="btn doux petit" data-a="montrerFichier" data-chemin="${esc(chemin)}" data-titre="${esc('Défi ' + d.titre)}">${esc(libelleMontrer())}</button></div>` : ''}</div>`);
   },

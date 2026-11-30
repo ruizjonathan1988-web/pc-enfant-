@@ -300,27 +300,17 @@ function vueAccueil() {
 // ---------- BUREAU : voir bureau.js (bureau, barre des tâches, menu Flocon, Personnaliser) ----------
 function majPied() { const p = $('#pied'); if (p) p.innerHTML = piedHtml(); }
 
-// ---------- Badges : un logiciel ou un site utilisé des jours différents (pas le temps passé, pas les clics) ----------
-const PALIERS = [{ jours: 1, nom: 'Je découvre' }, { jours: 4, nom: 'Je me débrouille' }, { jours: 10, nom: 'Je maîtrise' }];
+// ---------- Jours d'usage : un logiciel ou un site ouvert des jours différents. Jamais montré à l'enfant (pas de badges) ;
+// sert seulement à ranger « Mes applications » dans le menu. Les 10 derniers jours suffisent. ----------
 const cleBadge = (t) => t.type + ':' + t.ref;
-function palier(t) {
-  return 0; // pas de paliers affichés à l'enfant (principe : pas de badges)
-  // eslint-disable-next-line no-unreachable
-  const b = (S.profil.badges || {})[cleBadge(t)]; const n = b ? b.jours.length : 0;
-  let p = 0; PALIERS.forEach((x, i) => { if (n >= x.jours) p = i + 1; });
-  return p;
-}
 function noterBadge(t) {
   if (t.type !== 'logiciel' && t.type !== 'site') return;
   const jour = new Date().toISOString().slice(0, 10);
   S.profil.badges = S.profil.badges || {};
   const b = S.profil.badges[cleBadge(t)] = S.profil.badges[cleBadge(t)] || { jours: [] };
   if (b.jours.includes(jour)) return;
-  const avant = palier(t);
-  b.jours = b.jours.concat([jour]).slice(-PALIERS[PALIERS.length - 1].jours);
-  const apres = palier(t);
+  b.jours = b.jours.concat([jour]).slice(-10);
   sauverProfil();
-  // Plus de « Nouveau badge » ni d'étoiles (principe de Flocon : pas de badges). Les jours restent notés pour le parent.
 }
 // « Nouveau » : les tuiles arrivées avec une mise à jour, tant qu'elle ne les a pas ouvertes.
 const NOUVEAUTES = ['interne:quadrillage', 'interne:revisions', 'interne:clavier', 'interne:animation', 'interne:mains', 'interne:histoires', 'interne:bd', 'interne:coloriages', 'interne:cubes', 'site:arcade', 'interne:ecole', 'interne:fiches', 'interne:ecrans'];
@@ -332,12 +322,6 @@ function tuilesConnues() {
   return S.profil.tuilesConnues;
 }
 function noterTuileVue(t) { const k = cleBadge(t); const l = tuilesConnues(); if (!l.includes(k)) { l.push(k); sauverProfil(); } }
-function vueBadges() {
-  const toutes = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles);
-  const vus = toutes.filter((t, i) => palier(t) && toutes.findIndex((x) => cleBadge(x) === cleBadge(t)) === i);
-  if (!vus.length) return '<div class="panneau"><h3>Mes badges</h3><span class="muet">Chaque logiciel ou site que tu utilises des jours différents te donne un badge : « Je découvre », puis « Je me débrouille » au bout de 4 jours, et « Je maîtrise » au bout de 10.</span></div>';
-  return `<div class="panneau"><h3>Mes badges</h3><div class="badges">${vus.map((t) => { const p = palier(t); const n = S.profil.badges[cleBadge(t)].jours.length; const suite = PALIERS[p]; return `<div class="badge"><span class="etoiles">${'★'.repeat(p)}${'☆'.repeat(PALIERS.length - p)}</span><b>${esc(t.nom)}</b><span>${esc(PALIERS[p - 1].nom)}</span><span class="muet">${suite ? `Encore ${suite.jours - n} jour${suite.jours - n > 1 ? 's' : ''} pour « ${esc(suite.nom)} »` : 'Badge complet'}</span></div>`; }).join('')}</div></div>`;
-}
 
 function tuilesRubrique(r) {
   if (r.id === 'jeux') {

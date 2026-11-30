@@ -6,7 +6,7 @@
    Ses choix (compagnon, fond, couleur, autocollants, taille et place des icônes, pense-bêtes) sont gardés
    dans son profil, sous S.profil.bureau, enregistré comme le reste par F.profil. */
 /* global S, D, F, A, SAISIES, $, esc, ic, render, niveau, prenom, resteMinutes, jetonsRestants, ouvrirVue, lancer, tuilesRubrique,
-   sauverProfil, dire, toast, palier, tuilesConnues, cleBadge, PALIERS, ENVIES, fermerSite, COMPAGNONS, aujourdhuiHtml, chargerAujourdhui,
+   sauverProfil, dire, toast, tuilesConnues, cleBadge, ENVIES, fermerSite, COMPAGNONS, aujourdhuiHtml, chargerAujourdhui,
    paletteHtml, vueMascotte, fenetresHtml, fenEtat, fenDeCle, fenMontrer, fenReduire, fenFermer, fenActive, fenTrouver, fairePlace, cleFen,
    infoCle, reouvrir, ouvrirExplorateur, fenExplo, toutReduire, apresRenduFenetres, signalerBureau, annonceHtml, tuilesRegroupees, entete, cleBadge */
 
@@ -615,8 +615,7 @@ function recentsMenuHtml() {
 function carteMenu(e, i, premier, taille) {
   const t = e.t; const grand = grandBureau();
   const interne = t.type === 'bureau' || t.type === 'cat';
-  const p = interne ? 0 : palier(t);
-  const badge = p ? `<span class="badge-tuile" title="${esc(PALIERS[p - 1].nom)}">${'★'.repeat(p)}</span>` : (!interne && !tuilesConnues().includes(cleBadge(t))) ? '<span class="badge-nouveau">Nouveau</span>' : '';
+  const badge = (!interne && !tuilesConnues().includes(cleBadge(t))) ? '<span class="badge-nouveau">Nouveau</span>' : '';
   return `<button class="app ${premier && i === 0 ? 'premier' : ''}" data-a="tuile" data-k="${esc(e.k)}" title="${esc(t.sous || '')}">${badge}${iconeTuile(t, taille || (grand ? 44 : 64))}<span class="n">${esc(t.nom)}</span></button>`;
 }
 // « Mes applications » : ses applis épinglées à la barre d'abord, puis celles qu'elle ouvre le plus souvent (le nombre de
