@@ -939,7 +939,7 @@ body.menu-flocon #site{visibility:hidden}
 .dessiner-choix.ferme{opacity:.55;cursor:default}
 /* « Tu veux garder ton travail ? » : au-dessus des fenêtres et de la barre. */
 .dialogue-garder{position:absolute;inset:0;z-index:90;display:grid;place-items:center;background:rgba(40,30,20,.28)}
-.dialogue-garder .carte{width:min(480px,92vw);padding:22px;border-radius:var(--r-xl);display:flex;flex-direction:column;gap:10px}
+.dialogue-garder .carte{width:min(600px,92vw);padding:22px;border-radius:var(--r-xl);display:flex;flex-direction:column;gap:10px}
 .dialogue-garder h3{margin:0;font-family:'Outfit';font-size:var(--t-l)}
 .dialogue-garder p{margin:0}
 .dialogue-garder .rang{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
