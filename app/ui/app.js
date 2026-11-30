@@ -469,24 +469,7 @@ function sauverTexte() {
   const { fichier, ...c } = x; sauverPlusTard(() => F.ecrireDoc('textes', fichier, c), 'textes:' + fichier);
 }
 
-function vueExposes() {
-  const v = S.vue; const liste = S.docs.exposes || [];
-  if (v.fichier) {
-    const x = liste.find((e) => e.fichier === v.fichier); if (!x) return entete('Exposé');
-    const i = v.etape || 0; const et = D.catalogue.EXPOSE_ETAPES[i]; x.etapes = x.etapes || []; const st = x.etapes[i] || {};
-    const outils = et.outils.map(([type, ref]) => { const nom = type === 'site' ? D.catalogue.SITES[ref].nom : type === 'interne' ? 'Minuteur' : ({ impress: 'Diaporama', mypaint: 'Dessin', krita: 'Peinture', writer: 'Affiche ou texte', audacity: 'M’enregistrer' })[ref] || ref; return `<button class="btn petit" data-a="outilExpose" data-type="${type}" data-ref="${ref}">${esc(nom)}</button>`; }).join('');
-    const fait = x.etapes.filter((e) => e && e.fait).length;
-    return `<div class="section">${entete('Mon exposé : ' + x.sujet, `<span class="etiquette">${fait} étape${fait > 1 ? 's' : ''} sur 6</span>`)}
-      <p class="muet" style="margin:0">${x.pourQuand ? 'Pour le ' + esc(x.pourQuand) : ''}</p>
-      <div class="etapes-expose">${D.catalogue.EXPOSE_ETAPES.map((e, k) => `<button class="${k === i ? 'on' : (x.etapes[k] && x.etapes[k].fait ? 'fait' : '')}" data-a="etapeExpose" data-i="${k}">${x.etapes[k] && x.etapes[k].fait ? '✓ ' : ''}${k + 1}<b>${esc(e.nom)}</b></button>`).join('')}</div>
-      <div class="panneau"><h3>${esc(et.titre)}</h3><p style="margin:0;line-height:1.5">${esc(et.consigne)}</p><div class="astuce"><b>Astuce</b><span>${esc(et.astuce)}</span></div>
-      <textarea class="champ" data-in="noteExpose" rows="7" placeholder="Écris ici…">${esc(st.notes || '')}</textarea>
-      <div class="rang">${outils}<button class="btn petit" style="background:var(--bleu)" data-a="documentWord">Mon document Word</button><button class="btn doux petit" data-a="dossierExposes">Mon dossier d’exposés</button><span style="flex:1"></span><button class="btn petit" style="background:${st.fait ? 'var(--vert)' : 'var(--encre)'}" data-a="etapeFaite">${st.fait ? '✓ Étape faite' : 'J’ai fini cette étape'}</button></div></div></div>`;
-  }
-  return `<div class="section">${entete('Mes exposés')}
-    <div class="panneau"><h3>Un nouvel exposé</h3><div class="rang"><input class="champ" style="flex:2" data-in="nouveauSujet" placeholder="Le sujet, par exemple : les loups" value="${esc(v.sujet || '')}"><input class="champ" style="flex:1" data-in="nouveauQuand" placeholder="Pour quand ?" value="${esc(v.quand || '')}"><button class="btn" data-a="creerExpose">Commencer</button></div></div>
-    <div class="liste">${liste.length ? liste.map((e) => `<button class="ligne" data-a="ouvrirExpose" data-f="${esc(e.fichier)}">${ic(D.catalogue.ICONES.diapo, '#1F5FA8', 22)}<span class="grow"><b>${esc(e.sujet)}</b> <span class="muet">${e.pourQuand ? '· pour le ' + esc(e.pourQuand) : ''}</span></span><span class="etiquette">${(e.etapes || []).filter((z) => z && z.fait).length} / 6</span></button>`).join('') : '<p class="muet">Pas encore d’exposé. Le premier commence ici !</p>'}</div></div>`;
-}
+// Mes exposés : vueExposes() et ses actions sont dans exposes.js.
 
 function vuePermis() {
   const n = niveau(); const P = D.catalogue.PERMIS; const suivant = P.find((x) => x.n === n + 1);
@@ -1014,23 +997,7 @@ const A = {
   conseilSuivant: () => { S.bulle = null; if (S.conseilDemande) S.conseil++; S.conseilDemande = true; $('#mascotte').innerHTML = vueMascotte(); },
   jaiFini: () => allerFin(false),
   // exposés
-  creerExpose: async () => {
-    const sujet = (S.vue.sujet || '').trim(); if (!sujet) return toast('Écris d’abord ton sujet.');
-    const f = sujet.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + Date.now().toString(36) + '.json';
-    const doc = { sujet, pourQuand: (S.vue.quand || '').trim(), cree: new Date().toISOString(), etapes: [] };
-    await F.ecrireDoc('exposes', f, doc);
-    S.docs.exposes = await F.listerDocs('exposes');
-    S.vue = { ref: 'exposes', fichier: f, etape: 0 }; render();
-  },
-  ouvrirExpose: (d) => { S.vue = { ref: 'exposes', fichier: d.f, etape: 0 }; const x = S.docs.exposes.find((e) => e.fichier === d.f); if (x && x.etapes) { const k = x.etapes.findIndex((e) => !e || !e.fait); S.vue.etape = k < 0 ? 5 : k; } render(); },
-  etapeExpose: (d) => { S.vue.etape = Number(d.i); render(); },
-  etapeFaite: async () => {
-    const x = S.docs.exposes.find((e) => e.fichier === S.vue.fichier); const i = S.vue.etape;
-    x.etapes[i] = Object.assign({}, x.etapes[i], { fait: !(x.etapes[i] && x.etapes[i].fait) });
-    const { fichier, ...contenu } = x; await F.ecrireDoc('exposes', fichier, contenu);
-    if (x.etapes[i].fait) { dire('Une étape de faite pour ton exposé.'); if (i < 5) S.vue.etape = i + 1; }
-    render();
-  },
+  // creerExpose, ouvrirExpose, etapeExpose, etapeFaite, documentWord : dans exposes.js.
   outilExpose: (d) => { if (d.type === 'site') lancer({ type: 'site', ref: d.ref }); else if (d.type === 'interne') ouvrirVue(d.ref); else lancer({ type: 'logiciel', ref: d.ref, nom: d.nom || ({ writer: 'Writer', impress: 'Impress', krita: 'Krita', audacity: 'Audacity', stopmotion: 'Stop Motion Studio' })[d.ref] || d.ref }); },
   dossierExposes: () => F.ouvrirDossier('exposes'),
   // carnets
@@ -1156,7 +1123,6 @@ const A = {
   evType: (d) => { S.vue.type = d.t; render(); },
   ajouterEv: async () => { const t = (S.vue.titre || '').trim(); if (!t || !S.vue.date) return toast('Écris ce qui se passe et choisis la date.'); S.docs.agenda.evenements.push({ id: 'e' + Date.now().toString(36), date: S.vue.date, titre: t, type: S.vue.type || 'Autre' }); S.vue.titre = ''; await ecrireCarnet('agenda', 'agenda.json'); render(); },
   supprimerEv: async (d) => { S.docs.agenda.evenements = S.docs.agenda.evenements.filter((e) => e.id !== d.id); await ecrireCarnet('agenda', 'agenda.json'); render(); },
-  documentWord: async () => { const r2 = await F.documentExpose(S.vue.fichier); toast(!(r2 && r2.ok) ? 'Le document n’a pas pu être créé.' : r2.garde ? 'Ton document a été retouché dans Writer : je l’ouvre tel quel, sans l’écraser.' : 'Ton document s’ouvre dans Writer, avec tes dernières notes. Il est rangé dans « Mes exposés ».', 6000); },
   imprimerOeuvre: async (d) => { const o = S.docs.creations[Number(d.i)]; const r2 = await F.imprimer(o.chemin); toast(r2 && r2.ok ? 'La fenêtre d’impression s’ouvre.' : 'Impossible d’imprimer ce fichier.'); },
   pJeu: (d) => { const j = S.voile.jeux; const k = j.findIndex((x) => x.id === d.id); if (k >= 0) j.splice(k, 1); else j.push({ id: d.id, nom: d.nom }); render(); },
   pEnregistrer: async () => {
@@ -1186,11 +1152,9 @@ const SAISIES = {
   nomCompa: (v) => { S.profil.compagnon.nom = v; majBouton(!!v.trim()); },
   nomCompaStyle: (v) => { S.profil.compagnon.nom = v; sauverPlusTard(sauverProfil, 'profil'); },
   libre: (v) => { S.accueil.libre = v; majBouton(!!(S.accueil.intention || v.trim())); },
-  nouveauSujet: (v) => { S.vue.sujet = v; }, nouveauQuand: (v) => { S.vue.quand = v; },
   nouveauTexte: (v) => { S.vue.titre = v; },
   texteTitre: (v) => { const x = S.docs.textes.find((e) => e.fichier === S.vue.fichier); x.titre = v; sauverTexte(); },
   texteCorps: (v) => { const x = S.docs.textes.find((e) => e.fichier === S.vue.fichier); x.texte = v; sauverTexte(); const n = String(v).trim().split(/\s+/).filter(Boolean).length; const et = document.querySelector('.cahier .entete .etiquette'); if (et) et.textContent = n + ' mot' + (n > 1 ? 's' : ''); },
-  noteExpose: (v) => { const x = S.docs.exposes.find((e) => e.fichier === S.vue.fichier); const i = S.vue.etape; x.etapes[i] = Object.assign({}, x.etapes[i], { notes: v }); sauverPlusTard(() => { const { fichier, ...c } = x; return F.ecrireDoc('exposes', fichier, c); }, 'exposes:' + x.fichier); },
   nouvelleQuestion: (v) => { S.vue.q = v; },
   reponse: (v, el) => { S.docs.pourquoi.questions[Number(el.dataset.i)].r = v; sauverPlusTard(() => ecrireCarnet('pourquoi', 'grand-pourquoi.json'), 'pourquoi'); },
   livreTitre: (v) => { S.vue.n = Object.assign({}, S.vue.n, { titre: v }); }, livreAuteur: (v) => { S.vue.n = Object.assign({}, S.vue.n, { auteur: v }); }, livreAvis: (v) => { S.vue.n = Object.assign({}, S.vue.n, { avis: v }); },
