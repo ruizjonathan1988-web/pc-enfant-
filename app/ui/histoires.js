@@ -183,7 +183,7 @@ function vueJouerHistoire(h) {
   const v = S.vue; const p = pageDe(h, v.lecture || h.debut) || pageDe(h, h.debut);
   const trouvees = new Set(v.finsTrouvees || []); const total = h.pages.filter((x) => x.fin).length;
   const sac = v.sac || []; const objets = histObjets(h);
-  return `<div class="section histoires">${histBarre('▶ ' + (h.titre || 'Mon histoire'), { bloque: '', extra: `<span class="etiquette">${trouvees.size} fin${trouvees.size > 1 ? 's' : ''} trouvée${trouvees.size > 1 ? 's' : ''} sur ${total}</span><button class="btn doux petit" data-a="hRecommencer">↺ Recommencer</button><button class="btn petit" data-a="hEcrire">✏️ Retour à l’écriture</button>` })}
+  return `<div class="section histoires">${histBarre('▶ ' + (h.titre || 'Mon histoire'), { bloque: '', extra: `<button class="btn doux petit" data-a="hRecommencer">↺ Recommencer</button><button class="btn petit" data-a="hEcrire">✏️ Retour à l’écriture</button>` })}
     <div class="livre-jeu">
       ${sac.length ? `<div class="sac-jeu">🎒 Mon sac : ${sac.map((n) => `<span class="etiquette">${esc(histNomObjet(objets, n))}</span>`).join('')}</div>` : ''}
       ${p.image ? `<img class="h-image-jeu" src="${esc(histUrl(p.image))}" alt="">` : ''}

@@ -1277,14 +1277,15 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(n >= 4, 'plusieurs étapes (' + n + ')');
     await retour(); await retour();
   });
-  await etape('Badges : un site utilisé donne « Je découvre »', async () => {
+  await etape('Pas de badges : un site utilisé est noté (pour le parent), sans étoile ni badge pour l’enfant', async () => {
     const p = lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json'));
     assert.ok(p.badges && p.badges['site:vikidia'] && p.badges['site:vikidia'].jours.length === 1, 'jour noté pour Vikidia');
     await rubrique('Je découvre');
-    await page.waitForSelector('[data-a="tuile"]:has-text("Vikidia") .badge-tuile');
+    await page.waitForSelector('[data-a="tuile"]:has-text("Vikidia")');
+    assert.strictEqual(await page.locator('[data-a="tuile"]:has-text("Vikidia") .badge-tuile').count(), 0, 'pas d’étoile sur la tuile');
     await rubrique('Mes outils'); await tuile('Mon permis');
-    await page.waitForSelector('.badge:has-text("Vikidia"):has-text("Je découvre")');
-    await page.waitForSelector('text=Encore 3 jours pour « Je me débrouille »');
+    await page.waitForSelector('text=Mon permis');
+    assert.strictEqual(await page.locator('text=Mes badges').count(), 0, 'pas de « Mes badges » dans le permis');
     await retour();
   });
   await etape('Mes fiches : une leçon, un quiz corrigé, le score gardé', async () => {
@@ -1333,7 +1334,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.strictEqual(lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json')).flocons, 1, 'un flocon');
     await retour();
   });
-  await etape('Écrans malins : six leçons réussies, le badge', async () => {
+  await etape('Internet sans piège : six leçons réussies, sans badge', async () => {
     const { ECRANS } = require('../../app/lib/fiches');
     await rubrique('Mes outils'); await tuile('Internet sans piège');
     for (const x of ECRANS) {
@@ -1342,7 +1343,8 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
       await page.waitForSelector(`text=${x.questions.length} sur ${x.questions.length}`);
       await retour();
     }
-    await page.waitForSelector('text=Badge « Écrans malins »');
+    await page.waitForSelector('text=Les six leçons sont faites');
+    assert.strictEqual(await page.locator('text=Badge').count(), 0, 'aucun badge affiché');
     await pause(800);
     assert.ok(lire(path.join(os.homedir(), 'AppData', 'Roaming', 'Flocon', 'profil.json')).badgeEcrans, 'badge enregistré');
     await retour();

@@ -282,6 +282,8 @@ function majPied() { const p = $('#pied'); if (p) p.innerHTML = piedHtml(); }
 const PALIERS = [{ jours: 1, nom: 'Je découvre' }, { jours: 4, nom: 'Je me débrouille' }, { jours: 10, nom: 'Je maîtrise' }];
 const cleBadge = (t) => t.type + ':' + t.ref;
 function palier(t) {
+  return 0; // pas de paliers affichés à l'enfant (principe : pas de badges)
+  // eslint-disable-next-line no-unreachable
   const b = (S.profil.badges || {})[cleBadge(t)]; const n = b ? b.jours.length : 0;
   let p = 0; PALIERS.forEach((x, i) => { if (n >= x.jours) p = i + 1; });
   return p;
@@ -296,7 +298,7 @@ function noterBadge(t) {
   b.jours = b.jours.concat([jour]).slice(-PALIERS[PALIERS.length - 1].jours);
   const apres = palier(t);
   sauverProfil();
-  if (apres > avant) toast(`Nouveau badge : « ${PALIERS[apres - 1].nom} » en ${t.nom} ${'★'.repeat(apres)}`, 6000);
+  // Plus de « Nouveau badge » ni d'étoiles (principe de Flocon : pas de badges). Les jours restent notés pour le parent.
 }
 // « Nouveau » : les tuiles arrivées avec une mise à jour, tant qu'elle ne les a pas ouvertes.
 const NOUVEAUTES = ['interne:quadrillage', 'interne:revisions', 'interne:clavier', 'interne:animation', 'interne:mains', 'interne:histoires', 'interne:bd', 'interne:coloriages', 'interne:cubes', 'site:arcade', 'interne:ecole', 'interne:fiches', 'interne:ecrans'];
@@ -457,8 +459,8 @@ function vueEcrans() {
   if (v.id) return vueQuiz(lecon(L, v.id), 'Internet sans piège');
   const faites = L.filter((x) => scoreDe(x.id) === x.questions.length).length;
   return `<div class="section">${entete('Internet sans piège', `<span class="etiquette">${faites} sur ${L.length}</span>`)}
-    <p class="muet" style="margin:0">Six petites leçons pour bien utiliser Internet et les écrans. Réussis-les toutes pour gagner le badge « Écrans malins ».</p>
-    ${faites === L.length ? '<div class="badge"><span class="etoiles">★★★</span><b>Badge « Écrans malins »</b><span class="muet">Tu sais protéger tes infos, repérer les pièges et t’arrêter.</span></div>' : ''}
+    <p class="muet" style="margin:0">Six petites leçons pour bien utiliser Internet et les écrans. À la fin, tu sais protéger tes infos et repérer les pièges.</p>
+    ${faites === L.length ? '<div class="panneau"><b>Les six leçons sont faites.</b> <span class="muet">Tu sais protéger tes infos, repérer les pièges et t’arrêter. Tu peux les relire quand tu veux.</span></div>' : ''}
     <div class="liste">${L.map((x) => { const s = scoreDe(x.id); return `<button class="ligne" data-a="ouvrirFiche" data-id="${x.id}"><span class="grow"><b>${esc(x.titre)}</b></span><span class="etoiles-ligne">${s === undefined ? '' : '★'.repeat(s) + '☆'.repeat(x.questions.length - s)}</span></button>`; }).join('')}</div></div>`;
 }
 
@@ -512,7 +514,7 @@ function vuePermis() {
   } else missions = '<div class="panneau"><b>Tu as ton permis complet.</b><span class="muet">Tu sais te servir d’un ordinateur, et t’arrêter quand tu as fini.</span></div>';
   const ne = typeof nbEcole === 'function' ? nbEcole() : 0; const te = typeof ECOLE !== 'undefined' ? ECOLE.length : 10;
   const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits.' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
-  return `<div class="section">${entete('Mon permis')}${n === 1 || ne < te ? ecole : ''}<div class="liste">${niveaux}</div>${missions}${n > 1 && ne === te ? ecole : ''}${vueBadges()}</div>`;
+  return `<div class="section">${entete('Mon permis')}${n === 1 || ne < te ? ecole : ''}<div class="liste">${niveaux}</div>${missions}${n > 1 && ne === te ? ecole : ''}</div>`; // « Mes badges » retiré : pas de badges dans Flocon
 }
 
 function seancesDeLaSemaine(sem) {
@@ -1088,7 +1090,7 @@ const A = {
       S.profil.quiz[x.id] = { meilleur: Math.max(p.meilleur || 0, bons), le: new Date().toISOString() };
       const L = D.catalogue.ECRANS;
       if (bons === x.questions.length) dire(`Sans faute : les ${x.questions.length} réponses sont justes.`);
-      if (S.vue.ref === 'ecrans' && L.every((y) => scoreDe(y.id) === y.questions.length) && !S.profil.badgeEcrans) { S.profil.badgeEcrans = new Date().toISOString(); toast('Nouveau badge : « Écrans malins » ★★★', 6000); }
+      if (S.vue.ref === 'ecrans' && L.every((y) => scoreDe(y.id) === y.questions.length) && !S.profil.badgeEcrans) { S.profil.badgeEcrans = new Date().toISOString(); toast('Les six leçons sont faites : tu peux les relire quand tu veux.', 6000); }
       sauverProfil();
     }
     render();
