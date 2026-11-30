@@ -18,6 +18,7 @@
 ## Reste à faire
 - Vérifier sur un vrai Windows avec Hortense/Paul/Julie : le son, le surlignage du mot (événements boundary de SAPI),
   la vitesse « Lent », la coupure entre les phrases (un énoncé par phrase).
-- Le Testeur Windows n'a pas encore tourné avec cette branche (l'étape robot n'a été vérifiée que pour la syntaxe).
+- Testeur Windows au vert (commit 6ac83ee). Mais sa machine n'a que des voix anglaises (David, Mark, Zira) :
+  il vérifie le message pour l'adulte, pas la lecture réelle en français.
 - Dans les outils (bd, histoires, quadrillage, exposés…) : ajouter `lisme: true` à leur barreOutil() et `data-lisme`
   sur leurs textes, quand les autres agents auront fini (aucun outil n'utilise encore barreOutil()).
