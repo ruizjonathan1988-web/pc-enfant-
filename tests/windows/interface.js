@@ -914,7 +914,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     const q = await page.evaluate(() => planche().cases[S.vue.casesel].persos[0]);
     assert.ok(q.l === Math.min(150, l0 + 4) && q.l > l0 && q.flip === true, 'personnage agrandi et retourné (' + l0 + ' → ' + q.l + ')');
     await clic('[data-a="bdPersoTailleFixe"][data-k="p"]');
-    assert.ok(await page.evaluate(() => planche().cases[S.vue.casesel].persos[0].t === 'p'), 'taille « Petit » choisie');
+    await page.waitForFunction(() => planche().cases[S.vue.casesel].persos[0].t === 'p', null, { timeout: 10000 }); // taille « Petit » choisie
     await clic('[data-a="bdFeuille"]'); await clic('[data-a="bdFeuilleChoix"] >> nth=0'); await clic('[data-a="bdFeuilleMode"][data-k="quadrillage"]');
     await clic('[data-a="bdFeuilleImprimer"]'); await pause(3500);
     assert.ok(creationsAvec(/^Mes personnages à reproduire\.pdf$/).length, 'feuille au quadrillage');
