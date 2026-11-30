@@ -1179,9 +1179,13 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(await page.locator('text=Colorie Lila').count(), 'le coloriage porte le nom du personnage');
     await retour();
   });
-  await etape('Dessiner au quadrillage : modèle quadrillé, une case à la fois, impression, photo à côté du modèle', async () => {
+  await etape('Dessiner au quadrillage : grille vide, modèle quadrillé, une case à la fois, impression, photo à côté du modèle', async () => {
     await rubrique('Je crée'); await tuile('Au quadrillage');
     await page.waitForSelector('#qd-accueil [data-a="qdSource"]');
+    await clic('[data-a="qdBloque"]'); await page.waitForSelector('#qd-aide'); await clic('[data-a="qdBloque"]');
+    await clic('[data-a="qdGrilleVide"]'); await page.waitForSelector('#qd-apercu'); await clic('[data-a="qdImprimer"][data-q="grille"]'); await pause(3000);
+    assert.ok(creationsAvec(/^Grille vide .*\.pdf$/).length, 'grille vide en PDF');
+    await clic('[data-a="qdAutre"]'); await page.waitForSelector('#qd-accueil [data-a="qdSource"]');
     await clic('[data-a="qdSource"][data-s="decors"]'); await clic('[data-a="qdChoisir"] >> nth=0'); await page.waitForSelector('#qd-apercu');
     await clic('[data-a="qdNiveau"][data-n="facile"]');
     assert.strictEqual(await page.evaluate(() => Math.max(qdDims().cols, qdDims().rows)), 4, '4 cases sur le grand côté');

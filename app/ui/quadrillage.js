@@ -57,10 +57,10 @@ const QD_NIVEAUX = [['facile', 'Facile', 4], ['moyen', 'Moyen', 6], ['difficile'
 // Tailles d'arrivée : la feuille entière (A4), ou une case de ses planches de BD (A4, marges 12 mm, espaces 6 mm).
 // 6 cases : 2 × 3 → 90 × 87 mm ; 4 cases : 2 × 2 → 90 × 133,5 mm ; 1 grande case : 186 × 273 mm. On garde 2 mm pour le trait de la case.
 const QD_TAILLES = {
-  feuille: { nom: 'Une feuille A4', L: 186, H: 245 },
-  petit: { nom: 'Une petite case de BD', L: 88, H: 85 },
-  moyen: { nom: 'Une moyenne case de BD', L: 88, H: 131.5 },
-  grand: { nom: 'La grande case de BD', L: 184, H: 271 }
+  feuille: { nom: 'Feuille A4', L: 186, H: 245 },
+  petit: { nom: 'Petite case de BD', L: 88, H: 85 },
+  moyen: { nom: 'Moyenne case de BD', L: 88, H: 131.5 },
+  grand: { nom: 'Grande case de BD', L: 184, H: 271 }
 };
 // « Je bloque » : des pistes, pas des réponses.
 const QD_PISTES = [
@@ -130,7 +130,7 @@ function vueQdAccueil() {
   const s = QD.sources; const onglet = S.vue.qdSource || 'creations';
   const groupes = s ? [['creations', 'Mes dessins', s.creations], ['photos', 'Mes photos', s.photos], ['decors', 'Les décors de Flocon', s.decors], ['personnages', 'Les personnages de Flocon', s.personnages]].filter((g) => g[0] !== 'personnages' || g[2].length) : [];
   const liste = (groupes.find((g) => g[0] === onglet) || groupes[0] || [null, '', []])[2];
-  const vide = '<button class="qd-tuile-vide" data-a="qdGrilleVide" title="Une grille vide, sans modèle"><span class="qd-mini-grille"></span><b>Grille vide</b></button>';
+  const vide = '<button class="qd-tuile-vide" data-a="qdGrilleVide" title="Une grille vide, sans modèle"><i class="qd-mini-grille"></i><b>Grille vide</b></button>';
   return `<div class="section qd" id="qd-accueil">${qdBarre(false)}${qdEtapes(['1'])}
     <div class="panneau"><h3>1. Choisis ton modèle</h3>
       <p class="muet" style="margin:0 0 var(--e-2)">Flocon pose une grille dessus. Tu reproduis le modèle case par case, sur papier, avec ton crayon. La grille vide sert à dessiner d’après un livre ou un objet posé devant toi.</p>
@@ -152,12 +152,11 @@ function vueQdReglages() {
       <div class="qd-reglages">
         <div class="panneau qd-bloc qd-choisi"><h3>1. ${vide ? 'Une grille vide' : 'Mon modèle'}</h3>${vide ? '' : `<span class="qd-nom">${esc((QD.modeleNom || '').replace(/\.[a-z0-9]+$/i, ''))}</span>`}<button class="btn doux petit" data-a="qdAutre">Changer</button></div>
         <div class="panneau qd-bloc"><h3>2. Règle</h3>
-          <b>Combien de cases sur le grand côté ?</b>
+          <b>Combien de cases sur le grand côté ? <span class="muet qd-note">(moins de cases = plus facile)</span></b>
           <div class="rang wrap">${QD_NIVEAUX.map(([k, nom, n]) => `<button class="puce ${(v.niveau || 'moyen') === k ? 'on' : ''}" data-a="qdNiveau" data-n="${k}">${nom} · ${n}</button>`).join('')}</div>
-          <p class="muet qd-note">Moins de cases, ce sont des cases plus grandes : plus facile.</p>
           <b>Où vas-tu dessiner ?</b>
           <div class="rang wrap">${Object.entries(QD_TAILLES).map(([k, x]) => `<button class="puce ${(v.taille || 'feuille') === k ? 'on' : ''}" data-a="qdTaille" data-t="${k}">${esc(x.nom)}</button>`).join('')}</div>
-          ${vide ? '' : `<button class="puce ${v.nb ? 'on' : ''}" data-a="qdNb">Modèle en noir et blanc (les contours ressortent)</button>`}
+          ${vide ? '' : `<button class="puce qd-puce-nb ${v.nb ? 'on' : ''}" data-a="qdNb">Modèle en noir et blanc (les contours ressortent)</button>`}
         </div>
         <div class="panneau qd-bloc"><h3>3. Imprime</h3>
           <div class="rang wrap">${imprimer}</div>
@@ -196,8 +195,9 @@ function vueQdComparaison() {
 function qdDessinerGrille(x, W, H, cols, rows, surligne, couleur) {
   const cw = W / cols, ch = H / rows;
   x.strokeStyle = couleur || 'rgba(20,40,120,.75)'; x.lineWidth = Math.max(1, W / 600);
-  for (let c = 0; c <= cols; c++) { x.beginPath(); x.moveTo(c * cw, 0); x.lineTo(c * cw, H); x.stroke(); }
-  for (let r = 0; r <= rows; r++) { x.beginPath(); x.moveTo(0, r * ch); x.lineTo(W, r * ch); x.stroke(); }
+  const e = x.lineWidth / 2; const bx = (v) => Math.min(Math.max(v, e), W - e), by = (v) => Math.min(Math.max(v, e), H - e); // les bords restent entiers
+  for (let c = 0; c <= cols; c++) { x.beginPath(); x.moveTo(bx(c * cw), 0); x.lineTo(bx(c * cw), H); x.stroke(); }
+  for (let r = 0; r <= rows; r++) { x.beginPath(); x.moveTo(0, by(r * ch)); x.lineTo(W, by(r * ch)); x.stroke(); }
   if (surligne !== undefined) { x.strokeStyle = '#E0457B'; x.lineWidth = Math.max(3, W / 150); x.strokeRect((surligne % cols) * cw, Math.floor(surligne / cols) * ch, cw, ch); }
 }
 // L'aperçu : le modèle quadrillé, ou la grille vide seule ; repères A, B, C… en haut et 1, 2, 3… à gauche.
@@ -260,8 +260,10 @@ function qdDocument(pages) {
     .page+.page{break-before:page}h1{font-size:13pt;margin:0;line-height:1.2}.pied{font-size:10pt;color:#666;margin-top:auto}</style></head><body>${pages.join('')}</body></html>`;
 }
 // quoi : 'tout' (le modèle puis la grille), 'modele' ou 'grille'. Une grille vide n'a que la grille.
+// Le cadre ajusté à la grille (pas de blanc autour) : le modèle et la grille A4 ont exactement la même taille de case.
+function qdCadreSerre(cols, rows, L, H) { const g = qdGeometrie({ colonnes: cols, lignes: rows, largeurMm: L, hauteurMm: H }); return { L: g.gw + QD_MARGE + 0.5, H: g.gh + QD_MARGE + 0.5 }; }
 async function qdImprimer(quoi) {
-  const { cols, rows } = qdDims(); const t = qdTaille(); const pages = [];
+  const { cols, rows } = qdDims(); const t = qdCadreSerre(cols, rows, qdTaille().L, qdTaille().H); const pages = [];
   const grille = qdGrilleVideHtml({ colonnes: cols, lignes: rows, largeurMm: t.L, hauteurMm: t.H });
   const piedGrille = 'Traits légers : gomme-les quand ton dessin est fini. Dessiné par : ______________________';
   let nom;
@@ -270,7 +272,7 @@ async function qdImprimer(quoi) {
     nom = `Grille vide ${cols} x ${rows} cases`;
   } else {
     const titre = (QD.modeleNom || 'Mon modèle').replace(/\.[a-z0-9]+$/i, '');
-    const F4 = QD_TAILLES.feuille; // le modèle est toujours imprimé en grand, pour bien le voir
+    const F4 = qdCadreSerre(cols, rows, QD_TAILLES.feuille.L, QD_TAILLES.feuille.H); // le modèle est toujours imprimé en grand, pour bien le voir
     if (quoi !== 'grille') pages.push(qdPage(`Mon modèle : ${titre} · ${cols} × ${rows} cases`, qdModeleHtml(qdModeleTraite().toDataURL('image/jpeg', 0.92), { colonnes: cols, lignes: rows, largeurMm: F4.L, hauteurMm: F4.H }), F4.H, 'Reproduis case par case sur la grille vide. Commence par une case facile.'));
     if (quoi !== 'modele') pages.push(qdPage(`Ma grille · ${cols} × ${rows} cases`, grille, t.H, piedGrille));
     nom = 'Quadrillage ' + titre + (quoi === 'modele' ? ' (modèle)' : quoi === 'grille' ? ' (grille)' : '');
