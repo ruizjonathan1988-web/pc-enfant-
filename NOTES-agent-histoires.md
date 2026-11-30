@@ -8,7 +8,13 @@ Fait :
 - Livret : « Si tu choisis « X », va à la page N ».
 - 🏆 remplacé par 🌟 (pas de trophée).
 
+Vérifié (banc Linux, Xvfb) :
+- Les deux étapes « Histoire à choix » de tests/windows/interface.js passent sans modification.
+- Parcours complet : créer, choix, nouvelle page, fins, annuler/rétablir, ajouter/effacer une page, jouer, revenir, imprimer, liste. Aucune erreur de page.
+- PDF (pypdfium2) : couverture, règle, pages numérotées « Si tu choisis « X », va à la page N ».
+- Tests unitaires tests/*.test.js : verts.
+
 Reste à faire :
-- Passer le banc d'interface (captures) et les étapes « Histoire à choix » de tests/windows/interface.js.
-- Vérifier le PDF avec pypdfium2.
+- Testeur Windows (vrai Windows) non lancé.
 - La poussée (git push) a été refusée par le système de permissions : à faire par Jon ou le coordinateur.
+- Idée non faite : renommer une histoire après sa création.

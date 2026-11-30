@@ -194,7 +194,7 @@ function vueJouerHistoire(h) {
     </div></div>`;
 }
 
-// Livret : pages mélangées et numérotées, « si tu choisis… va au 12 ».
+// Livret : pages mélangées et numérotées, « si tu choisis… va à la page 12 ».
 function livretHistoire(h) {
   const autres = h.pages.filter((p) => p.id !== h.debut); const r = []; for (const p of autres) r.splice(Math.floor(Math.random() * (r.length + 1)), 0, p);
   const ordre = [pageDe(h, h.debut)].concat(r); const num = {}; ordre.forEach((p, i) => { num[p.id] = i + 1; });
@@ -202,7 +202,7 @@ function livretHistoire(h) {
   const pages = ordre.map((p) => `<section class="pg"><div class="n">${num[p.id]}</div>${p.image ? `<img class="ill" src="${esc(histUrl(p.image))}">` : ''}${String(p.texte || '').split(/\n+/).map((x) => `<p>${esc(x)}</p>`).join('')}
     ${p.objet && p.objet.nom && !p.fin ? `<div class="obj">🎒 Tu trouves ${esc(histNomObjet(objets, p.objet.nom))} ! Coche-le dans « Mon sac », à la page 1.</div>` : ''}
     ${num[p.id] === 1 && noms.length ? `<div class="sac"><b>🎒 Mon sac</b>${noms.map((n) => `<span>☐ ${esc(histNomObjet(objets, n))}</span>`).join('')}</div>` : ''}
-    ${p.fin ? `<div class="fin">${FINS[p.fin].e} ${esc(FINS[p.fin].nom)}</div>` : `<ul>${p.choix.filter((c) => c.vers).map((c) => `<li>${c.requis ? `<i>Si tu as ${esc(histNomObjet(objets, c.requis))}</i> et si` : 'Si'} tu choisis « ${esc(c.texte || '…')} »  : <b>va à la page ${num[c.vers]}</b></li>`).join('')}</ul>`}</section>`).join('');
+    ${p.fin ? `<div class="fin">${FINS[p.fin].e} ${esc(FINS[p.fin].nom)}</div>` : `<ul>${p.choix.filter((c) => c.vers).map((c) => `<li>${c.requis ? `<i>Si tu as ${esc(histNomObjet(objets, c.requis))}</i> et si` : 'Si'} tu choisis « ${esc(c.texte || '…')} », <b>va à la page ${num[c.vers]}</b></li>`).join('')}</ul>`}</section>`).join('');
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>
     @page{size:A5;margin:0} body{margin:0;font-family:Georgia,'Times New Roman',serif;color:#222}
     .couv{height:210mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#2A1B5C;color:#fff;page-break-after:always}
