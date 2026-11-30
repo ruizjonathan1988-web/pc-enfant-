@@ -469,7 +469,11 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await retour();
   });
   await etape('Logiciel absent : premiers pas puis message clair', async () => {
-    await rubrique('Je crée'); await tuile('Dessin');
+    // « Dessiner » regroupe Dessin (Tux Paint), Peinture et Atelier de peinture : on choisit Dessin dedans.
+    await rubrique('Je crée'); await tuile('Dessiner');
+    await page.waitForSelector('.dessiner [data-a="dessinerChoix"][data-ref="tuxpaint"]');
+    if (await page.evaluate(() => niveau()) < 3) assert.ok(await page.locator('.dessiner [data-a="dessinerChoix"][data-ref="krita"][disabled]').count(), 'l’Atelier de peinture attend le niveau 3');
+    await clic('.dessiner [data-a="dessinerChoix"][data-ref="tuxpaint"]');
     await page.waitForSelector('text=Premiers pas avec');
     await clic('[data-a="pasOuvrir"]');
     await page.waitForSelector('text=pas encore installé');
@@ -756,7 +760,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   });
   // ---------- Mes mains ----------
   await etape('Mes mains : ce que j’ai à la maison filtre les défis', async () => {
-    await rubrique('Je crée'); await tuile('Mes mains');
+    await rubrique('Je crée'); await tuile('Bricolage'); // anciennement « Mes mains »
     assert.ok(await page.locator('.carte-defi').count() >= 30, 'au moins 30 défis');
     await clic('[data-a="mainsPlacard"]');
     for (const id of ['papier', 'scotch', 'regle', 'spaghettis', 'chamallows', 'ficelle', 'ciseaux']) await clic(`[data-a="mainsPlacardCocher"][data-id="${id}"]`);
@@ -1180,7 +1184,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await retour();
   });
   await etape('Dessiner au quadrillage : grille vide, modèle quadrillé, une case à la fois, impression, photo à côté du modèle', async () => {
-    await rubrique('Je crée'); await tuile('Au quadrillage');
+    await rubrique('Je crée'); await tuile('Dessin au quadrillage');
     await page.waitForSelector('#qd-accueil [data-a="qdSource"]');
     await clic('[data-a="qdBloque"]'); await page.waitForSelector('#qd-aide'); await clic('[data-a="qdBloque"]');
     await clic('[data-a="qdGrilleVide"]'); await page.waitForSelector('#qd-apercu'); await clic('[data-a="qdImprimer"][data-q="grille"]'); await pause(3000);
@@ -1270,7 +1274,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
   });
   await etape('Écrans malins : six leçons réussies, le badge', async () => {
     const { ECRANS } = require('../../app/lib/fiches');
-    await rubrique('Mes outils'); await tuile('Écrans malins');
+    await rubrique('Mes outils'); await tuile('Internet sans piège');
     for (const x of ECRANS) {
       await clic(`[data-a="ouvrirFiche"][data-id="${x.id}"]`); await clic('[data-a="quizCommencer"]');
       for (const q of x.questions) { await clic(`[data-a="quizRepondre"][data-i="${q.bonne}"]`); await clic('[data-a="quizSuivant"]'); }

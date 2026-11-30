@@ -19,7 +19,21 @@
    film rallume sa caméra tout seul en revenant (il le fait à chaque affichage) ; les autres outils la laissent
    éteinte jusqu'à ce qu'elle reclique sur « Photo ».
    L'explorateur (« Mes dessins », explorateur.js) et le site web (#site, une webview qui ne doit jamais être
-   recréée) sont des fenêtres vivantes à part, qui peuvent rester ouvertes à côté d'un outil. */
+   recréée) sont des fenêtres vivantes à part, qui peuvent rester ouvertes à côté d'un outil.
+
+   PROTECTION À LA FERMETURE : « Tu veux garder ton travail ? »
+   Un outil qui peut perdre du travail le déclare, d'une de ces deux façons (toutes deux facultatives) :
+   1. window.PROTECTIONS[ref] = { aSauver: () => true si du travail n'est pas enregistré,
+                                  enregistrer: async () => l'enregistre (rendre false si ça a échoué) }
+      ref est celui de S.vue.ref (par exemple PROTECTIONS.bd = { … } dans bd.js) ;
+   2. ou le drapeau S.travailNonEnregistre : true dès que l'enfant a fait quelque chose de non enregistré (ou un objet
+      { enregistrer: async () => … }), remis à null quand c'est enregistré.
+   Quand elle clique sur la croix (Fermer) d'une fenêtre dont l'outil a du travail non enregistré, Flocon demande
+   « Tu veux garder ton travail ? » : Enregistrer (enregistre puis ferme ; si l'enregistrement échoue, ou si l'outil
+   n'a pas donné de fonction pour enregistrer, la fenêtre reste ouverte et le compagnon dit quoi faire),
+   Ne pas enregistrer (ferme sans enregistrer), Annuler (rien ne change). Échap = Annuler.
+   Une fenêtre rangée (garée) garde son drapeau avec elle ; la fermer pose la même question (Enregistrer la fait
+   revenir d'abord). Le drapeau est effacé quand la fenêtre se ferme. Rien n'est demandé si l'outil ne déclare rien. */
 /* global S, D, A, $, esc, ic, render, niveau, dire, vueMascotte, entree, iconeTuile, imgIcone, cleOuverte, vueInterne, fermerOutil,
    ouvrirVue, fermerSite, fermerMenu, signalerBureau, fenetresCoteACote, HAUT_BARRE, sauverToutDeSuite, tachesCentreHtml, vueExplo, nomExplo, ICONES_DESSINEES, toast,
    arreterTout, couperCamBD, coldCouperCam, histCouperCam, qdCamCouper, couperCamMains, pxArreterApercu, FILM, BD, COLD, HIST, QD, MAINS */
@@ -27,11 +41,11 @@
 // Ces outils supposent le plein écran (caméra, grande toile, 3D) : au niveau 2 et plus, ils s'ouvrent agrandis d'office.
 const OUTILS_EN_GRAND = ['animation', 'cubes', 'bd', 'coloriages', 'quadrillage', 'histoires', 'mains', 'clavier', 'ecole'];
 // Mis en pause (S.vue gardé) plutôt que fermés quand on les range : tout leur état est dans S.vue et dans leur module.
-const OUTILS_EN_PAUSE = ['bd', 'cahier', 'histoires', 'cubes', 'coloriages', 'quadrillage', 'animation', 'journal', 'carnetLecture', 'pourquoi', 'agenda', 'exposes', 'perso', 'permis', 'semaine', 'idee', 'projet', 'photos', 'musique', 'livresAudio', 'films', 'minuteur', 'dossiers', 'fiches', 'ecrans'];
+const OUTILS_EN_PAUSE = ['dessiner', 'bd', 'cahier', 'histoires', 'cubes', 'coloriages', 'quadrillage', 'animation', 'journal', 'carnetLecture', 'pourquoi', 'agenda', 'exposes', 'perso', 'permis', 'semaine', 'idee', 'projet', 'photos', 'musique', 'livresAudio', 'films', 'minuteur', 'dossiers', 'fiches', 'ecrans'];
 const HAUT_TITRE = 54;
 
 function fenEtat() { if (!S.fen) S.fen = { l: [], n: 0 }; return S.fen; }
-function fenReinit() { S.fen = { l: [], n: 0 }; S.explo = null; const s = document.getElementById('site'); if (s) s.classList.remove('fen-site', 'cache-fen', 'max'); }
+function fenReinit() { S.fen = { l: [], n: 0 }; S.explo = null; S.travailNonEnregistre = null; const s = document.getElementById('site'); if (s) s.classList.remove('fen-site', 'cache-fen', 'max'); }
 const fenTrouver = (id) => fenEtat().l.find((f) => f.id === id);
 const fenVivante = () => fenEtat().l.find((f) => f.type === 'outil' && f.vivant);
 const fenSite = () => fenTrouver('site');
@@ -193,6 +207,8 @@ async function garer(f, reduite) {
   // Ce qui attendait d'être enregistré (texte, notes) part tout de suite : on change de fenêtre.
   if (typeof sauverToutDeSuite === 'function') await sauverToutDeSuite();
   const v = S.vue;
+  // Son travail non enregistré part avec elle (voir « Protection à la fermeture », en tête du fichier).
+  f.aGarder = !!(v && OUTILS_EN_PAUSE.includes(v.ref) && travailNonEnregistre()); f.drapeau = S.travailNonEnregistre || null; S.travailNonEnregistre = null;
   f.apercu = reduite ? '' : apercuDe(f);
   f.vivant = false; f.red = !!reduite;
   if (v && OUTILS_EN_PAUSE.includes(v.ref)) { couperAppareils(); f.vue = v; f.reprise = null; S.vue = null; render(); return; }
@@ -248,6 +264,8 @@ async function fenMontrer(f) {
   if (f.type === 'site') siteSon(true);
   if (garee) {
     f.vivant = true; f.apercu = '';
+    if (f.drapeau) S.travailNonEnregistre = f.drapeau;
+    f.drapeau = null; f.aGarder = false;
     if (f.vue) { const v = f.vue; f.vue = null; S.vue = v; render(); } else { const r = f.reprise; f.reprise = null; await reouvrir(r); }
     return;
   }
@@ -262,9 +280,55 @@ async function fenReduire(f) {
   else { if (f.type === 'site') siteSon(false); f.red = true; render(); }
   parler(cam ? 'Elle est cachée dans la barre du bas, et j’ai éteint la caméra. Clique sur son icône pour la retrouver.' : 'Elle est cachée dans la barre du bas. Clique sur son icône pour la retrouver.');
 }
+// ---------- protection à la fermeture (voir en tête du fichier) ----------
+window.PROTECTIONS = window.PROTECTIONS || {};
+// Ce que l'outil vivant déclare : null (rien à garder) ou { enregistrer } (la fonction peut manquer).
+function travailNonEnregistre() {
+  const v = S.vue; const p = v && window.PROTECTIONS[v.ref];
+  try { if (p && typeof p.aSauver === 'function' && p.aSauver()) return { enregistrer: typeof p.enregistrer === 'function' ? p.enregistrer : null }; } catch (e) { /* un outil qui plante ne bloque pas la fermeture */ }
+  const d = S.travailNonEnregistre;
+  if (d) return { enregistrer: typeof d === 'object' && typeof d.enregistrer === 'function' ? d.enregistrer : null };
+  return null;
+}
+// La question, dans une petite fenêtre au-dessus de tout : rend 'oui', 'non' ou 'annuler'.
+function demanderGarder(nom) {
+  return new Promise((fini) => {
+    const vieux = document.querySelector('.dialogue-garder'); if (vieux) vieux.remove();
+    const d = document.createElement('div'); d.className = 'dialogue-garder';
+    d.innerHTML = `<div class="carte verre" role="alertdialog" aria-modal="true" aria-labelledby="garder-titre"><h3 id="garder-titre">Tu veux garder ton travail ?</h3>
+      <p class="muet">${esc(nom)} : ce que tu as fait n’est pas encore enregistré.</p>
+      <div class="rang"><button class="btn" data-garder="oui">Enregistrer</button><button class="btn doux" data-garder="non">Ne pas enregistrer</button><button class="btn doux" data-garder="annuler">Annuler</button></div></div>`;
+    const fin = (r) => { document.removeEventListener('keydown', touche, true); d.remove(); fini(r); };
+    const touche = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin('annuler'); } };
+    d.addEventListener('click', (e) => { const b = e.target.closest('[data-garder]'); if (b) { e.stopPropagation(); fin(b.dataset.garder); } else if (e.target === d) fin('annuler'); });
+    document.addEventListener('keydown', touche, true);
+    (document.getElementById('ecran-bureau') || document.body).appendChild(d);
+    const b = d.querySelector('[data-garder="oui"]'); if (b) b.focus();
+  });
+}
+// Avant de fermer la fenêtre d'un outil : true = on peut fermer, false = elle reste ouverte.
+async function accordFermeture(f) {
+  if (f.type !== 'outil') return true;
+  const t = f.vivant ? travailNonEnregistre() : (f.aGarder || f.drapeau ? {} : null);
+  if (!t) return true;
+  const r = await demanderGarder(infoCle(cleFen(f), f).nom);
+  if (r === 'annuler') return false;
+  if (r === 'non') { if (f.vivant) S.travailNonEnregistre = null; return true; }
+  // Enregistrer : une fenêtre rangée revient d'abord, puis l'outil enregistre.
+  if (!f.vivant) { await fenMontrer(f); if (!f.vivant) return false; }
+  const t2 = travailNonEnregistre(); if (!t2) return true;
+  if (!t2.enregistrer) { parler('Enregistre avec le bouton de ton outil, puis ferme la fenêtre.'); return false; }
+  let ok;
+  try { ok = await t2.enregistrer(); } catch (e) { ok = false; }
+  if (ok === false) { parler('Je n’ai pas réussi à enregistrer. Ta fenêtre reste ouverte : rien n’est perdu.'); return false; }
+  S.travailNonEnregistre = null;
+  return true;
+}
 async function fenFermer(f) {
   if (!f || !fenEtat().l.includes(f)) return;
-  if (f.type === 'outil' && f.vivant) { await fermerOutil(); return; }
+  if (!(await accordFermeture(f))) return;
+  if (!fenEtat().l.includes(f)) return;
+  if (f.type === 'outil' && f.vivant) { S.travailNonEnregistre = null; await fermerOutil(); return; }
   if (f.type === 'site') { fermerSite(); return; }
   fenRetirer(f);
   if (f.type === 'explo' && S.explo) S.explo.voir = null;
