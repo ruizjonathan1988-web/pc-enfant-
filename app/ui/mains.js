@@ -33,7 +33,7 @@ function vueMains() {
   const du = DUREES.find((x) => x.id === duree) || DUREES[0];
   const liste = defis().filter((d) => (cat === 'tout' || d.cat === cat) && (du.min === undefined || d.duree >= du.min) && (du.max === undefined || d.duree <= du.max) && (!ceQueJai || !manquants(d).length));
   const n = nbReussis(); const palier = PALIERS_MAINS.filter((p) => n >= p.n).pop(); const suivant = PALIERS_MAINS.find((p) => n < p.n);
-  return `<div class="section mains">${entete('Mes mains', '<span class="etiquette">loin de l’écran</span>')}
+  return `<div class="section mains">${entete('Bricolage', '<span class="etiquette">loin de l’écran</span>')}
     <div class="panneau affiche-mains"><div class="grow"><h3>Pas de modèle à recopier ici !</h3><p class="muet" style="margin:4px 0 0">Un défi, du matériel et ton imagination. Ta création ne ressemblera à aucune autre, et c’est ça le but.</p>
       <div class="rang" style="margin-top:12px"><button class="btn" data-a="mainsSurprise">🎲 Un défi surprise</button><button class="btn doux" data-a="mainsPlacard">🧺 Ce que j’ai à la maison${placardRempli() ? ` (${Object.values(placard()).filter(Boolean).length})` : ''}</button></div></div>
       <div class="palier-mains">${palier ? `<span class="e">${palier.e}</span><b>${esc(palier.nom)}</b>` : '<span class="e">🖐️</span><b>Prête ?</b>'}<span class="muet">${n} défi${n > 1 ? 's' : ''} réussi${n > 1 ? 's' : ''}${suivant ? ` · encore ${suivant.n - n} pour « ${esc(suivant.nom)} »` : ''}</span></div></div>

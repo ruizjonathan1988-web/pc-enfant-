@@ -583,7 +583,7 @@ function vueAgenda() {
 
 function vueIdee() {
   const reste = 3 - ((S.seance && S.seance.tirages) || 0);
-  return `<div class="section">${entete('Une idée ?')}
+  return `<div class="section">${entete('Une idée d’activité')}
     <div class="idee">${esc(S.idee || '')}</div>
     <div class="rang" style="justify-content:center">
       <button class="btn" data-a="prendreIdee">Je prends celle-ci</button>

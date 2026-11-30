@@ -8,7 +8,7 @@
 /* global S, D, F, A, SAISIES, $, esc, ic, render, niveau, prenom, resteMinutes, jetonsRestants, ouvrirVue, lancer, tuilesRubrique,
    sauverProfil, dire, toast, palier, tuilesConnues, cleBadge, PALIERS, ENVIES, fermerSite, COMPAGNONS, aujourdhuiHtml, chargerAujourdhui,
    paletteHtml, vueMascotte, fenetresHtml, fenEtat, fenDeCle, fenMontrer, fenReduire, fenFermer, fenActive, fenTrouver, fairePlace, cleFen,
-   infoCle, reouvrir, ouvrirExplorateur, fenExplo, toutReduire, apresRenduFenetres, signalerBureau, annonceHtml */
+   infoCle, reouvrir, ouvrirExplorateur, fenExplo, toutReduire, apresRenduFenetres, signalerBureau, annonceHtml, tuilesRegroupees, entete, cleBadge */
 
 const IMG_BUREAU = 'img/bureau/';
 const HAUT_BARRE = 76; // hauteur de la barre des tâches (le fond d'écran s'arrête au-dessus)
@@ -205,14 +205,17 @@ const HORS_MENU = ['bureau:dessins'];
 // En cache : la liste ne change qu'avec le niveau, les logiciels absents et les jeux choisis par l'adulte.
 let cacheMenu = null;
 function entreesMenu() {
-  const cle = niveau() + '|' + (D.absents || []).join(',') + '|' + ((S.config && S.config.jeux) || []).map((j) => j.id + j.nom).join(',');
+  const cle = niveau() + '|' + (D.absents || []).join(',') + '|' + ((S.config && S.config.jeux) || []).map((j) => JSON.stringify(j)).join(',') + '|' + Object.keys(S.nomsSteam || {}).length;
   if (cacheMenu && cacheMenu.cle === cle) return cacheMenu.l;
   const out = []; const vues = new Set();
   D.catalogue.RUBRIQUES.filter((r) => r.id !== 'style').forEach((r) => {
     tuilesRubrique(r).forEach((t) => { const k = t.type + ':' + t.ref; if (vues.has(k)) return; vues.add(k); out.push({ t, k, cat: categorieDe(r.id, t) }); });
   });
   TUILES_BUREAU.forEach((t) => { const k = t.type + ':' + t.ref; if (!HORS_MENU.includes(k)) out.push({ t, k, cat: 'outils' }); });
-  cacheMenu = { cle, l: out, index: new Map(out.map((e) => [e.k, e])) };
+  // Les tuiles regroupées (Dessin, Peinture, Atelier de peinture, Mon livre) : pas dans la liste du menu, mais la
+  // recherche les trouve, et une icône épinglée ou une fenêtre ouverte garde leur nom.
+  const cachees = (typeof tuilesRegroupees === 'function' ? tuilesRegroupees() : []).map((t) => ({ t, k: t.type + ':' + t.ref, cat: 'creer' })).filter((e) => !vues.has(e.k));
+  cacheMenu = { cle, l: out, cachees, index: new Map(out.concat(cachees).map((e) => [e.k, e])) };
   return out;
 }
 function entree(k) {
@@ -275,7 +278,7 @@ const ENTREES_RECHERCHE = new Map();
 let cacheCrea = null;
 function rechercher(q) {
   if (!ENTREE_JEUX.t.icone && D) ENTREE_JEUX.t.icone = D.catalogue.ICONES.manette || D.catalogue.ICONES.cube;
-  const l = entreesMenu().concat([ENTREE_JEUX]).map((e) => {
+  const l = entreesMenu().concat(cacheMenu.cachees, [ENTREE_JEUX]).map((e) => {
     let x = ENTREES_RECHERCHE.get(e.k);
     if (!x || x.nom !== e.t.nom) { x = { cle: e.k, nom: e.t.nom, sous: e.t.sous || '', prio: e.k === 'interne:galerie' || e.k === 'cat:jeux' ? -1 : 0 }; ENTREES_RECHERCHE.set(e.k, x); }
     x.e = e; return x;
@@ -414,13 +417,27 @@ const ICONES_BUREAU = [
   { id: 'bd', nom: 'Ma BD', ic: 'bd', k: 'interne:bd', place: [1, 0] },
   { id: 'colo', nom: 'Coloriages', ic: 'colo', k: 'interne:coloriages', place: [1, 1] },
   { id: 'cubes', nom: 'Atelier 3D', ic: 'cubes', k: 'interne:cubes', place: [1, 2] },
-  { id: 'mains', nom: 'Mes mains', ic: 'mains', k: 'interne:mains', place: [1, 3] }
+  { id: 'mains', nom: 'Bricolage', ic: 'mains', k: 'interne:mains', place: [1, 3] }
 ];
+// Ses icônes : celles de départ (moins celles qu'elle a retirées) et celles qu'elle a épinglées au bureau depuis le
+// menu (prefs().bureauAjouts, des clés de tuile ; leur id est la clé elle-même). La corbeille reste toujours.
+function iconesBureau() {
+  const p = prefs(); const ret = Array.isArray(p.iconesRetirees) ? p.iconesRetirees : [];
+  const ajouts = (Array.isArray(p.bureauAjouts) ? p.bureauAjouts : []).filter((k) => !ICONES_BUREAU.some((i) => i.k === k)).map((k) => {
+    const e = entree(k); return e ? { id: k, nom: e.t.nom, k, place: [-1, -1], ajout: true } : null;
+  }).filter(Boolean);
+  return ICONES_BUREAU.filter((i) => !ret.includes(i.id)).concat(ajouts);
+}
+const icoTrouver = (id) => iconesBureau().find((x) => x.id === id) || ICONES_BUREAU.find((x) => x.id === id);
+// Épingler au bureau, à la barre, ou retirer : seulement à partir du niveau 2 du permis (au niveau 1, le bureau reste celui de départ).
+const peutEpingler = () => niveau() >= 2;
+const surBureau = (k) => iconesBureau().some((i) => i.k === k);
+const epinglesBarre = () => (Array.isArray(prefs().epingles) ? prefs().epingles : EPINGLEES_DEFAUT).slice();
 const X0 = 16, Y0 = 16;
 // Les icônes visibles (une tuile masquée, par exemple l'Atelier 3D au niveau 1, n'a pas d'icône) et leur case.
 function iconesVisibles() {
   const p = prefs(); const g = grilleBureau();
-  const l = ICONES_BUREAU.filter((i) => entree(i.k)).map((i) => { const c = p.icones[i.id]; return Object.assign({}, i, { c: Array.isArray(c) ? c[0] : i.place[0], r: Array.isArray(c) ? c[1] : i.place[1] }); });
+  const l = iconesBureau().filter((i) => entree(i.k)).map((i) => { const c = p.icones[i.id]; return Object.assign({}, i, { c: Array.isArray(c) ? c[0] : i.place[0], r: Array.isArray(c) ? c[1] : i.place[1] }); });
   // Écran moins haut (ou icônes plus grandes) : une icône hors de la grille, ou sur une case déjà prise,
   // va dans la première case libre (colonne par colonne). Rien n'est enregistré : sa place revient si l'écran grandit.
   const prises = new Set(); const aPlacer = [];
@@ -441,7 +458,7 @@ function iconesHtml() {
   let h = p.autos.map((a, i) => `<div class="auto ${S.selAuto === i ? 'sel' : ''}" data-st="${i}" style="left:${n(a.x, 330)}px;top:${n(a.y, 40)}px;width:${n(a.t, 130)}px;transform:rotate(${n(a.r, 0)}deg)"><img src="img/personnages/${esc(a.img)}.png" alt=""></div>`).join('');
   if (S.selAuto != null && p.autos[S.selAuto]) { const a = p.autos[S.selAuto]; h += `<div class="outils-auto verre" style="left:${n(a.x, 330)}px;top:${Math.max(4, n(a.y, 40) - 58)}px"><button data-sa="moins" title="Plus petit">−</button><button data-sa="plus" title="Plus grand">+</button><button data-sa="tourne" title="Tourner">${L('tourner')}</button><button data-sa="retire" title="Décoller">${L('poubelle')}</button></div>`; }
   const vis = iconesVisibles();
-  h += vis.map((i) => `<button class="ico ${S.sel === i.id ? 'sel' : ''}" data-ico="${i.id}" style="left:${X0 + i.c * g.pas}px;top:${Y0 + i.r * g.pas}px;--iw:${g.iw}px"><span class="pic">${imgIcone(i.ic, g.im)}</span><span class="nom">${esc(i.nom)}</span></button>`).join('');
+  h += vis.map((i) => `<button class="ico ${S.sel === i.id ? 'sel' : ''}" data-ico="${i.id}" style="left:${X0 + i.c * g.pas}px;top:${Y0 + i.r * g.pas}px;--iw:${g.iw}px"><span class="pic">${i.ic ? imgIcone(i.ic, g.im) : iconeTuile(entree(i.k).t, g.im)}</span><span class="nom">${esc(i.nom)}</span></button>`).join('');
   if (S.deplace) {
     for (let c = 0; c < g.colonnes; c++) for (let r = 0; r < g.lignes; r++) if (caseLibre(c, r)) h += `<button class="case-libre" data-case="${c},${r}" style="left:${X0 + c * g.pas}px;top:${Y0 + r * g.pas}px;width:${g.iw}px;height:${g.pas - 12}px" aria-label="Poser ici"></button>`;
   } else if (S.sel) {
@@ -514,7 +531,7 @@ async function fermerOutil() {
 // (comme fermerMenu, qui l'enlève simplement).
 function ouvrirMenu(cat, chercher) {
   if (S.voile || S.ecran !== 'bureau') return;
-  S.menu = Object.assign({ cat: 'tout', q: '', tous: false }, S.menu || S.dernierMenu, { q: '', tous: false, filtre: null });
+  S.menu = Object.assign({ cat: 'tout', q: '', tous: false }, S.menu || S.dernierMenu, { q: '', tous: false, filtre: null, voirTout: false });
   if (cat) { S.menu.cat = cat; if (grandBureau() && cat !== 'tout') S.menu.filtre = cat; }
   const icones = S.sel || S.deplace || S.selAuto != null;
   S.sel = null; S.deplace = null; S.selAuto = null;
@@ -581,7 +598,7 @@ function menuHtml() {
       <div class="mhaut"><div><h2>Bonjour ${esc(nom)} !</h2><p>Qu’est-ce qu’on fait aujourd’hui ?</p></div><img id="m-compa" src="${esc(imgPoseMenu('salut'))}" alt=""></div>
       <div class="qbox">${LOUPE}<input id="q" data-in="menuQ" placeholder="Tape le nom d’une appli…" autocomplete="off" aria-label="Chercher une appli" value="${esc(m.q)}"></div>
       ${m.cat === 'tout' ? `<div id="aujourdhui" ${m.q ? 'hidden' : ''}>${aujourdhuiHtml()}</div>` : ''}
-      <div class="mtitre"><b id="m-titre"></b></div>
+      <div class="mtitre"><b id="m-titre"></b><button id="m-voir" class="ptbtn" data-a="menuVoirTout" hidden></button></div>
       <div class="apps" id="m-apps"></div>
     </div>
     <aside class="mdroite">
@@ -604,6 +621,17 @@ function carteMenu(e, i, premier) {
   const badge = p ? `<span class="badge-tuile" title="${esc(PALIERS[p - 1].nom)}">${'★'.repeat(p)}</span>` : (!interne && !tuilesConnues().includes(cleBadge(t))) ? '<span class="badge-nouveau">Nouveau</span>' : '';
   return `<button class="app ${premier && i === 0 ? 'premier' : ''}" data-a="tuile" data-k="${esc(e.k)}" title="${esc(t.sous || '')}">${badge}${iconeTuile(t, grand ? 44 : 64)}<span class="n">${esc(t.nom)}</span></button>`;
 }
+// « Mes applications » : ses applis épinglées à la barre d'abord, puis celles qu'elle ouvre le plus souvent (le nombre de
+// jours où elle les a ouvertes, jamais affiché), puis les épinglées par défaut. Rien à gagner : c'est un raccourci.
+function mesApplis(n) {
+  const l = [];
+  const ajoute = (k) => { if (l.length < n && !l.includes(k) && entree(k) && !k.startsWith('cat:')) l.push(k); };
+  epinglesBarre().forEach(ajoute);
+  const jours = (k) => { const b = S.profil && S.profil.badges && S.profil.badges[k]; return b && Array.isArray(b.jours) ? b.jours.length : 0; };
+  entreesMenu().map((e) => e.k).filter((k) => jours(k) > 0).sort((a, b) => jours(b) - jours(a)).forEach(ajoute);
+  EPINGLEES_MENU.forEach(ajoute);
+  return l.map(entree);
+}
 const EPINGLEES_MENU = ['interne:bd', 'interne:animation', 'interne:coloriages', 'interne:cubes', 'interne:quadrillage', 'site:songmaker', 'interne:cahier', 'interne:journal', 'interne:carnetLecture', 'site:vikidia', 'interne:clavier', 'interne:revisions'];
 function menuListe() {
   const m = S.menu; if (!m) return;
@@ -611,11 +639,16 @@ function menuListe() {
   if (m.q.trim()) { const r = rechercher(m.q); l = r.l; titre = r.titre; trouve = r.trouve; premier = r.trouve; crea = r.creations; perdu = !r.trouve && !crea.length; if (!r.trouve && crea.length) { titre = 'Dans tes créations :'; premier = false; } }
   else if (grandBureau()) {
     if (m.filtre) { l = entreesMenu().filter((e) => e.cat === m.filtre); titre = (CATS_MENU.find((c) => c[0] === m.filtre) || [])[1]; } else if (m.tous) { l = entreesMenu().slice().sort((a, b) => a.t.nom.localeCompare(b.t.nom, 'fr')); titre = 'Toutes les applis'; }
-    else { l = EPINGLEES_MENU.map(entree).filter(Boolean); titre = 'Épinglées'; }
+    else { l = mesApplis(12); titre = 'Épinglées'; }
+  } else if (m.cat === 'tout' && !m.voirTout) {
+    // En ouvrant le menu : quelques applis seulement (« Mes applications »), et « Tout afficher » pour le reste.
+    l = mesApplis(6); titre = 'Mes applications';
   } else {
     l = m.cat === 'tout' ? entreesMenu() : entreesMenu().filter((e) => e.cat === m.cat);
     titre = m.cat === 'tout' ? 'Toutes mes applis' : (CATS_MENU.find((c) => c[0] === m.cat) || [])[1];
   }
+  const voir = document.getElementById('m-voir');
+  if (voir) { const montrer = !m.q.trim() && m.cat === 'tout'; voir.hidden = !montrer; voir.textContent = m.voirTout ? '‹ Mes applications' : 'Tout afficher ›'; }
   S.menuListe = l; S.menuTrouve = !m.q.trim() || trouve;
   const t = document.getElementById('m-titre'); if (t) t.textContent = titre;
   const tous = (S.recents && S.recents.tous) || [];
@@ -670,10 +703,85 @@ function vuePerso() {
   </div>`;
 }
 
+// ---------- Dessiner : une seule tuile, trois logiciels selon le permis ----------
+// [logiciel, nom, niveau du permis, ce qu'il fait]
+const CHOIX_DESSINER = [
+  ['tuxpaint', 'Dessin', 1, 'Tux Paint : des formes, des tampons et la « Magie »'],
+  ['mypaint', 'Peinture', 2, 'MyPaint : de vrais pinceaux, une grande feuille'],
+  ['krita', 'Atelier de peinture', 3, 'Krita : des calques, comme les illustrateurs']
+];
+function vueDessiner() {
+  const n = niveau(); const abs = D.absents || [];
+  const tuile = (ref) => D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles).find((t) => t.type === 'logiciel' && t.ref === ref);
+  const cartes = CHOIX_DESSINER.map(([ref, nom, niv, quoi]) => {
+    const t = tuile(ref); const ouvert = n >= niv; const absent = abs.includes(ref);
+    const note = !ouvert ? `Au niveau ${niv} de ton permis` : absent ? 'Pas encore installé : demande à un adulte' : quoi;
+    return `<button class="dessiner-choix ${ouvert && !absent ? '' : 'ferme'}" data-a="dessinerChoix" data-ref="${ref}" ${ouvert && !absent ? '' : 'disabled'}>${t ? iconeTuile(t, 72) : ''}<b>${esc(nom)}</b><span class="muet">${esc(note)}</span></button>`;
+  }).join('');
+  return `<div class="section dessiner">${entete('Dessiner')}
+    <p class="muet" style="margin:0">Choisis ton logiciel. Tes dessins enregistrés dans « Mes créations » sont dans « Mes dessins ».</p>
+    <div class="dessiner-choix-l">${cartes}</div>
+    <div class="rang"><button class="btn doux petit" data-a="menuOuvrir" data-k="interne:galerie">${L('ouvrir', 16)} Mes dessins</button><button class="btn doux petit" data-a="menuOuvrir" data-k="interne:coloriages">Coloriages</button><button class="btn doux petit" data-a="menuOuvrir" data-k="interne:quadrillage">Dessin au quadrillage</button></div>
+    <p class="muet" style="margin:0">Ou sur une feuille, avec tes crayons : l’écran peut attendre.</p></div>`;
+}
+
+// ---------- Raccourcis : épingler au bureau, à la barre, ou retirer (clic droit, à partir du niveau 2) ----------
+function retirerDuBureau(i) {
+  const p = prefs();
+  if (i.ajout) p.bureauAjouts = (p.bureauAjouts || []).filter((k) => k !== i.k);
+  else { p.iconesRetirees = Array.isArray(p.iconesRetirees) ? p.iconesRetirees : []; if (!p.iconesRetirees.includes(i.id)) p.iconesRetirees.push(i.id); }
+  delete p.icones[i.id]; S.sel = null; sauverBureau(); majIcones();
+  parlerBureau('Retirée du bureau. Tu la retrouves toujours dans le menu.');
+}
+function epinglerCle(action, k) {
+  const e = k && entree(k); if (!e) return;
+  const p = prefs();
+  if (action === 'ouvrirCle') { ouvrirEntree(k); return; }
+  if (action === 'barre') {
+    const ep = epinglesBarre(); const n = ep.indexOf(k);
+    if (n >= 0) ep.splice(n, 1); else { ep.push(k); signalerBureau('epingle'); }
+    p.epingles = ep; sauverBureau();
+    const c = document.getElementById('taches-centre'); if (c) c.innerHTML = tachesCentreHtml();
+    parlerBureau(n >= 0 ? 'Retirée de la barre des tâches.' : 'Épinglée : elle est maintenant dans la barre du bas.');
+  }
+  if (action === 'bureau') {
+    const i = iconesBureau().find((x) => x.k === k);
+    if (i) retirerDuBureau(i);
+    else {
+      const def = ICONES_BUREAU.find((x) => x.k === k);
+      if (def) p.iconesRetirees = (p.iconesRetirees || []).filter((x) => x !== def.id);
+      else { p.bureauAjouts = Array.isArray(p.bureauAjouts) ? p.bureauAjouts : []; if (!p.bureauAjouts.includes(k)) p.bureauAjouts.push(k); }
+      sauverBureau(); majIcones(); parlerBureau('Épinglée sur ton bureau. Tu peux la déplacer où tu veux.');
+    }
+  }
+  if (S.menu) menuListe();
+}
+// Le clic droit sur une appli du menu ou sur une icône de la barre des tâches.
+document.addEventListener('contextmenu', (e) => {
+  if (S.ecran !== 'bureau' || S.voile || !e.target.closest) return;
+  const b = e.target.closest('#menu [data-a="tuile"], #taches [data-a="tache"]'); if (!b) return;
+  e.preventDefault();
+  const vieux = document.querySelector('.menu-ctx'); if (vieux) vieux.remove();
+  const k = b.dataset.k; if (!k || k.startsWith('cat:') || !entree(k)) return;
+  const dansBarre = !!b.closest('#taches');
+  // Au niveau 1, le bureau et la barre restent ceux de départ : le clic droit ne propose rien.
+  if (!peutEpingler()) return;
+  const m = document.createElement('div'); m.className = 'menu-ctx verre';
+  const bureauOk = !k.startsWith('bureau:') || k === 'bureau:dessins';
+  m.innerHTML = (dansBarre ? '' : `<button data-ctx="ouvrirCle" data-k="${esc(k)}">${L('ouvrir')} Ouvrir</button>`) +
+    (bureauOk && !dansBarre ? `<button data-ctx="bureau" data-k="${esc(k)}">${L('epingle')} ${surBureau(k) ? 'Retirer du bureau' : 'Épingler au bureau'}</button>` : '') +
+    (k.startsWith('bureau:') ? '' : `<button data-ctx="barre" data-k="${esc(k)}">${L('epingle')} ${epinglesBarre().includes(k) ? 'Retirer de la barre des tâches' : 'Épingler à la barre des tâches'}</button>`);
+  if (!m.innerHTML) return;
+  const r = b.getBoundingClientRect();
+  m.style.left = Math.min(e.clientX, window.innerWidth - 300) + 'px';
+  m.style.top = (dansBarre ? Math.max(8, r.top - 12 - 60 * m.children.length) : Math.min(e.clientY, window.innerHeight - HAUT_BARRE - 160)) + 'px';
+  document.getElementById('ecran-bureau').appendChild(m);
+});
+
 // ======================================================================
 // LE COMPAGNON : sa bulle, en bas à gauche, au-dessus de la barre
 // ======================================================================
-// La bulle part du coin en bas à gauche ; si des icônes sont là (Corbeille, Mes mains…), elle se pousse à leur droite.
+// La bulle part du coin en bas à gauche ; si des icônes sont là (Corbeille, Bricolage…), elle se pousse à leur droite.
 function gaucheBulle() {
   if (S.ecran !== 'bureau' || !S.profil) return 10;
   const g = grilleBureau(); const hautZone = window.innerHeight - HAUT_BARRE; const hautBulle = 330; // compagnon et texte
@@ -702,9 +810,13 @@ function poseBureau(texte) {
 Object.assign(A, {
   menuBascule: () => { if (S.menu) { fermerMenu(); } else ouvrirMenu(); },
   menuChercher: () => { if (S.menu) { const q = document.getElementById('q'); if (q) q.focus(); } else ouvrirMenu(null, true); },
-  menuCat: (d) => { S.menu.cat = d.id; S.menu.q = ''; const q = document.getElementById('q'); if (q) q.value = ''; if (d.id === 'tout') { majMenu(); chargerAujourdhui(); } else { const a = document.getElementById('aujourdhui'); if (a) a.remove(); menuListe(); } },
+  menuCat: (d) => { S.menu.cat = d.id; S.menu.q = ''; if (d.id === 'tout') S.menu.voirTout = true; const q = document.getElementById('q'); if (q) q.value = ''; if (d.id === 'tout') { majMenu(); chargerAujourdhui(); } else { const a = document.getElementById('aujourdhui'); if (a) a.remove(); menuListe(); } },
   menuTous: () => { S.menu.tous = S.menu.filtre ? false : !S.menu.tous; S.menu.filtre = null; S.menu.q = ''; const q = document.getElementById('q'); if (q) q.value = ''; const b = document.getElementById('m-tous'); if (b) { b.textContent = S.menu.tous ? '‹ Retour' : 'Toutes les applis ›'; b.classList.toggle('on', S.menu.tous); } menuListe(); },
   menuOuvrir: (d) => ouvrirEntree(d.k),
+  // « Tout afficher » / « ‹ Mes applications » : dans la catégorie « Tout » du menu.
+  menuVoirTout: () => { if (!S.menu) return; S.menu.voirTout = !S.menu.voirTout; S.menu.cat = 'tout'; S.menu.q = ''; const q = document.getElementById('q'); if (q) q.value = ''; menuListe(); },
+  // « Dessiner » : Dessin, Peinture ou Atelier de peinture, selon le permis.
+  dessinerChoix: (d) => { const c = CHOIX_DESSINER.find((x) => x[0] === d.ref); if (!c || niveau() < c[2]) return; const t = entree('logiciel:' + c[0]); if (t) lancer(t.t); },
   tuile: (d) => { gesteMenu(); return ouvrirEntree(d.k); },
   // L'icône d'une appli ouverte : la fenêtre active se réduit, une autre revient au premier plan.
   tache: (d) => { const f = fenDeCle(d.k); if (!f) return ouvrirEntree(d.k); if (f === fenActive()) return fenReduire(f); if (f.red && f.reduiteParElle) { f.reduiteParElle = false; signalerBureau('fenetre-retrouvee'); } return fenMontrer(f); },
@@ -774,7 +886,7 @@ document.addEventListener('pointerup', (e) => {
   if (S.sel === t.id && m - (S.clicIco || 0) < 500) { S.clicIco = 0; ouvrirIcone(t.id); return; }
   S.clicIco = m; S.sel = t.id; majIcones();
 });
-function ouvrirIcone(id) { const i = ICONES_BUREAU.find((x) => x.id === id); S.sel = null; S.deplace = null; if (i) ouvrirEntree(i.k); }
+function ouvrirIcone(id) { const i = icoTrouver(id); S.sel = null; S.deplace = null; if (i) ouvrirEntree(i.k); }
 document.addEventListener('click', (e) => {
   if (!e.target.closest) return;
   const sa = e.target.closest('[data-sa]');
@@ -794,12 +906,12 @@ document.addEventListener('click', (e) => {
   // Menu contextuel
   const cx = e.target.closest('[data-ctx]');
   const menu = document.querySelector('.menu-ctx');
-  if (cx) { menu.remove(); actionCtx(cx.dataset.ctx, cx.dataset.id); return; }
+  if (cx) { menu.remove(); actionCtx(cx.dataset.ctx, cx.dataset.id, cx.dataset.k); return; }
   if (menu && !e.target.closest('.menu-ctx')) menu.remove();
   // Un clic hors du menu Flocon le ferme ; un bouton du menu qui ouvre quelque chose aussi (« Aujourd'hui »…).
   if (S.menu && !e.target.closest('#menu,#demarrer,#loupe,#voile,.voile,#visite-bureau')) fermerMenu();
   const act = e.target.closest('#menu [data-a]');
-  if (S.menu && act && !['menuCat', 'menuTous'].includes(act.dataset.a)) fermerMenu();
+  if (S.menu && act && !['menuCat', 'menuTous', 'menuVoirTout'].includes(act.dataset.a)) fermerMenu();
 });
 document.addEventListener('change', (e) => {
   const c = e.target.closest && e.target.closest('[data-pc]'); if (!c) return;
@@ -818,24 +930,26 @@ document.addEventListener('contextmenu', (e) => {
   const vieux = document.querySelector('.menu-ctx'); if (vieux) vieux.remove();
   const ico = e.target.closest('[data-ico]'); const m = document.createElement('div'); m.className = 'menu-ctx verre';
   if (ico) {
-    const id = ico.dataset.ico; const i = ICONES_BUREAU.find((x) => x.id === id); S.sel = id; majIcones();
-    const ep = Array.isArray(prefs().epingles) ? prefs().epingles : EPINGLEES_DEFAUT;
-    m.innerHTML = `<button data-ctx="ouvrir" data-id="${id}">${L('ouvrir')} Ouvrir</button><button data-ctx="deplacer" data-id="${id}">${L('deplacer')} Déplacer</button>${i.k.startsWith('bureau:') ? '' : `<button data-ctx="epingler" data-id="${id}">${L('epingle')} ${ep.includes(i.k) ? 'Retirer de' : 'Épingler à'} la barre des tâches</button>`}`;
+    const id = ico.dataset.ico; const i = icoTrouver(id); S.sel = id; majIcones();
+    const ep = epinglesBarre();
+    m.innerHTML = `<button data-ctx="ouvrir" data-id="${esc(id)}">${L('ouvrir')} Ouvrir</button><button data-ctx="deplacer" data-id="${esc(id)}">${L('deplacer')} Déplacer</button>${i.k.startsWith('bureau:') ? '' : `<button data-ctx="epingler" data-id="${esc(id)}">${L('epingle')} ${ep.includes(i.k) ? 'Retirer de' : 'Épingler à'} la barre des tâches</button>`}${peutEpingler() && i.k !== 'bureau:corbeille' ? `<button data-ctx="retirerBureau" data-id="${esc(id)}">${L('poubelle')} Retirer du bureau</button>` : ''}`;
   } else m.innerHTML = `<button data-ctx="perso">${L('perso')} Personnaliser</button><button data-ctx="postit">${L('note')} Nouveau pense-bête</button><button data-ctx="ranger">${L('ranger')} Ranger mes icônes</button>`;
   m.style.left = Math.min(e.clientX, window.innerWidth - 300) + 'px'; m.style.top = Math.min(e.clientY, window.innerHeight - HAUT_BARRE - 160) + 'px';
   document.getElementById('ecran-bureau').appendChild(m);
 });
-function actionCtx(k, id) {
+function actionCtx(k, id, cle) {
   const p = prefs();
+  if (['barre', 'bureau', 'ouvrirCle'].includes(k)) { epinglerCle(k, cle); return; }
   signalerBureau('clic-droit');
   if (k === 'ouvrir') ouvrirIcone(id);
   if (k === 'deplacer') { S.deplace = id; majIcones(); dire('Clique sur une place en pointillés pour y poser l’icône.'); $('#mascotte').innerHTML = vueMascotte(); }
   if (k === 'epingler') {
-    const i = ICONES_BUREAU.find((x) => x.id === id); const ep = (Array.isArray(p.epingles) ? p.epingles : EPINGLEES_DEFAUT).slice(); const n = ep.indexOf(i.k);
+    const i = icoTrouver(id); const ep = epinglesBarre(); const n = ep.indexOf(i.k);
     if (n >= 0) ep.splice(n, 1); else { ep.push(i.k); signalerBureau('epingle'); } p.epingles = ep; sauverBureau();
     const c = document.getElementById('taches-centre'); if (c) c.innerHTML = tachesCentreHtml();
     dire(n >= 0 ? 'Retirée de la barre des tâches.' : 'Épinglée : elle est maintenant dans la barre du bas.'); $('#mascotte').innerHTML = vueMascotte();
   }
+  if (k === 'retirerBureau') { const i = icoTrouver(id); if (i) retirerDuBureau(i); }
   if (k === 'ranger') { const g = grilleBureau(); iconesVisibles().forEach((i, n) => { p.icones[i.id] = [Math.floor(n / g.lignes), n % g.lignes]; }); sauverBureau(); majIcones(); }
   if (k === 'perso') ouvrirEntree('bureau:perso');
   if (k === 'postit') nouveauPostit();
