@@ -78,7 +78,7 @@ function vueExplo() {
 }
 function voirHtml(f, i) {
   const media = f.voir === 'image' ? `<img src="${esc(f.url)}" alt="${esc(f.titre)}">` : f.voir === 'video' ? `<video src="${esc(f.url)}" controls autoplay></video>` : `<div class="explo-son">${imgIcone('melo', 120)}<audio src="${esc(f.url)}" controls autoplay></audio></div>`;
-  return `<div class="explo-voir"><div class="explo-outils">${f.voir === 'image' ? `<button class="btn petit" data-a="exploImprimer" data-i="${i}">Imprimer</button><button class="btn doux petit" data-a="exploFond" data-i="${i}">Mettre en fond d’écran</button>` : ''}<button class="btn doux petit" data-a="exploJeter" data-i="${i}">${POUBELLE} Mettre à la corbeille</button>${typeof montrerBoutonExplo === 'function' ? montrerBoutonExplo(f, i, true) : ''}</div><div class="explo-media">${media}</div>${typeof montrerReponseExplo === 'function' ? montrerReponseExplo(f) : ''}</div>`;
+  return `<div class="explo-voir"><div class="explo-outils">${f.voir === 'image' ? `<button class="btn petit" data-a="exploImprimer" data-i="${i}">Imprimer</button><button class="btn doux petit" data-a="exploFond" data-i="${i}">Mettre en fond d’écran</button>` : ''}<button class="btn doux petit" data-a="exploJeter" data-i="${i}">${POUBELLE} Mettre à la corbeille</button>${typeof montrerBoutonExplo === 'function' ? montrerBoutonExplo(f, i, true) : ''}</div>${typeof montrerReponseExplo === 'function' ? montrerReponseExplo(f) : ''}<div class="explo-media">${media}</div></div>`;
 }
 // Seulement la fenêtre de l'explorateur : l'outil ouvert à côté n'est pas redessiné.
 function majExplo() {

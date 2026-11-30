@@ -19,6 +19,8 @@ jobs:
         run: node tests/recherche.test.js
       - name: Contrastes du bureau (texte lisible, au moins 4,5:1)
         run: node tests/contrastes.test.js
+      - name: Montrer à Papa (rien de montré tout seul, pas de compteur, la note revient sur le bureau)
+        run: node tests/montrer.test.js
       - name: Outils du robot (Playwright, sans navigateur)
         run: npm install --no-save --no-audit --no-fund --prefix tests/windows playwright-core@1
       - name: Fabriquer le paquet (comme la release)

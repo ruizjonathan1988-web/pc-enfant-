@@ -934,7 +934,7 @@ body.menu-flocon #site{visibility:hidden}
 .fic .montrer-b:hover{background:#D4E3F3}
 .explo-outils .montrer-b{display:inline-flex;align-items:center;gap:6px;background:#E4EEF8;color:#2E5E8C}
 .montrer-etat{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:4px 8px;margin-top:4px;font-size:var(--t-s);font-weight:800;color:#2E5E8C}
-.montrer-etat button{font-size:var(--t-xs);font-weight:800;color:var(--douce);text-decoration:underline;padding:2px 4px;border-radius:6px}
+.montrer-etat button{font-size:var(--t-s);font-weight:800;color:var(--douce);text-decoration:underline;padding:4px 8px;border-radius:8px;background:none}
 .montrer-etat button:hover{background:#F1E8DC;color:var(--encre-bureau)}
 .montrer-etat.grand{margin:0;font-size:var(--t-m);padding:4px 12px;background:#E4EEF8;border-radius:var(--r-m)}
 .montrer-rappel{flex:none;background:#E7F0FA;border-radius:var(--r-m);padding:10px 14px;line-height:1.35}

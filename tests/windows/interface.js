@@ -642,6 +642,38 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(fs.existsSync(dehors), 'rien n’a bougé hors de ses dossiers'); fs.unlinkSync(dehors);
     await fermerFenetre('explo');
   });
+  await etape('Montrer à Papa : elle montre un dessin, le parent répond, la note arrive sur son bureau, elle la range', async () => {
+    const carnet = () => { try { return lire(path.join(docs('Mes carnets'), 'montrer.json')); } catch (e) { return null; } };
+    await page.dblclick('[data-ico="dessins"]'); await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]');
+    assert.ok(!(carnet() || { montrees: [] }).montrees.length, 'rien n’est montré tout seul');
+    assert.ok(/Montrer à un adulte/.test(await page.textContent(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]')), 'sans signature : « un adulte »');
+    await clic(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]');
+    await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo récent") .montrer-etat');
+    assert.deepStrictEqual(carnet().montrees.map((x) => x.titre), ['Explo récent'], 'seulement celui qu’elle a choisi');
+    await fermerFenetre('explo');
+    // L'Espace parent : la création montrée, avec son aperçu et sa date, et un champ pour répondre.
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
+    await page.waitForSelector('.montrer-p .montrer-p-item:has-text("Explo récent") .montrer-p-apercu img');
+    assert.ok(/montré le/.test(await page.textContent('.montrer-p .montrer-p-item')), 'la date');
+    assert.ok(/évitez les « Bravo » vides/.test(await page.textContent('.montrer-p .montrer-aide')), 'l’aide pour répondre');
+    await page.fill('[data-in="montrerSigne"]', 'Papa');
+    await page.fill('[data-in="montrerBrouillon"]', 'Ce rose est tout vif ! C’est une fenêtre ?');
+    await clic('[data-a="montrerRepondre"]'); await page.waitForSelector('.montrer-p-rep');
+    const r = carnet().montrees[0].reponse; assert.strictEqual(r.signe, 'Papa'); assert.strictEqual(r.texte, 'Ce rose est tout vif ! C’est une fenêtre ?');
+    await clic('[data-a="fermerVoile"]'); await fermerFenetre('bureau:perso');
+    // La note signée sur son bureau ; « Ranger » l'enlève, la réponse reste avec le dessin.
+    await page.waitForSelector('#bureau-droite .montrer-note:has-text("Papa a regardé")');
+    assert.ok(/C’est une fenêtre/.test(await page.textContent('#bureau-droite .montrer-note')));
+    await clic('#bureau-droite [data-a="montrerRanger"]'); await page.waitForSelector('#bureau-droite .montrer-note', { state: 'detached' });
+    assert.strictEqual(carnet().montrees[0].reponse.rangee, true);
+    // Le bouton prend le mot du parent ; elle peut retirer ce qu'elle a montré.
+    await page.dblclick('[data-ico="dessins"]'); await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo récent") .montrer-etat:has-text("Montré à Papa")');
+    await clic(fen('explo') + ' .fic:has-text("Explo récent") [data-a="exploOuvrir"]'); await page.waitForSelector(fen('explo') + ' .montrer-rappel:has-text("Papa en a dit")');
+    await clic(fen('explo') + ' .explo-outils [data-a="montrerRetirer"]'); await page.waitForSelector(fen('explo') + ' .explo-outils [data-a="montrerExplo"]:has-text("Montrer à Papa")');
+    assert.strictEqual(carnet().montrees.length, 0, 'retiré de la liste');
+    assert.ok(fs.existsSync(path.join(docs('Mes créations'), 'Explo récent.png')), 'le dessin lui-même ne bouge pas');
+    await fermerFenetre('explo');
+  });
   // ---------- Le permis sur le bureau : les missions faites pour de vrai (niveau 1, vers le niveau 2) ----------
   await etape('Permis : les missions du bureau faites pour de vrai sont cochées toutes seules', async () => {
     // Plus haut, elle a rangé une icône, trouvé « kolorillage » avec la loupe, ouvert un dessin dans « Mes dessins »,
