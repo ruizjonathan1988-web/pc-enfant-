@@ -869,8 +869,13 @@ function boutonPlus(cle, libre) {
 function finOuverture() { if (!S.ouverture) return; S.ouverture = null; clearTimeout(S.minuteOuverture); render(); }
 function vueOuverture() {
   if (!S.ouverture) return '';
-  return `<div class="voile"><div class="carte verre" style="width:min(460px,92vw);align-items:center;text-align:center"><div class="tourne"></div><h2>${esc(S.ouverture.nom)} s’ouvre…</h2>
-    <p class="muet" style="margin:0">Il apparaît dans sa propre fenêtre, par-dessus Flocon. Certains logiciels mettent jusqu’à une minute, surtout la première fois : patiente, ne clique pas plusieurs fois.</p>
+  const o = S.ouverture;
+  // La fenêtre est guettée par Flocon (main.js) : ce message part tout seul quand elle apparaît.
+  const texte = o.lent
+    ? `<p style="margin:0">Il met plus longtemps que d’habitude.</p><p class="muet" style="margin:0">Regarde dans la barre en bas de l’écran : s’il y est, clique dessus. Sinon, demande à un adulte.</p>`
+    : `<p style="margin:0">Ça peut prendre un moment, surtout la première fois. Ne clique pas plusieurs fois : ce message partira tout seul quand il sera là.</p>`;
+  return `<div class="voile"><div class="carte verre" style="width:min(460px,92vw);align-items:center;text-align:center"><div class="compagnon" style="width:96px;height:96px"><img src="${imgCompa('attend')}" alt=""></div>${o.lent ? '' : '<div class="tourne"></div>'}<h2>${esc(o.nom)} s’ouvre…</h2>
+    ${texte}
     <p class="muet" style="margin:0">Pour revenir ensuite à Flocon : clique sur son icône dans la barre en bas de l’écran.</p>
     <button class="btn doux" data-a="finOuverture">D’accord</button></div></div>`;
 }
@@ -1246,6 +1251,8 @@ async function demarrer() {
   F.surFenetreQuittee(() => { if (S.ouverture && Date.now() - S.ouverture.depuis > 800) finOuverture(); });
   F.surSiteRefuse(() => toast('Cette page n’est pas dans la liste autorisée : elle ne s’ouvre pas.', 5000));
   if (F.surAppliFermee) F.surAppliFermee((r) => { dire(`${r.nom} n’est pas prévu sur ton ordinateur, alors je l’ai fermé. Si tu en as besoin, demande à un adulte.`); $('#mascotte').innerHTML = vueMascotte(); });
+  if (F.surLogicielOuvert) F.surLogicielOuvert(() => finOuverture());
+  if (F.surLogicielLent) F.surLogicielLent(() => { if (!S.ouverture || S.ouverture.lent) return; S.ouverture.lent = true; clearTimeout(S.minuteOuverture); S.minuteOuverture = setTimeout(finOuverture, 120000); render(); });
   F.surLogicielEchec((r) => { finOuverture(); dire(`${r.nom} n’a pas réussi à s’ouvrir. Ce n’est pas ta faute : demande à un adulte de regarder (il trouvera des indices dans le journal de Flocon).`); });
   F.surTelechargement((r) => toast(r.ok ? `C’est enregistré : « ${r.nom} » est rangé dans Mes créations.` : `« ${r.nom} » ne peut pas être enregistré ici : seules tes créations (images, sons, musiques, projets) le peuvent.`, 7000));
   const reprise = seanceAReprendre();

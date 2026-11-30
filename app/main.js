@@ -5,6 +5,7 @@ const fs = require('fs');
 const { spawn, execFile } = require('child_process');
 const { C, lireJson, ecrireJson } = require('./lib/chemins');
 const CAT = require('./lib/catalogue');
+const LO = require('./lib/logiciels-ouverts');
 const E = require('./lib/enfants');
 const os = require('os');
 
@@ -166,6 +167,8 @@ function permisCamera(url) {
 }
 app.whenReady().then(() => {
   veillerApplisStore();
+  // Le menu Démarrer est lu tôt, en arrière-plan : le premier clic sur un logiciel n'attend plus PowerShell.
+  setTimeout(() => { lireMenuDemarrer(); }, 4000);
   const ses = require('electron').session.fromPartition('persist:sites');
   // Certains sites (Wikimini…) renvoient une page blanche à un navigateur qui se dit « Electron » : on se présente
   // comme un Chrome ordinaire.
@@ -241,18 +244,42 @@ function cheminDepuisMenu(id) {
   else if (/^[A-Z]:\\.+\.exe$/i.test(id)) c = id;
   return c && fs.existsSync(c) ? c : null;
 }
-function idDemarrer(nom, exact) {
+// Le menu Démarrer est lu une seule fois (un seul PowerShell, au démarrage de Flocon, en arrière-plan) puis gardé :
+// avant, chaque clic relançait PowerShell pour chaque nom cherché (jusqu'à 3 pour Minecraft, 4 pour le Magnétophone),
+// une à trois secondes chacun sur un PC modeste, même pour un logiciel absent du menu.
+let menuDemarrer = null; // { liste, le } ou une promesse en cours
+function lireMenuDemarrer() {
+  if (process.platform !== 'win32') return Promise.resolve(null);
+  if (menuDemarrer && menuDemarrer.then) return menuDemarrer;
+  const t0 = Date.now();
+  menuDemarrer = new Promise((ok) => {
+    const cmd = '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-StartApps | Select-Object Name, AppID | ConvertTo-Json -Compress';
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, timeout: 20000, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }, (err, out) => {
+      const liste = LO.lireMenu(out);
+      noterLancement(`menu Démarrer lu en ${Date.now() - t0} ms (${liste ? liste.length + ' entrées' : 'illisible'})`);
+      menuDemarrer = liste ? { liste, le: Date.now() } : null;
+      ok(menuDemarrer);
+    });
+  });
+  return menuDemarrer;
+}
+async function idDemarrer(nom, exact) {
+  if (cacheMenu[nom]) return cacheMenu[nom];
+  if (process.platform !== 'win32') return null;
+  let m = await (menuDemarrer && !menuDemarrer.then ? menuDemarrer : lireMenuDemarrer());
+  let id = m && LO.choisirEntreeMenu(m.liste, nom, exact);
+  // Pas trouvé dans une liste de plus de dix minutes : le parent vient peut-être d'installer le logiciel.
+  if (m && !id && Date.now() - m.le > 600000) { menuDemarrer = null; m = await lireMenuDemarrer(); id = m && LO.choisirEntreeMenu(m.liste, nom, exact); }
+  if (!m) id = await idDemarrerUnParUn(nom, exact); // liste illisible : l'ancienne recherche, nom par nom
+  if (id) cacheMenu[nom] = id;
+  return id || null;
+}
+function idDemarrerUnParUn(nom, exact) {
   return new Promise((ok) => {
-    if (cacheMenu[nom]) return ok(cacheMenu[nom]);
-    if (process.platform !== 'win32') return ok(null);
     // Le nom exact d'abord, sinon le plus court qui le contient : « GCompris » et non « GCompris Teachers ».
     const n = nom.replace(/'/g, "''");
     const cmd = "$l = @(Get-StartApps | Where-Object { $_.Name -like '*" + n + "*' }); $e = $l | Where-Object { $_.Name -eq '" + n + "' } | Select-Object -First 1; " + (exact ? '' : "if (-not $e) { $e = $l | Sort-Object { $_.Name.Length } | Select-Object -First 1 }; ") + "if ($e) { $e.AppID }";
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, timeout: 15000 }, (err, out) => {
-      const id = String(out || '').trim();
-      if (id) cacheMenu[nom] = id;
-      ok(id || null);
-    });
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, timeout: 15000 }, (err, out) => ok(String(out || '').trim() || null));
   });
 }
 
@@ -264,44 +291,99 @@ function noterLancement(texte) {
     fs.appendFileSync(JOURNAL_LANCEMENTS, new Date().toISOString() + ' ' + texte + '\r\n');
   } catch (e) { /* rien */ }
 }
+// ---------- Fenêtres des logiciels lancés par Flocon ----------
+// Chaque lancement est retenu (empreinte : processus, dossier d'installation, paquet du Store, noms de processus)
+// pour reconnaître sa fenêtre : le message d'attente part quand elle apparaît, le temps est noté dans le journal,
+// et la barre de Flocon peut lister ces fenêtres et en remettre une devant (fenetresLogiciels, premierPlanLogiciel).
+const lances = [];
+const attentes = new Map(); // ref → surveillance en cours
+const RACINES_LOGICIELS = () => [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs'), 'C:\\Games'];
+// Banc d'essai hors Windows (jamais en usage normal) : FLOCON_LOGICIEL_FACTICE=<ms> fait « apparaître » la fenêtre
+// au bout de ce délai, FLOCON_LOGICIEL_FACTICE=lent annonce un logiciel trop long. Rien n'est lancé.
+const FACTICE = process.env.FLOCON_LOGICIEL_FACTICE || '';
+const DELAI_LENT = 45000;
+function lancerPowershell(cmd) { return spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); }
+function envoyer(canal, x) { if (fen && !fen.isDestroyed()) fen.webContents.send(canal, x); }
+let pidFactice = 90000;
+function suivreLancement(x, t0) {
+  if (FACTICE && !x.pid) x = Object.assign({}, x, { pid: ++pidFactice });
+  const l = LO.empreinte(x, RACINES_LOGICIELS());
+  lances.push(l); if (lances.length > 40) lances.shift();
+  noterLancement(`${l.nom} : lancé ${Date.now() - t0} ms après le clic`);
+  const prec = attentes.get(l.ref); if (prec) prec.arreter();
+  if (FACTICE) {
+    const minuterie = setTimeout(() => {
+      attentes.delete(l.ref);
+      if (FACTICE === 'lent') { noterLancement(`${l.nom} : pas de fenêtre (simulé)`); envoyer('logiciel-lent', { ref: l.ref, nom: l.nom, ms: 0 }); }
+      else { noterLancement(`${l.nom} : fenêtre apparue (simulé)`); envoyer('logiciel-ouvert', { ref: l.ref, nom: l.nom, titre: l.nom, ms: Number(FACTICE) || 0 }); }
+    }, Number(FACTICE) || 1500);
+    attentes.set(l.ref, { arreter: () => clearTimeout(minuterie) });
+    return l;
+  }
+  if (process.platform !== 'win32' || l.ref === 'explorateur') return l;
+  const a = LO.attendreFenetre(l, {
+    lancerPs: lancerPowershell, pidFlocon: process.pid, dureeS: 120, pauseMs: 800, delaiLentMs: DELAI_LENT,
+    surOuvert: (f, ms) => {
+      noterLancement(`${l.nom} : fenêtre apparue ${(ms / 1000).toFixed(1)} s après le lancement (${Date.now() - t0} ms après le clic) — ${f.processus} « ${f.titre} »`);
+      envoyer('logiciel-ouvert', { ref: l.ref, nom: l.nom, titre: f.titre, ms: Date.now() - t0 });
+    },
+    surLent: (ms) => { noterLancement(`${l.nom} : toujours pas de fenêtre après ${Math.round(ms / 1000)} s`); envoyer('logiciel-lent', { ref: l.ref, nom: l.nom, ms }); },
+    surFin: (r) => { if (attentes.get(l.ref) === a) attentes.delete(l.ref); if (!r.trouve) noterLancement(`${l.nom} : surveillance arrêtée sans fenêtre vue (${Math.round(r.ms / 1000)} s)`); }
+  });
+  attentes.set(l.ref, a);
+  return l;
+}
+app.on('will-quit', () => { for (const a of attentes.values()) a.arreter(); });
+
 // Un logiciel qui se ferme en erreur dans les 20 secondes : l'enfant est prévenue au lieu d'attendre devant rien.
 // (calc.exe rend la main aussitôt à la Calculatrice de Windows avec le code 0 : ce n'est pas une erreur.)
-function surveiller(proc, nom, chemin) {
+function surveiller(proc, nom, chemin, ref) {
   const debut = Date.now();
-  proc.once('error', (e) => { noterLancement(`ÉCHEC ${nom} (${chemin}) : ${e.message}`); if (fen) fen.webContents.send('logiciel-echec', { nom }); });
+  proc.once('error', (e) => { noterLancement(`ÉCHEC ${nom} (${chemin}) : ${e.message}`); const a = attentes.get(ref); if (a) a.arreter(); envoyer('logiciel-echec', { nom }); });
   proc.once('exit', (code) => {
     const s = Math.round((Date.now() - debut) / 1000);
     noterLancement(`${nom} fermé après ${s} s (code ${code})`);
-    if (code && s < 20 && fen) fen.webContents.send('logiciel-echec', { nom, code });
+    if (code && s < 20) { const a = attentes.get(ref); if (a) a.arreter(); envoyer('logiciel-echec', { nom, code }); }
   });
   proc.unref();
 }
+// Lance un exécutable trouvé sur le disque, le surveille et attend sa fenêtre.
+function demarrer(l, ref, exe, args, t0, comment) {
+  noterLancement(`${l.nom} : ${comment || ''}${exe}`);
+  const p = spawn(exe, args || [], { detached: true, stdio: 'ignore', cwd: path.dirname(exe) });
+  surveiller(p, l.nom, exe, ref);
+  suivreLancement({ ref, nom: l.nom, pid: p.pid, exe }, t0);
+  return { ok: true };
+}
 async function lancerLogiciel(ref) {
+  const t0 = Date.now();
   const l = CAT.LOGICIELS[ref] || (config().logiciels || {})[ref];
   if (!l) return { ok: false, raison: 'inconnu' };
-  if (l.uri) { noterLancement(`${l.nom} : ${l.uri}`); await shell.openExternal(l.uri); return { ok: true }; }
+  if (FACTICE && process.platform !== 'win32') { noterLancement(`${l.nom} : lancement simulé`); suivreLancement({ ref, nom: l.nom }, t0); return { ok: true }; }
+  if (l.uri) { noterLancement(`${l.nom} : ${l.uri}`); await shell.openExternal(l.uri); suivreLancement({ ref, nom: l.nom }, t0); return { ok: true }; }
   // Certains logiciels se cherchent d'abord dans le menu Démarrer (Minecraft Bedrock avant le lanceur).
   for (const m of (l.menusAvant || [])) {
-    const r = await lancerParMenu(l, m); if (r) return r;
+    const r = await lancerParMenu(l, m, ref, t0); if (r) return r;
   }
   for (const c of (l.chemins || []).map(developper)) {
-    if (fs.existsSync(c)) { noterLancement(`${l.nom} : ${c}`); surveiller(spawn(c, [], { detached: true, stdio: 'ignore', cwd: path.dirname(c) }), l.nom, c); return { ok: true }; }
+    if (fs.existsSync(c)) return demarrer(l, ref, c, [], t0);
   }
   for (const m of (l.menus || (l.menu ? [l.menu] : []))) {
-    const r = await lancerParMenu(l, m); if (r) return r;
+    const r = await lancerParMenu(l, m, ref, t0); if (r) return r;
   }
   noterLancement(`${l.nom} : introuvable (chemins : ${(l.chemins || []).map(developper).join(' ; ') || 'aucun'})`);
   return { ok: false, raison: 'absent', nom: l.nom };
 }
-async function lancerParMenu(l, m) {
+async function lancerParMenu(l, m, ref, t0) {
   {
     const id = await idDemarrer(m, l.menuExact);
     // Un logiciel de bureau ({dossier connu}\chemin\x.exe) : lancé directement, comme ceux trouvés par leur chemin.
     // (Passer par l'Explorateur le soumettrait à la liste blanche des niveaux 1 et 2.)
     const direct = id && cheminDepuisMenu(id);
-    if (direct) { noterLancement(`${l.nom} : menu Démarrer, ${direct}`); surveiller(spawn(direct, [], { detached: true, stdio: 'ignore', cwd: path.dirname(direct) }), l.nom, direct); return { ok: true }; }
-    // explorer.exe rend la main tout de suite, souvent avec le code 1 : pas de surveillance possible ici.
-    if (id) { noterLancement(`${l.nom} : menu Démarrer ${id}`); spawn('explorer.exe', ['shell:AppsFolder\\' + id], { detached: true, stdio: 'ignore' }).unref(); return { ok: true }; }
+    if (direct) return demarrer(l, ref, direct, [], t0, 'menu Démarrer, ');
+    // explorer.exe rend la main tout de suite, souvent avec le code 1 : pas de surveillance du processus ici,
+    // mais sa fenêtre est attendue (paquet du Store, noms de processus connus).
+    if (id) { noterLancement(`${l.nom} : menu Démarrer ${id}`); spawn('explorer.exe', ['shell:AppsFolder\\' + id], { detached: true, stdio: 'ignore' }).unref(); suivreLancement({ ref, nom: l.nom, appId: id }, t0); return { ok: true }; }
   }
   return null;
 }
@@ -528,6 +610,41 @@ poser('lancer', async (t) => {
   if (t.type === 'jeu') { await shell.openExternal('steam://rungameid/' + encodeURIComponent(t.ref)); return { ok: true }; }
   return { ok: false };
 });
+// Les fenêtres des logiciels lancés par Flocon dans cette séance (pour la barre de Flocon) :
+// [{ ref, nom, titre, pid, processus }], une par processus. Un seul relevé PowerShell, gardé 1,5 s.
+let dernierReleve = { le: 0, fenetres: [] };
+function releverFenetres() {
+  if (FACTICE) {
+    // Banc d'essai : une fenêtre par logiciel lancé (pid fictif), pour brancher la barre hors Windows.
+    return Promise.resolve(lances.map((l) => ({ pid: l.pid, processus: l.ref, chemin: '', titre: l.nom + ' (simulé)' })));
+  }
+  if (process.platform !== 'win32' || !lances.length) return Promise.resolve([]);
+  if (Date.now() - dernierReleve.le < 1500) return Promise.resolve(dernierReleve.fenetres);
+  return new Promise((ok) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', LO.scriptFenetres()], { windowsHide: true, timeout: 10000, encoding: 'utf8' }, (err, out) => {
+      const fenetres = LO.lireLignes(out);
+      if (!err || fenetres.length) dernierReleve = { le: Date.now(), fenetres };
+      ok(fenetres);
+    });
+  });
+}
+async function fenetresLogiciels() { return LO.fenetresDesLancements(await releverFenetres(), lances); }
+poser('fenetresLogiciels', () => fenetresLogiciels());
+// Remet devant la fenêtre d'un logiciel lancé par Flocon. Seulement un pid de la liste ci-dessus : l'interface
+// ne peut pas faire passer devant n'importe quel programme. En plein écran, Flocon reste toujours devant :
+// la barre ne doit proposer ce geste qu'en mode bureau.
+poser('premierPlanLogiciel', async (pid) => {
+  const n = Number(pid);
+  if (!Number.isInteger(n) || n <= 0) return { ok: false, raison: 'invalide' };
+  if (pleinEcran) return { ok: false, raison: 'plein-ecran' };
+  dernierReleve.le = 0; // relevé frais : la fenêtre a pu se fermer depuis
+  const f = (await fenetresLogiciels()).find((x) => x.pid === n);
+  if (!f) return { ok: false, raison: 'absente' };
+  if (FACTICE || process.platform !== 'win32') return { ok: true, simule: true };
+  const sortie = await new Promise((ok) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', LO.scriptPremierPlan(n)], { windowsHide: true, timeout: 10000, encoding: 'utf8' }, (e, so) => ok(String(so || '').trim())));
+  noterLancement(`${f.nom} : remis au premier plan depuis la barre (${sortie || 'sans réponse'})`);
+  return { ok: /ok/.test(sortie), raison: /ok/.test(sortie) ? undefined : (sortie || 'echec') };
+});
 // Un site qui existe aussi en application (Incredibox) : si l'application est installée (Steam ou Microsoft Store,
 // achetée par le parent), on l'ouvre ; sinon la tuile ouvre le site.
 // Le programme qu'un lanceur .cmd ou .bat démarre : la première ligne qui nomme un .exe existant.
@@ -547,7 +664,9 @@ function exeDuLanceur(fichier) {
   return null;
 }
 poser('appliSite', async (ref) => {
+  const t0 = Date.now();
   const a = (CAT.SITES[ref] || {}).appli; if (!a || process.platform !== 'win32') return { ok: false };
+  const nom = CAT.SITES[ref].nom || ref;
   // Une copie posée par le parent sur le disque (ex. C:\Games\Incredibox…\Launcher.cmd) : cherchée sur deux niveaux.
   if (a.local) {
     const trouver = (d, prof) => {
@@ -564,14 +683,25 @@ poser('appliSite', async (ref) => {
       // fichiers .cmd sont bloqués (DisableCMD). On lit donc le .cmd pour y trouver le programme qu'il démarre.
       const exe = /\.(cmd|bat)$/i.test(c) ? exeDuLanceur(c) : { exe: c, args: [] };
       const p = exe ? spawn(exe.exe, exe.args, { detached: true, stdio: 'ignore', cwd: path.dirname(exe.exe) }) : spawn('cmd.exe', ['/c', c], { detached: true, stdio: 'ignore', cwd: path.dirname(c), windowsHide: true });
-      p.unref(); return { ok: true };
+      p.unref();
+      suivreLancement({ ref, nom, pid: exe ? p.pid : null, exe: exe ? exe.exe : c }, t0);
+      return { ok: true };
     }
   }
-  if (a.steam && jeuxSteam().some((j) => j.id === a.steam)) { await shell.openExternal('steam://rungameid/' + a.steam); return { ok: true }; }
+  if (a.steam && jeuxSteam().some((j) => j.id === a.steam)) { noterLancement(`${ref} : Steam ${a.steam}`); await shell.openExternal('steam://rungameid/' + a.steam); suivreLancement({ ref, nom }, t0); return { ok: true }; }
   if (a.store && /^[\w.-]+$/.test(a.store)) {
+    // D'abord le menu Démarrer déjà lu (immédiat) ; sinon l'ancienne recherche par PowerShell (plusieurs secondes).
+    const m = await lireMenuDemarrer();
+    const entree = m && m.liste.find((x) => /!/.test(x.AppID) && (LO.paquetDepuisAppId(x.AppID) || '').toLowerCase().includes(a.store.toLowerCase()));
+    if (entree) {
+      noterLancement(`${ref} : menu Démarrer ${entree.AppID}`);
+      spawn('explorer.exe', ['shell:AppsFolder\\' + entree.AppID], { detached: true, stdio: 'ignore' }).unref();
+      suivreLancement({ ref, nom, appId: entree.AppID }, t0);
+      return { ok: true };
+    }
     const cmd = `$p = Get-AppxPackage -Name '*${a.store}*' | Select-Object -First 1; if ($p) { $id = (Get-AppxPackageManifest $p).Package.Applications.Application | Select-Object -First 1 -ExpandProperty Id; Start-Process ('shell:AppsFolder\\' + $p.PackageFamilyName + '!' + $id); 'ok' }`;
     const sortie = await new Promise((ok) => { execFile('powershell.exe', ['-NoProfile', '-Command', cmd], { windowsHide: true, timeout: 20000 }, (e, so) => ok(String(so || ''))); });
-    if (/ok/.test(sortie)) return { ok: true };
+    if (/ok/.test(sortie)) { noterLancement(`${ref} : Microsoft Store (${a.store})`); suivreLancement({ ref, nom }, t0); return { ok: true }; }
   }
   return { ok: false };
 });

@@ -481,6 +481,8 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     // La calculatrice prend le premier plan (le message part seul) ; sinon le bouton D’accord le ferme.
     await page.waitForFunction(() => !document.body.innerText.includes('Calculatrice s’ouvre'), null, { timeout: 30000 }).catch(async () => { await clic('[data-a="finOuverture"]'); });
     assert.ok(!(await page.locator('text=Calculatrice s’ouvre').count()), 'message d’attente resté affiché');
+    // Pour information : ce que Flocon a noté (temps entre le clic et l'apparition de la fenêtre).
+    try { const j = path.join(process.env.APPDATA, 'Flocon', 'lancements.log'); console.log('   journal : ' + fs.readFileSync(j, 'utf8').split(/\r?\n/).filter((l) => /Calculatrice|menu Démarrer lu/.test(l)).slice(-6).join('\n   journal : ')); } catch (e) { console.log('   journal illisible : ' + e.message); }
     try { execFileSync('taskkill', ['/F', '/IM', 'CalculatorApp.exe', '/IM', 'calc.exe'], { stdio: 'ignore' }); } catch (e) { /* déjà fermée */ }
     await appli.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus());
   });
