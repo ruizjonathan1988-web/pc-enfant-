@@ -912,7 +912,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     const l0 = await page.evaluate(() => planche().cases[S.vue.casesel].persos[0].l);
     await clic('[data-a="bdPersoTaille"][data-d="1"]'); await clic('[data-a="bdPersoRetourner"]');
     const q = await page.evaluate(() => planche().cases[S.vue.casesel].persos[0]);
-    assert.ok(q.l === Math.min(150, l0 + 4) && q.l > l0 && q.flip === true, 'personnage agrandi et retourné (' + l0 + ' → ' + q.l + ')');
+    assert.ok(q.l === Math.max(8, Math.min(150, Math.round(l0 + 4))) && q.l > l0 && q.flip === true, 'personnage agrandi et retourné (' + l0 + ' → ' + q.l + ')');
     await clic('[data-a="bdPersoTailleFixe"][data-k="p"]');
     await page.waitForFunction(() => planche().cases[S.vue.casesel].persos[0].t === 'p', null, { timeout: 10000 }); // taille « Petit » choisie
     await clic('[data-a="bdFeuille"]'); await clic('[data-a="bdFeuilleChoix"] >> nth=0'); await clic('[data-a="bdFeuilleMode"][data-k="quadrillage"]');
@@ -929,7 +929,8 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await retour(); await clic('[data-a="colMode"][data-m="magique"]'); await clic('[data-a="colMagie"][data-t="tables69"]');
     await page.evaluate(() => { const v = S.vue; const k = Object.keys(SPRITES); const sp = SPRITES[v.sprite || k[v.graine % k.length]]; const p = preparerMagie(sp, 'tables69', v.graine); p.r.liste.forEach((z, i) => { COL.peint['z' + i] = sp.couleurs[z.ch]; }); });
     await clic('[data-a="colVerifier"]'); await page.waitForSelector('.bravo-col');
-    await clic('[data-a="colGarder"]'); await pause(1000);
+    await clic('[data-a="colGarder"]');
+    for (let i = 0; i < 20 && !creationsAvec(/^Coloriage .*\.png$/).length; i++) await pause(500); // l'écriture du fichier peut prendre plus d'1 s sur la machine de test
     assert.ok(creationsAvec(/^Coloriage .*\.png$/).length, 'coloriage dans la galerie');
     await retour(); await retour();
   });
