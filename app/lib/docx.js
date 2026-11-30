@@ -29,7 +29,11 @@ const para = (texte, style) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}
 
 function exposeDocx(x, etapes) {
   const corps = [para(x.sujet || 'Mon exposé', 'Title')];
-  if (x.pourQuand) corps.push(para('Pour le ' + x.pourQuand, 'Subtitle'));
+  if (x.pourQuand) {
+    // Depuis la 1.8, la date est choisie dans un calendrier (2026-12-10) : on l'écrit en toutes lettres.
+    const iso = /^\d{4}-\d{2}-\d{2}$/.test(x.pourQuand);
+    corps.push(para('Pour le ' + (iso ? new Date(x.pourQuand + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : x.pourQuand), 'Subtitle'));
+  }
   const titres = ['Mes trois questions', 'Mes sources', 'Mes notes', 'Mon plan'];
   titres.forEach((t, i) => {
     const notes = ((x.etapes || [])[i] || {}).notes || '';
