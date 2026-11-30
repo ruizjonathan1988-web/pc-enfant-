@@ -171,8 +171,8 @@ Object.assign(A, {
   mainsEnregistrer: async () => {
     const d = defiDe(S.vue.id); if (!d) return;
     if (!S.vue.humeur) { toast('Dis-moi d’abord comment ça s’est passé.'); return; }
-    let photo = '';
-    if (MAINS.photo) { const r = await F.creationPhoto('Défi ' + d.titre, MAINS.photo.octets); if (r && r.ok) photo = r.nom; }
+    let photo = '', chemin = '';
+    if (MAINS.photo) { const r = await F.creationPhoto('Défi ' + d.titre, MAINS.photo.octets); if (r && r.ok) { photo = r.nom; chemin = r.chemin || ''; } }
     const avant = nbReussis();
     S.profil.defisMains = S.profil.defisMains || {};
     (S.profil.defisMains[d.id] = S.profil.defisMains[d.id] || []).push({ le: new Date().toISOString(), mesure: String(S.vue.mesure || '').trim().slice(0, 12), ameliore: String(S.vue.ameliore || '').trim().slice(0, 120), humeur: S.vue.humeur, photo });
@@ -180,7 +180,7 @@ Object.assign(A, {
     MAINS.photo = null; couperCamMains();
     const palier = PALIERS_MAINS.find((p) => avant < p.n && nbReussis() >= p.n);
     S.vue = { ref: 'mains', id: d.id, depuis: S.vue.depuis, bravo: true }; render();
-    const z = document.querySelector('.mains'); if (z) z.insertAdjacentHTML('afterbegin', `<div class="panneau bravo-mains">${pluieDeFlocons(30)}<h3>${palier ? palier.e + ' Nouveau titre : ' + esc(palier.nom) + ' !' : '🎉 Bravo !'}</h3><p style="margin:0">${photo ? 'Ta photo est rangée dans ta galerie. ' : ''}Regarde « Encore plus fort » pour aller plus loin.</p></div>`);
+    const z = document.querySelector('.mains'); if (z) z.insertAdjacentHTML('afterbegin', `<div class="panneau bravo-mains">${pluieDeFlocons(30)}<h3>${palier ? palier.e + ' Nouveau titre : ' + esc(palier.nom) + ' !' : '🎉 Bravo !'}</h3><p style="margin:0">${photo ? 'Ta photo est rangée dans ta galerie. ' : ''}Regarde « Encore plus fort » pour aller plus loin.</p>${chemin && typeof libelleMontrer === 'function' ? `<div class="rang"><button class="btn doux petit" data-a="montrerFichier" data-chemin="${esc(chemin)}" data-titre="${esc('Défi ' + d.titre)}">${esc(libelleMontrer())}</button></div>` : ''}</div>`);
   },
   mainsPlacard: () => { S.vue = { ref: 'mains', placard: true, depuis: S.vue }; render(); },
   mainsPlacardCocher: (d) => { S.profil.placard = Object.assign({}, placard(), { [d.id]: !placard()[d.id] }); F.profil(S.profil); render(); },

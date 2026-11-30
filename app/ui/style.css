@@ -1009,3 +1009,38 @@ body.menu-flocon #site{visibility:hidden}
 .dialogue-garder .rang{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 /* Le clic droit sur une appli du menu ou de la barre : au-dessus du menu. */
 #ecran-bureau>.menu-ctx{z-index:70}
+
+/* ===== Montrer à Papa (montrer.js) ===== */
+/* Dans ses dossiers : le bouton sous la vignette, ou « Montré à Papa · Retirer » */
+.fic .montrer-b{display:inline-flex;align-items:center;gap:6px;margin-top:4px;font-size:var(--t-s);font-weight:800;color:#2E5E8C;background:#E4EEF8;border-radius:10px;padding:6px 11px}
+.fic .montrer-b:hover{background:#D4E3F3}
+.explo-outils .montrer-b{display:inline-flex;align-items:center;gap:6px;background:#E4EEF8;color:#2E5E8C}
+.montrer-etat{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:4px 8px;margin-top:4px;font-size:var(--t-s);font-weight:800;color:#2E5E8C}
+.montrer-etat button{font-size:var(--t-s);font-weight:800;color:var(--douce);text-decoration:underline;padding:4px 8px;border-radius:8px;background:none}
+.montrer-etat button:hover{background:#F1E8DC;color:var(--encre-bureau)}
+.montrer-etat.grand{margin:0;font-size:var(--t-m);padding:4px 12px;background:#E4EEF8;border-radius:var(--r-m)}
+.montrer-rappel{flex:none;background:#E7F0FA;border-radius:var(--r-m);padding:10px 14px;line-height:1.35}
+.montrer-main{font-family:'Patrick Hand','Nunito',sans-serif;font-weight:400;font-size:20px;color:#2B3346}
+/* Sur le bureau : la note du parent, façon pense-bête bleu ciel */
+.postit.montrer-note{background:#D6E8F7}
+.postit.montrer-note h5{align-items:flex-start;line-height:1.2}
+.postit.montrer-note h5 .grow{flex:1;min-width:0}
+.postit.montrer-note h5 button.montrer-ranger{width:auto;height:auto;min-height:36px;margin:-6px -8px 0 4px;padding:4px 10px;font:800 var(--t-s) 'Nunito',sans-serif;background:rgba(255,255,255,.6);border-radius:10px}
+.postit.montrer-note h5 button.montrer-ranger:hover{background:#fff}
+.montrer-note-corps{display:flex;gap:10px;align-items:flex-start}
+.montrer-note-corps img{width:56px;height:56px;object-fit:cover;border-radius:6px;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.18);background:#fff}
+.montrer-note-corps p{margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
+.montrer-signe{margin:6px 0 0;text-align:right;font-size:22px}
+.montrer-signe:before{content:"— "}
+/* Dans l'Espace parent */
+.montrer-p .montrer-aide{background:var(--surface-2);border-radius:var(--r-m);padding:8px 12px;font-size:var(--t-s)}
+.montrer-p .montrer-aide summary{cursor:pointer;font-weight:800}
+.montrer-p .montrer-aide p,.montrer-p .montrer-aide ul{margin:6px 0}
+.montrer-p .montrer-signature{align-items:center;gap:6px 10px}
+.montrer-p-liste{display:flex;flex-direction:column;gap:10px}
+.montrer-p-item{display:flex;gap:14px;align-items:flex-start;background:#fff;border-radius:var(--r-m);padding:10px;box-shadow:var(--ombre-s)}
+.montrer-p-apercu{width:150px;height:112px;flex:none;border-radius:var(--r-s);background:#F7F1E8;display:grid;place-items:center;overflow:hidden}
+.montrer-p-apercu img,.montrer-p-apercu video{width:100%;height:100%;object-fit:contain}
+.montrer-p-apercu .vign{padding:6px;text-align:center;font-size:var(--t-s)}
+.montrer-p-corps{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.montrer-p-rep{margin:0;background:#E7F0FA;border-radius:var(--r-s);padding:8px 12px}
