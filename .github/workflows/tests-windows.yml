@@ -25,6 +25,10 @@ jobs:
         run: node tests/lisme.test.js
       - name: Logiciels extérieurs (menu Démarrer, fenêtres, attente bornée)
         run: node tests/logiciels-ouverts.test.js
+      - name: Réglages parent (temps par jour, aides de Windows, transparence une fois par jour)
+        env:
+          FLOCON_DEV: '1'
+        run: node tests/reglages.test.js
       - name: Outils du robot (Playwright, sans navigateur)
         run: npm install --no-save --no-audit --no-fund --prefix tests/windows playwright-core@1
       - name: Fabriquer le paquet (comme la release)

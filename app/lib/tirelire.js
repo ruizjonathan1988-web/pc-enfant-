@@ -74,6 +74,40 @@ function etatPlage(plages, date) {
   return { ouverte, rouvre: r ? r.toISOString() : null, finDans: ouverte ? minutesAvantFin(plages, date) : null };
 }
 
+// ---------- Temps par jour ----------
+// config.tempsJour : absent ou null (pas de limite par jour : seulement les jetons de la semaine, comme avant),
+// ou { semaine, mercredi, weekend } en minutes (null = sans limite ce jour-là). Mêmes jours que les plages horaires.
+// Le temps « à deux » ne compte pas. Les nouvelles installations reçoivent TEMPS_JOUR_DEFAUT (installer.ps1) ;
+// une installation existante n'a pas de tempsJour, donc rien ne change pour elle.
+const TEMPS_JOUR_DEFAUT = { semaine: 60, mercredi: 90, weekend: 90 };
+function normaliserTempsJour(t) {
+  if (!t || typeof t !== 'object') return null;
+  const r = {}; let un = false;
+  for (const j of JOURS_PLAGES) {
+    const v = t[j];
+    const n = v === null || v === undefined || v === '' ? NaN : Math.floor(Number(v));
+    if (Number.isFinite(n) && n >= 0) { r[j] = Math.min(24 * 60, Math.floor(n / JETON_MIN) * JETON_MIN); un = true; } else r[j] = null;
+  }
+  return un ? r : null;
+}
+function cleJour(date) { const j = date.getDay(); return j === 0 || j === 6 ? 'weekend' : j === 3 ? 'mercredi' : 'semaine'; }
+function jourLocal(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// Jetons déjà dépensés ce jour-là (séances commencées ce jour, sans le temps « à deux », jetons rendus déduits).
+function jetonsPrisLeJour(etat, date) {
+  if (!etat) return 0;
+  const k = jourLocal(date); let n = 0;
+  for (const x of etat.journal || []) if (x && !x.aDeux && x.debut && jourLocal(new Date(x.debut)) === k) n += Math.max(0, (x.pris || 0) - (x.rendus || 0));
+  const s = etat.session;
+  if (s && !s.fermee && !s.aDeux && s.debut && jourLocal(new Date(s.debut)) === k) n += s.pris || 0;
+  return n;
+}
+// Jetons qu'elle peut encore prendre aujourd'hui (null : pas de limite par jour).
+function resteJour(config, etat, date) {
+  const t = normaliserTempsJour(config && config.tempsJour); if (!t) return null;
+  const m = t[cleJour(date)]; if (m === null) return null;
+  return Math.max(0, Math.floor(m / JETON_MIN) - jetonsPrisLeJour(etat, date));
+}
+
 function etatInitial(config, maintenant) {
   return { version: 1, semaine: idSemaine(maintenant), jetonsRestants: config.jetonsSemaine, session: null, attente: 0, journal: [] };
 }
@@ -133,7 +167,9 @@ function tic(etatEntree, config, demande, maintenant, actif) {
       etat.refusPlage = demande.sessionId; message = 'hors-plage';
     } else {
     if (etat.session && !etat.session.fermee) fermerSession(etat, config, 'nouvelle', maintenant);
-    const max = Math.min(config.maxParSeance, etat.jetonsRestants);
+    // Temps par jour : pas plus de jetons que ce qu'il reste pour aujourd'hui.
+    const rj = resteJour(config, etat, maintenant);
+    const max = Math.min(config.maxParSeance, etat.jetonsRestants, rj === null ? Infinity : rj);
     const pris = aDeux ? 0 : Math.max(0, Math.min(Math.floor(Number(demande.jetons) || 0), max));
     etat.jetonsRestants -= pris;
     etat.session = { id: demande.sessionId, debut: maintenant.toISOString(), pris, aDeux, minutes: 0, fermee: false };
@@ -191,7 +227,7 @@ function tic(etatEntree, config, demande, maintenant, actif) {
 }
 
 // Changements demandés depuis le panneau parent : appliqués seulement avec le bon code.
-const CLES_PARENT = ['plages', 'pauseMax', 'jetonsSemaine', 'maxParSeance', 'aDeuxMaxMinutes', 'sites', 'jeux', 'logiciels', 'niveau', 'interdits'];
+const CLES_PARENT = ['plages', 'pauseMax', 'jetonsSemaine', 'maxParSeance', 'aDeuxMaxMinutes', 'sites', 'jeux', 'logiciels', 'niveau', 'interdits', 'tempsJour', 'aidesWindows'];
 function appliquerParent(config, etat, requete) {
   if (!requete || !pinValide(config, requete.pin)) return { ok: false, config, etat };
   const c = JSON.parse(JSON.stringify(config));
@@ -202,6 +238,9 @@ function appliquerParent(config, etat, requete) {
   c.maxParSeance = Math.max(1, Math.min(8, Math.floor(Number(c.maxParSeance) || 1)));
   c.niveau = Math.max(1, Math.min(4, Math.floor(Number(c.niveau) || 1)));
   if (ch.plages !== undefined) c.plages = normaliserPlages(ch.plages);
+  if (ch.tempsJour !== undefined) c.tempsJour = normaliserTempsJour(ch.tempsJour);
+  // Aides de Windows (Narrateur, Loupe, sous-titres) : seulement un vrai « oui » les permet.
+  if (ch.aidesWindows !== undefined) c.aidesWindows = ch.aidesWindows === true;
   if (c.pauseMax !== undefined) c.pauseMax = Math.max(0, Math.min(90, Math.floor(Number(c.pauseMax) || 0)));
   if (ch.ajouterJetons && e) e.jetonsRestants = Math.max(0, e.jetonsRestants + Math.floor(Number(ch.ajouterJetons)));
   // Depuis le téléphone : terminer la séance en cours (les jetons non commencés sont rendus, comme toujours).
@@ -230,4 +269,4 @@ function configParDefaut() {
   };
 }
 
-module.exports = { normaliserPlages, plageDuJour, dansPlage, minutesAvantFin, prochaineOuverture, etatPlage, PAUSE_MAX, JETON_MIN, hacherPin, pinValide, idSemaine, etatInitial, limiteSession, fermerSession, tic, appliquerParent, configParDefaut };
+module.exports = { TEMPS_JOUR_DEFAUT, normaliserTempsJour, cleJour, jetonsPrisLeJour, resteJour, normaliserPlages, plageDuJour, dansPlage, minutesAvantFin, prochaineOuverture, etatPlage, PAUSE_MAX, JETON_MIN, hacherPin, pinValide, idSemaine, etatInitial, limiteSession, fermerSession, tic, appliquerParent, configParDefaut };

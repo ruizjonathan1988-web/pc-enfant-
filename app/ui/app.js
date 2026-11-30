@@ -111,6 +111,12 @@ function jetonsRestants() {
   if (e && e.semaine) return e.jetonsRestants;
   return S.config.jetonsSemaine;
 }
+// Jetons qu'elle peut prendre aujourd'hui : la tirelire, et le temps par jour s'il y en a un (calculé par main.js
+// avec la même règle que le gardien, qui fait foi).
+function jetonsAujourdhui() {
+  const r = jetonsRestants(); const j = S.config.resteJour;
+  return typeof j === 'number' ? Math.max(0, Math.min(r, j)) : r;
+}
 
 async function sonder() {
   try {
@@ -238,7 +244,9 @@ function quandRouvre(iso) {
 }
 function heureFermeture(finDans) { const d = new Date(Date.now() + finDans * 60000); return d.getHours() + ' h' + (d.getMinutes() ? ' ' + String(d.getMinutes()).padStart(2, '0') : ''); }
 function vueAccueil() {
-  const a = S.accueil; const restants = jetonsRestants(); const max = Math.max(0, Math.min(S.config.maxParSeance, restants));
+  const a = S.accueil; const restants = jetonsRestants(); const max = Math.max(0, Math.min(S.config.maxParSeance, jetonsAujourdhui()));
+  // Temps par jour atteint, mais des jetons restent pour la semaine : ce sera pour demain.
+  const finJour = restants > 0 && max === 0;
   const choisi = typeof portraitSrc === 'function' ? portraitSrc() : S.profil.avatar;
   const portrait = choisi && (S.profil.avatar || (S.profil.bureau && S.profil.bureau.portrait)) ? `<img src="${esc(choisi)}" alt="">` : `<img src="${imgCompa(restants === 0 ? 'attend' : 'portrait', null, 'salut')}" alt="">`;
   const h = new Date(); const heure = String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0');
@@ -248,7 +256,7 @@ function vueAccueil() {
     if (a.jetons > max) a.jetons = max;
     if (a.jetons < 1 && max >= 1) a.jetons = 1;
     const pieces = Array.from({ length: restants }, (_, i) => `<span class="jeton ${i < a.jetons && !a.aDeuxPin ? 'pris' : ''}">15</span>`).join('');
-    const vide = restants === 0;
+    const vide = restants === 0 || finJour;
     const pl = S.config.plage;
     if (pl && !pl.ouverte) {
       corps = `<h1>Bonjour ${esc(prenom())} !</h1>
@@ -260,8 +268,9 @@ function vueAccueil() {
     corps = `<h1>Bonjour ${esc(prenom())} !</h1>
       <p class="chapo">Il reste <b>${restants} jeton${restants > 1 ? 's' : ''}</b> dans ta tirelire cette semaine.</p>
       <div class="rang">${pieces || '<span class="muet">Ta tirelire est vide jusqu’à lundi.</span>'}</div>
+      ${finJour ? '<p class="muet temps-jour-fini" style="margin:0">Pour aujourd’hui, c’est fini : tes jetons t’attendent demain. En attendant : un livre, des feutres, une construction, un jeu dehors… ou une séance avec un adulte.</p>' : ''}
       ${rappels}
-      ${vide ? '' : `<div class="rang entre"><div class="compteur"><button class="rond" data-a="jetonsMoins" aria-label="un de moins">−</button><span class="val">${a.jetons}</span><button class="rond" data-a="jetonsPlus" aria-label="un de plus">+</button></div><span class="titre" style="font-size:22px">${a.jetons * 15} minutes</span></div><p class="muet" style="margin:0">Au maximum ${S.config.maxParSeance} jetons par séance. Ceux que tu ne commences pas reviennent dans ta tirelire.</p>`}
+      ${vide ? '' : `<div class="rang entre"><div class="compteur"><button class="rond" data-a="jetonsMoins" aria-label="un de moins">−</button><span class="val">${a.jetons}</span><button class="rond" data-a="jetonsPlus" aria-label="un de plus">+</button></div><span class="titre" style="font-size:22px">${a.jetons * 15} minutes</span></div><p class="muet" style="margin:0">Au maximum ${S.config.maxParSeance} jetons par séance${typeof S.config.resteJour === 'number' && S.config.resteJour < S.config.maxParSeance ? `, et encore ${S.config.resteJour} aujourd’hui` : ''}. Ceux que tu ne commences pas reviennent dans ta tirelire.</p>`}
       ${pl && pl.finDans !== null && pl.finDans < a.jetons * 15 && !vide ? `<p class="muet" style="margin:0">L’ordinateur se met en pause à ${esc(heureFermeture(pl.finDans))} : il te reste ${pl.finDans} minutes.</p>` : ''}
       <div class="rang entre"><button class="btn doux" data-a="aDeux">À deux avec un adulte (gratuit)</button>${vide ? '<button class="btn" data-a="eteindre">Éteindre</button>' : '<button class="btn grand" data-a="versIntention">Suivant</button>'}</div>`;
     }
@@ -699,11 +708,13 @@ function vueVoile() {
     return `<div class="voile"><div class="carte verre" style="width:min(760px,94vw)"><div class="entete"><h2>Espace parent</h2><button class="btn doux petit" data-a="fermerVoile">Fermer</button></div>
       ${typeof montrerPanneauParent === 'function' ? montrerPanneauParent() : ''}
       <div class="panneau"><h3>Tirelire</h3><div class="rang"><label>Jetons par semaine <input class="champ" style="width:90px" type="number" min="0" max="40" data-in="pJetons" value="${v.jetonsSemaine}"></label><label>Maximum par séance <input class="champ" style="width:90px" type="number" min="1" max="8" data-in="pMax" value="${v.maxParSeance}"></label><label>Ajouter tout de suite <input class="champ" style="width:90px" type="number" min="0" max="20" data-in="pAjout" value="${v.ajouter || 0}"></label></div><p class="muet" style="margin:0">Il reste ${jetonsRestants()} jetons cette semaine. Un jeton = 15 minutes.</p></div>
+      ${panneauTempsJour(v)}
       ${panneauPlages(v)}
       <div class="panneau"><h3>Ses jeux</h3>${steam.length ? `<div class="rang">${steam.map((j) => `<button class="puce ${jeuxOn.has(j.id) ? 'on' : ''}" data-a="pJeu" data-id="${esc(j.id)}" data-nom="${esc(j.nom)}">${esc(j.nom)}</button>`).join('')}</div>` : '<p class="muet" style="margin:0">Aucun jeu Steam trouvé sur cet ordinateur. Installez-les depuis Steam (Steam Families), puis revenez ici.</p>'}</div>
       <div class="panneau"><h3>Sites en plus</h3><p class="muet" style="margin:0">Les sites des tuiles de Flocon sont toujours permis. Ajoutez ici d’autres sites, un domaine par ligne (par exemple « monecole.fr »). Rien d’autre ne s’ouvre, et les autres navigateurs sont bloqués sur sa session.</p><textarea class="champ" data-in="pSites" rows="4" placeholder="monecole.fr">${esc(sites)}</textarea></div>
       <div class="panneau"><h3>Permis</h3><div class="rang">${D.catalogue.PERMIS.map((x) => `<button class="puce ${Number(v.niveau) === x.n ? 'on' : ''}" data-a="pNiveau" data-n="${x.n}">${x.n}. ${esc(x.nom)}</button>`).join('')}</div><p class="muet" style="margin:0">Au niveau 3, Edge s’ouvre sur sa session, limité aux sites autorisés. Au niveau 4, elle peut fermer Flocon et la fin de séance laisse cinq minutes.</p></div>
       <div class="panneau"><h3>Sur votre téléphone</h3><p class="muet" style="margin:0">Voir la semaine, ajouter des jetons, changer le niveau ou terminer une séance depuis votre téléphone, connecté au Wi-Fi de la maison. Ouvrez cette adresse dans son navigateur, puis tapez votre code :</p><b class="adresse-parent">${(v.adresses || []).map(esc).join('<br>') || 'Cet ordinateur n’est pas connecté à un réseau.'}</b><span class="muet">Si la page ne s’ouvre pas : dans les paramètres Wi-Fi de cet ordinateur, réglez le réseau de la maison sur « Privé ».</span></div>
+      <div class="panneau"><h3>Aides de Windows</h3><label class="rang aides-windows" style="flex-wrap:nowrap;align-items:flex-start;gap:10px"><input type="checkbox" data-in="pAides" ${v.aidesWindows ? 'checked' : ''} style="width:22px;height:22px;flex:none;margin-top:2px"><span>Aides de Windows pour lire et voir (Narrateur, Loupe, sous-titres)</span></label><p class="muet" style="margin:0">Cochée, la session de ${esc(prenom() || 'votre enfant')} peut ouvrir le Narrateur (Windows + Ctrl + Entrée), la Loupe (Windows + « + ») et les Sous-titres en direct (Windows + Ctrl + L, sur Windows 11). Non cochée, ces aides restent fermées aux niveaux 1 à 3, comme les autres programmes de Windows. Au niveau 4, elles sont toujours permises.</p></div>
       <div class="panneau"><h3>Programmes interdits</h3><p class="muet" style="margin:0">Les navigateurs et l’invite de commandes le sont déjà. Ajoutez ici, un par ligne, le nom des programmes à bloquer sur sa session (par exemple les logiciels professionnels de la famille). Pour trouver un nom : clic droit sur le raccourci, Propriétés, la cible se termine par « nom.exe ».</p><textarea class="champ" data-in="pInterdits" rows="3" placeholder="exemple.exe">${esc(v.interdits || '')}</textarea></div>
       ${typeof revPanneauParent === 'function' ? revPanneauParent() : ''}
       <div class="panneau"><h3>Atelier de première connexion</h3><div class="rang entre"><span class="muet">Pour que ${esc(prenom() || 'votre enfant')} choisisse elle-même ou lui-même son compagnon, son monde et son portrait. Ses créations et sa tirelire ne bougent pas.</span><button class="btn doux petit" data-a="pRefaireAtelier">Refaire l’atelier</button></div></div>
@@ -711,6 +722,19 @@ function vueVoile() {
       <div class="rang entre"><span class="muet">Les changements sont appliqués dans la minute.</span><button class="btn" data-a="pEnregistrer">Enregistrer</button></div></div></div>`;
   }
   return '';
+}
+
+// Temps par jour (espace parent) : par défaut, sur une nouvelle installation, 1 h en semaine, 1 h 30 le mercredi
+// et le week-end (installer.ps1) ; une installation plus ancienne n'en a pas. Le gardien fait foi (tirelire.js, resteJour).
+const TEMPS_JOUR_MODELE = { semaine: 60, mercredi: 90, weekend: 90 };
+const dureeTexte = (m) => (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''));
+function panneauTempsJour(v) {
+  const t = v.tempsJour;
+  if (!t) return `<div class="panneau"><h3>Temps par jour</h3><div class="rang entre"><span class="muet">Aucune limite par jour : seulement les jetons de la semaine.</span><button class="btn doux petit" data-a="pTempsJourOn">Fixer un temps par jour</button></div></div>`;
+  const choix = (j) => `<select class="champ" style="width:160px" data-in="pTempsJour" data-j="${j}"><option value="" ${t[j] === null ? 'selected' : ''}>Sans limite</option>${Array.from({ length: 17 }, (_, i) => i * 15).map((m) => `<option value="${m}" ${t[j] === m ? 'selected' : ''}>${m ? dureeTexte(m) : 'Pas d’ordinateur'}</option>`).join('')}</select>`;
+  return `<div class="panneau temps-jour"><h3>Temps par jour</h3><p class="muet" style="margin:0">Le plus qu’elle ou il peut prendre de jetons dans une journée. Le temps « à deux » ne compte pas.</p>
+    ${JOURS_PARENT.map(([j, nom]) => `<label class="rang entre" style="gap:6px 10px"><b>${nom}</b>${choix(j)}</label>`).join('')}
+    <div class="rang fin"><button class="btn doux petit" data-a="pTempsJourOff">Retirer le temps par jour</button></div></div>`;
 }
 
 // Plages horaires (espace parent) : par défaut aucune ; « Activer » propose un modèle à ajuster.
@@ -925,13 +949,33 @@ async function commencer() {
   if (!vers[1] && a.intention && typeof INTENTION_VERS_CAT !== 'undefined' && INTENTION_VERS_CAT[a.intention]) ouvrirMenu(INTENTION_VERS_CAT[a.intention]);
   dire(a.libre.trim() ? 'Aujourd’hui, tu viens pour : ' + a.libre.trim() + '. Bonne séance !' : 'Bienvenue ! Bonne séance, ' + prenom() + '.');
   $('#mascotte').innerHTML = vueMascotte();
+  regardAuBureau();
 }
+
+// Transparence (lib/regard.js) : un adulte a ouvert l'Espace parent depuis sa dernière phrase ? Une petite phrase
+// neutre sur son bureau (colonne de droite), une fois par jour au plus, sans dire ce qui a été regardé.
+async function regardAuBureau() {
+  const avant = S.regardPhrase;
+  S.regardPhrase = null; // celle d'une séance précédente ne reste pas
+  if (window.REGARD && S.profil) {
+    try { if (typeof montrerCharger === 'function') await montrerCharger(); } catch (e) { /* signature inconnue : « Un adulte » */ }
+    const qui = typeof motMontrer === 'function' ? motMontrer() : '';
+    const t = REGARD.phrase(S.profil.regardParent, new Date(), qui);
+    if (t) {
+      S.regardPhrase = t;
+      S.profil.regardParent = REGARD.marquerDit(S.profil.regardParent, new Date());
+      await sauverProfil();
+    }
+  }
+  if ((avant || S.regardPhrase) && S.ecran === 'bureau' && typeof majDroite === 'function') majDroite(true);
+}
+function regardHtml() { return S.regardPhrase ? `<p class="regard-parent verre" role="status">${esc(S.regardPhrase)}</p>` : ''; }
 
 async function allerFin(temps) {
   // Ce qui attendait d'être enregistré (pense-bêtes, textes) part tout de suite.
   try { await sauverToutDeSuite(); } catch (e) { /* on part quand même */ }
   fermerSite();
-  S.fin = { choix: [], texte: '', temps: !!temps };
+  S.fin = { choix: [], texte: '', temps: !!temps }; S.regardPhrase = null;
   S.ecran = 'fin'; S.vue = null; fenReinit();
   await F.mode(true);
   render();
@@ -988,7 +1032,7 @@ const A = {
   },
   // accueil
   jetonsMoins: () => { S.accueil.jetons = Math.max(1, S.accueil.jetons - 1); render(); },
-  jetonsPlus: () => { S.accueil.jetons = Math.min(Math.min(S.config.maxParSeance, jetonsRestants()), S.accueil.jetons + 1); render(); },
+  jetonsPlus: () => { S.accueil.jetons = Math.min(Math.min(S.config.maxParSeance, jetonsAujourdhui()), S.accueil.jetons + 1); render(); },
   aDeux: () => demanderPin('À deux : code de l’adulte', (pin) => { S.accueil.aDeuxPin = pin; S.accueil.etape = 'intention'; render(); }),
   versIntention: () => { if (S.config.plage && !S.config.plage.ouverte) { render(); return; } S.accueil.aDeuxPin = null; S.accueil.etape = 'intention'; render(); },
   versTirelire: () => { S.accueil.etape = 'tirelire'; render(); },
@@ -1116,12 +1160,19 @@ const A = {
   pinAnnuler: () => { S.voile = null; render(); },
   fermerVoile: () => { S.voile = null; render(); },
   espaceParent: () => demanderPin('Espace parent', async (pin) => {
+    // Transparence : à sa prochaine séance, elle verra qu'un adulte est passé ici (lib/regard.js). Rien d'autre n'est noté.
+    if (window.REGARD) {
+      try { if (typeof montrerCharger === 'function') await montrerCharger(); } catch (e) { /* rien */ }
+      const montrees = typeof MO !== 'undefined' && MO.d && window.MONTRER ? MONTRER.pourParent(MO.d).length : 0;
+      S.profil.regardParent = REGARD.noter(S.profil.regardParent, new Date(), montrees > 0);
+      sauverProfil();
+    }
     const steam = await F.jeuxSteam();
     // Le panneau ne montre que les sites ajoutés : ceux de Flocon sont toujours permis.
     const cat = new Set(Object.values(D.catalogue.SITES).flatMap((s) => s.domaines));
     const sitesActuels = (S.config.sites || []).map((d) => String(d).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '')).filter((d) => d && !cat.has(d));
-    S.voile = { type: 'parent', pin, steam: Array.isArray(steam) ? steam : [], jeux: (S.config.jeux || []).slice(), jetonsSemaine: S.config.jetonsSemaine, maxParSeance: S.config.maxParSeance, niveau: niveau(), ajouter: 0, sites: sitesActuels.join('\n'), interdits: (S.config.interdits || []).join('\n'), nouveauPin: '', plages: S.config.plages ? JSON.parse(JSON.stringify(S.config.plages)) : null };
-    { const v = S.voile; const sitesL = String(v.sites).split(/\s+/).map((x) => x.trim()).filter(Boolean); v.depart = { niveau: Number(v.niveau), jetonsSemaine: Number(v.jetonsSemaine), maxParSeance: Number(v.maxParSeance), jeux: v.jeux.slice(), sites: sitesL, interdits: (S.config.interdits || []).slice(), plages: v.plages ? JSON.parse(JSON.stringify(v.plages)) : null }; }
+    S.voile = { type: 'parent', pin, steam: Array.isArray(steam) ? steam : [], jeux: (S.config.jeux || []).slice(), jetonsSemaine: S.config.jetonsSemaine, maxParSeance: S.config.maxParSeance, niveau: niveau(), ajouter: 0, sites: sitesActuels.join('\n'), interdits: (S.config.interdits || []).join('\n'), nouveauPin: '', plages: S.config.plages ? JSON.parse(JSON.stringify(S.config.plages)) : null, tempsJour: S.config.tempsJour ? Object.assign({}, S.config.tempsJour) : null, aidesWindows: S.config.aidesWindows === true };
+    { const v = S.voile; const sitesL = String(v.sites).split(/\s+/).map((x) => x.trim()).filter(Boolean); v.depart = { niveau: Number(v.niveau), jetonsSemaine: Number(v.jetonsSemaine), maxParSeance: Number(v.maxParSeance), jeux: v.jeux.slice(), sites: sitesL, interdits: (S.config.interdits || []).slice(), plages: v.plages ? JSON.parse(JSON.stringify(v.plages)) : null, tempsJour: v.tempsJour ? Object.assign({}, v.tempsJour) : null, aidesWindows: v.aidesWindows }; }
     F.adresseParent().then((r) => { if (S.voile && S.voile.type === 'parent') { S.voile.adresses = r.adresses; render(); } }).catch(() => {});
     render();
   }),
@@ -1136,6 +1187,8 @@ const A = {
   pPlagesOff: () => { S.voile.plages = null; render(); },
   pPlageLibre: (d) => { const p = S.voile.plages; p[d.j] = p[d.j] ? null : Object.assign({}, PLAGES_MODELE[d.j]); render(); },
   pVacances: () => { S.voile.plages.vacances = !S.voile.plages.vacances; render(); },
+  pTempsJourOn: () => { S.voile.tempsJour = Object.assign({}, TEMPS_JOUR_MODELE); render(); },
+  pTempsJourOff: () => { S.voile.tempsJour = null; render(); },
   humeur: (d) => { S.accueil.humeur = S.accueil.humeur === d.h ? null : d.h; render(); },
   fermerFlocon: () => F.fermer(),
   mission: async (d) => { S.profil.missions = Object.assign({}, S.profil.missions, { [d.k]: !(S.profil.missions || {})[d.k] }); await sauverProfil(); render(); },
@@ -1155,18 +1208,20 @@ const A = {
     const v = S.voile;
     const ch = { niveau: Number(v.niveau), jetonsSemaine: Number(v.jetonsSemaine), maxParSeance: Number(v.maxParSeance), jeux: v.jeux, sites: String(v.sites).split(/\s+/).map((x) => x.trim()).filter(Boolean), interdits: String(v.interdits || '').split(/\r?\n/).map((x) => x.trim().replace(/^.*[\\/]/, '')).filter((x) => /\.exe$/i.test(x)) };
     ch.plages = v.plages || null;
+    if ('tempsJour' in v) ch.tempsJour = v.tempsJour || null;
+    if ('aidesWindows' in v) ch.aidesWindows = v.aidesWindows === true;
     if (v.plages && ['semaine', 'mercredi', 'weekend'].some((j) => v.plages[j] && !(v.plages[j].de < v.plages[j].a))) { toast('Plages horaires : l’heure de fin doit être après l’heure de début.', 6000); return; }
     if (Number(v.ajouter) > 0) ch.ajouterJetons = Number(v.ajouter);
     if (v.nouveauPin && String(v.nouveauPin).length >= 4) ch.nouveauPin = String(v.nouveauPin);
     // N'envoyer que ce qui a changé : si le panneau a été rouvert avant que le gardien ait appliqué
     // un premier enregistrement, des valeurs encore anciennes ne doivent pas l'annuler.
     const depart = v.depart || {};
-    ['niveau', 'jetonsSemaine', 'maxParSeance', 'jeux', 'sites', 'interdits', 'plages'].forEach((k) => { if (k in depart && JSON.stringify(depart[k]) === JSON.stringify(ch[k])) delete ch[k]; });
+    ['niveau', 'jetonsSemaine', 'maxParSeance', 'jeux', 'sites', 'interdits', 'plages', 'tempsJour', 'aidesWindows'].forEach((k) => { if (k in depart && JSON.stringify(depart[k]) === JSON.stringify(ch[k])) delete ch[k]; });
     await F.parent({ pin: v.pin, changements: ch });
     // En attendant le gardien, l'interface montre déjà les nouvelles valeurs. Sauf le niveau : c'est sonder() qui le
     // voit changer quand le gardien l'a appliqué, et applique alors les règles du permis (changementNiveau) une seule
     // fois, sans aller-retour entre l'ancien et le nouveau niveau.
-    ['jetonsSemaine', 'maxParSeance', 'jeux', 'interdits', 'plages'].forEach((k) => { if (k in ch) S.config[k] = ch[k]; });
+    ['jetonsSemaine', 'maxParSeance', 'jeux', 'interdits', 'plages', 'tempsJour', 'aidesWindows'].forEach((k) => { if (k in ch) S.config[k] = ch[k]; });
     if ('sites' in ch) S.config.sites = Array.from(new Set((S.config.sites || []).filter((d) => D.catalogue && Object.values(D.catalogue.SITES).some((x) => x.domaines.includes(d))).concat(ch.sites)));
     S.voile = null; render(); toast('C’est noté : les réglages s’appliquent dans la minute.', 6000);
   }
@@ -1187,6 +1242,8 @@ const SAISIES = {
   pageJournal: (v) => { S.vue.texte = v; },
   fierteTexte: (v) => { S.fin.texte = v; },
   pPlage: (v, el) => { const p = S.voile.plages; if (p && p[el.dataset.j]) p[el.dataset.j][el.dataset.k] = v; },
+  pTempsJour: (v, el) => { const t = S.voile.tempsJour; if (t) t[el.dataset.j] = v === '' ? null : Number(v); },
+  pAides: (v, el) => { S.voile.aidesWindows = !!el.checked; },
   pJetons: (v) => { S.voile.jetonsSemaine = v; }, pMax: (v) => { S.voile.maxParSeance = v; }, pAjout: (v) => { S.voile.ajouter = v; }, pSites: (v) => { S.voile.sites = v; }, pInterdits: (v) => { S.voile.interdits = v; }, evDate: (v) => { S.vue.date = v; }, evTitre: (v) => { S.vue.titre = v; }, pNouveauPin: (v) => { S.voile.nouveauPin = v.replace(/\D/g, ''); }
 };
 function majBouton(ok) { const b = document.querySelector('[data-a="atelierSuiv"],[data-a="commencer"]'); if (b) b.disabled = !ok; }
@@ -1248,6 +1305,7 @@ async function demarrer() {
     S.ecran = 'bureau'; S.rubrique = ordreRubriques()[0].id;
     await F.mode(false);
     dire('On reprend ta séance là où tu l’avais laissée.');
+    regardAuBureau();
   }
   render();
   setInterval(sonder, 15000);

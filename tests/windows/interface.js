@@ -135,7 +135,16 @@ async function lancer() {
   await page.waitForSelector('.carte, .bureau-flocon', { timeout: 30000 });
 }
 async function fermer() { await toutFermer(); }
-const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = BrowserWindow.getAllWindows()[0]; return { kiosk: w.isKiosk(), b: w.getBounds(), zone: screen.getPrimaryDisplay().workArea, ecran: screen.getPrimaryDisplay().bounds }; });
+// kiosk : le plein écran verrouillé de Flocon (atelier, au revoir) = plein écran ET toujours au premier plan.
+// (Sous Windows, isKiosk() vaut isFullScreen() : depuis que le bureau des niveaux 1 à 3 est en plein écran simple pour
+// cacher la barre des tâches de Windows, c'est « toujours au premier plan » qui distingue le mode verrouillé.)
+// plein : plein écran (barre des tâches de Windows rangée derrière) ; dessus : toujours au premier plan.
+const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = BrowserWindow.getAllWindows()[0]; return { kiosk: w.isKiosk() && w.isAlwaysOnTop(), plein: w.isFullScreen(), dessus: w.isAlwaysOnTop(), b: w.getBounds(), zone: screen.getPrimaryDisplay().workArea, ecran: screen.getPrimaryDisplay().bounds }; });
+// La fenêtre au bureau suit le niveau : niveaux 1 à 3, tout l'écran (barre de Windows cachée derrière Flocon) ;
+// niveau 4, la zone de travail (barre de Windows visible). Jamais « toujours au premier plan » au bureau.
+const couvreEcran = (f) => !f.kiosk && !f.dessus && f.plein && f.b.width >= f.ecran.width && f.b.height >= f.ecran.height;
+const zoneDeTravail = (f) => !f.kiosk && !f.dessus && !f.plein && JSON.stringify(f.b) === JSON.stringify(f.zone);
+async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) { f = await fenetre(); if (ok(f)) return f; await pause(500); } throw new Error(quoi + ' : ' + JSON.stringify(f)); }
 
 (async () => {
   // Point de départ : Test n'a jamais ouvert Flocon.
@@ -190,11 +199,14 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.strictEqual(e.jetonsRestants, jetonsAvant - 2);
     assert.strictEqual(enfant('Brune').jetonsSemaine, 8, 'Brune non touchée');
   });
-  await etape('Bureau : fenêtre calée sur la zone de travail', async () => {
+  await etape('Bureau (niveau 1) : la fenêtre couvre tout l’écran, barre des tâches de Windows comprise, sans être verrouillée devant', async () => {
     await new Promise((r) => setTimeout(r, 800));
-    const f = await fenetre();
-    assert.ok(!f.kiosk, 'plus en plein écran');
-    assert.deepStrictEqual(f.b, f.zone, `fenêtre = zone de travail (barre des tâches visible) : ${JSON.stringify(f.b)} pour ${JSON.stringify(f.zone)}`);
+    const f = await attendreFenetre(couvreEcran, 'au niveau 1, le bureau doit couvrir l’écran (barre de Windows derrière), sans « toujours au premier plan »');
+    assert.ok(!f.kiosk, 'plus en mode verrouillé');
+    assert.ok(!f.dessus, 'ses logiciels peuvent passer devant Flocon');
+    // « J'ai fini » reste à portée : dans la barre de Flocon, en bas de l'écran.
+    const b = await page.locator('.taches [data-a="jaiFini"]').boundingBox();
+    assert.ok(b && b.y + b.height <= f.ecran.height + 1 && b.y >= 0, '« J’ai fini » visible dans la barre de Flocon : ' + JSON.stringify(b));
   });
   await etape('Menu Flocon : les catégories s’ouvrent, ses envies d’abord', async () => {
     await ouvrirMenuFlocon();
@@ -696,6 +708,24 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.strictEqual(carnet().montrees.length, 0, 'retiré de la liste');
     assert.ok(fs.existsSync(path.join(docs('Mes créations'), 'Explo récent.png')), 'le dessin lui-même ne bouge pas');
     await fermerFenetre('explo');
+  });
+  await etape('Transparence : le parent est passé dans l’Espace parent, une petite phrase à la séance suivante, une fois par jour', async () => {
+    const rp = profil().regardParent;
+    assert.ok(rp && rp.le && rp.creations === true, 'le passage du parent est noté, avec des créations à regarder : ' + JSON.stringify(rp));
+    assert.deepStrictEqual(Object.keys(rp).sort(), ['creations', 'ditLe', 'ditPour', 'le'], 'rien d’autre n’est noté (pas ce qui a été regardé)');
+    assert.strictEqual(await page.locator('#bureau-droite .regard-parent').count(), 0, 'rien pendant la séance où le parent est passé');
+    // Ce que fait le début de la séance suivante : la phrase arrive dans la colonne de droite, signée comme « Montrer à Papa ».
+    await page.evaluate(() => regardAuBureau());
+    await page.waitForSelector('#bureau-droite .regard-parent');
+    assert.strictEqual((await page.textContent('#bureau-droite .regard-parent')).trim(), 'Papa a regardé tes créations aujourd’hui.');
+    assert.strictEqual(await page.locator('#bureau-droite .regard-parent button, #bureau-droite .regard-parent img').count(), 0, 'discrète : ni bouton ni image');
+    await page.waitForFunction(() => S.profil.regardParent && S.profil.regardParent.ditLe);
+    await pause(300); assert.ok(profil().regardParent.ditLe, 'la phrase dite est notée dans son profil');
+    // Une fois par jour au plus : même si le parent repasse, plus de phrase aujourd'hui.
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234'); await page.waitForSelector('[data-in="pJetons"]');
+    await clic('[data-a="fermerVoile"]'); await fermerFenetre('bureau:perso');
+    await page.evaluate(() => regardAuBureau());
+    assert.strictEqual(await page.locator('#bureau-droite .regard-parent').count(), 0, 'pas deux phrases le même jour');
   });
   // ---------- Le permis sur le bureau : les missions faites pour de vrai (niveau 1, vers le niveau 2) ----------
   await etape('Permis : les missions du bureau faites pour de vrai sont cochées toutes seules', async () => {
@@ -1484,6 +1514,35 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.strictEqual(enfant('Test').plages, null, 'horaires retirés');
   });
 
+  await etape('Temps par jour et aides de Windows : réglés dans l’Espace parent, appliqués par le gardien, puis remis', async () => {
+    const t0 = enfant('Test');
+    assert.deepStrictEqual(t0.tempsJour, { semaine: 60, mercredi: 90, weekend: 90 }, 'nouvelle installation : 1 h en semaine, 1 h 30 mercredi et week-end');
+    assert.ok(!t0.aidesWindows, 'aides de Windows non cochées par défaut');
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234'); await page.waitForSelector('.temps-jour');
+    assert.deepStrictEqual([await page.inputValue('[data-in="pTempsJour"][data-j="semaine"]'), await page.inputValue('[data-in="pTempsJour"][data-j="mercredi"]'), await page.inputValue('[data-in="pTempsJour"][data-j="weekend"]')], ['60', '90', '90'], 'le panneau montre les réglages');
+    assert.ok(!(await page.isChecked('[data-in="pAides"]')), 'case des aides décochée');
+    assert.ok(/Narrateur, Loupe, sous-titres/.test(await page.textContent('.aides-windows')), 'le libellé de l’option');
+    await page.selectOption('[data-in="pTempsJour"][data-j="semaine"]', '45');
+    await page.selectOption('[data-in="pTempsJour"][data-j="mercredi"]', '');
+    await page.check('[data-in="pAides"]');
+    await clic('[data-a="pEnregistrer"]'); tic();
+    let t = enfant('Test');
+    assert.deepStrictEqual(t.tempsJour, { semaine: 45, mercredi: null, weekend: 90 }, 'temps par jour changé');
+    assert.strictEqual(t.aidesWindows, true, 'aides cochées');
+    assert.strictEqual(t.jetonsSemaine, 6, 'les autres réglages ne bougent pas'); assert.strictEqual(enfant('Brune').aidesWindows, undefined, 'Brune non touchée');
+    // L'accueil tel qu'elle le verrait si le temps du jour était épuisé (sans toucher à la vraie séance).
+    const ecran = await page.evaluate(() => { const sauve = { ecran: S.ecran, accueil: S.accueil, rj: S.config.resteJour }; S.config.resteJour = 0; S.ecran = 'accueil'; S.accueil = { etape: 'tirelire', jetons: 1, aDeuxPin: null, intention: null, libre: '' }; render(); const html = document.body.innerText; const r = { fini: /Pour aujourd’hui, c’est fini/.test(html), suivant: !!document.querySelector('[data-a="versIntention"]'), aDeux: !!document.querySelector('[data-a="aDeux"]') }; Object.assign(S, { ecran: sauve.ecran, accueil: sauve.accueil }); S.config.resteJour = sauve.rj; render(); return r; });
+    assert.ok(ecran.fini, 'message « pour aujourd’hui, c’est fini »'); assert.ok(!ecran.suivant, 'pas de « Suivant »'); assert.ok(ecran.aDeux, '« À deux » reste possible');
+    // Remis comme avant (la suite du robot garde les réglages d'installation).
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234'); await page.waitForSelector('.temps-jour');
+    assert.ok(await page.isChecked('[data-in="pAides"]'), 'la case est relue cochée');
+    await page.selectOption('[data-in="pTempsJour"][data-j="semaine"]', '60'); await page.selectOption('[data-in="pTempsJour"][data-j="mercredi"]', '90');
+    await page.uncheck('[data-in="pAides"]');
+    await clic('[data-a="pEnregistrer"]'); tic();
+    t = enfant('Test');
+    assert.deepStrictEqual(t.tempsJour, { semaine: 60, mercredi: 90, weekend: 90 }); assert.strictEqual(t.aidesWindows, false, 'aides décochées');
+  });
+
   await etape('Niveau 3 : la tuile Internet apparaît', async () => {
     await rubrique('Je découvre');
     // Sans aucun clic : l'interface relit l'état toutes les 15 secondes et se redessine d'elle-même.
@@ -1616,6 +1675,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     const avant = etat();
     await page.waitForSelector('.bureau-flocon'); await page.waitForSelector('text=Séance à deux');
     assert.ok(!(await fenetre()).kiosk, 'au bureau, pas en plein écran');
+    if (await page.evaluate(() => niveau()) <= 3) await attendreFenetre(couvreEcran, 'reprise au niveau ' + (await page.evaluate(() => niveau())) + ' : barre de Windows cachée');
     tic();
     assert.strictEqual(etat().session.id, avant.session.id, 'même séance'); assert.strictEqual(etat().jetonsRestants, avant.jetonsRestants, 'aucun jeton pris');
   });
@@ -1624,6 +1684,8 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('[data-in="pJetons"]'); await clic('[data-a="pNiveau"][data-n="4"]'); await clic('[data-a="pEnregistrer"]');
     tic(); assert.strictEqual(enfant('Test').niveau, 4);
     await page.waitForSelector('[data-a="fermerFlocon"]', { timeout: 25000 });
+    // Passage au niveau 4 pendant la séance : la barre des tâches de Windows revient (zone de travail).
+    await attendreFenetre(zoneDeTravail, 'niveau 4 : la fenêtre doit reprendre la zone de travail, barre de Windows visible');
     // L'annonce du niveau 4, au retour au bureau, et sa visite.
     await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); }); // Personnaliser, ouvert pour l'espace parent
     await page.evaluate(() => render());
@@ -1654,6 +1716,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('.bureau-flocon', { timeout: 30000 });
     await page.waitForSelector('text=Séance à deux');
     assert.ok(!(await fenetre()).kiosk, 'au bureau, pas en plein écran');
+    await attendreFenetre(zoneDeTravail, 'niveau 4 rouvert : barre des tâches de Windows visible');
     const avant = etat().session.id; tic();
     assert.strictEqual(etat().session.id, avant, 'même séance, aucune nouvelle prise de jetons');
   });
@@ -1675,6 +1738,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     tic(); assert.strictEqual(enfant('Test').niveau, 1);
     await page.waitForFunction(() => niveau() === 1, null, { timeout: 25000 });
     await page.waitForSelector('[data-a="fermerFlocon"]', { state: 'detached' });
+    await attendreFenetre(couvreEcran, 'retour au niveau 1 : la barre de Windows est de nouveau cachée');
     await page.waitForFunction(() => document.querySelectorAll('.fen:not(.cache)').length === 1);
     for (const k of ['interne:agenda', 'interne:carnetLecture']) await page.waitForSelector(`#taches-centre .tb.ouvert[data-k="${k}"]`);
     // Au niveau 1, la fenêtre visible se ferme quand une autre s'ouvre ; celles rangées dans la barre y restent.
@@ -1692,6 +1756,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     await page.waitForSelector('[data-in="pJetons"]'); await clic('[data-a="pNiveau"][data-n="4"]'); await clic('[data-a="pEnregistrer"]');
     tic(); assert.strictEqual(enfant('Test').niveau, 4);
     await page.waitForSelector('[data-a="fermerFlocon"]', { timeout: 25000 });
+    await attendreFenetre(zoneDeTravail, 'de nouveau au niveau 4 : barre de Windows visible');
     await page.evaluate(async () => { for (const f of fenEtat().l.slice()) await fenFermer(f); });
     await page.evaluate(() => render());
     if (await page.locator('#annonce-niveau').count()) { await clic('[data-a="annoncePlusTard"]'); await page.waitForSelector('#annonce-niveau', { state: 'detached' }); }

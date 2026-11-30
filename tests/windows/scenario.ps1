@@ -166,7 +166,7 @@ Etape 'Verrous réels dans le registre de Test (niveaux 1 et 3)' {
   try {
     $pol = "Registry::HKEY_USERS\$sid\Software\Microsoft\Windows\CurrentVersion\Policies"
     $edge = "Registry::HKEY_USERS\$sid\Software\Policies\Microsoft\Edge"
-    $poser = { param($niv) $env:ELECTRON_RUN_AS_NODE = '1'; $o = & $Exe (Join-Path $Ici 'verrous.js') $Gardien $sid $niv | Out-String; $c = $LASTEXITCODE; if ($o.Trim()) { Write-Host $o }; Remove-Item Env:ELECTRON_RUN_AS_NODE; Vrai ($c -eq 0) "verrous.js : code $c" }
+    $poser = { param($niv, $opt) $env:ELECTRON_RUN_AS_NODE = '1'; $o = & $Exe (Join-Path $Ici 'verrous.js') $Gardien $sid $niv $opt | Out-String; $c = $LASTEXITCODE; if ($o.Trim()) { Write-Host $o }; Remove-Item Env:ELECTRON_RUN_AS_NODE; Vrai ($c -eq 0) "verrous.js : code $c" }
     $liste = { param($cle) @((Get-ItemProperty $cle).PSObject.Properties | Where-Object { $_.Name -match '^\d+$' } | ForEach-Object { $_.Value }) }
     & $poser 1
     Vrai ((Get-ItemProperty "$pol\System").DisableTaskMgr -eq 1) 'Gestionnaire des tâches non bloqué'
@@ -182,6 +182,23 @@ Etape 'Verrous réels dans le registre de Test (niveaux 1 et 3)' {
     $rr = & $liste "$pol\Explorer\RestrictRun"
     foreach ($x in 'Flocon.exe', 'swriter.exe', 'tuxpaint.exe', 'Scratch 3.exe') { Vrai ($rr -contains $x) "$x absent de la liste blanche" }
     Vrai (-not ($rr -contains 'WINWORD.EXE')) 'Word dans la liste blanche'
+    # Aides de Windows (Narrateur, Loupe, sous-titres) : absentes sans la case du parent, présentes avec, retirées ensuite.
+    $aides = @('Narrator.exe', 'Magnify.exe', 'LiveCaptions.exe')
+    foreach ($x in $aides) { Vrai (-not ($rr -contains $x)) "$x permis sans la case « Aides de Windows »" }
+    & $poser 1 aides
+    $rr = & $liste "$pol\Explorer\RestrictRun"
+    foreach ($x in $aides) {
+      $present = Test-Path (Join-Path $env:SystemRoot "System32\$x")
+      Write-Host "  aide $x : $(if ($present) { 'présente dans System32' } else { 'absente de cette machine' })"
+      Vrai ($present -eq ($rr -contains $x)) "$x : liste blanche ($($rr -contains $x)) différente de System32 ($present)"
+    }
+    foreach ($x in 'Flocon.exe', 'swriter.exe', 'tuxpaint.exe', 'Scratch 3.exe') { Vrai ($rr -contains $x) "$x absent de la liste blanche avec les aides" }
+    Vrai (-not ($rr -contains 'WINWORD.EXE')) 'Word dans la liste blanche avec les aides'
+    $dr = & $liste "$pol\Explorer\DisallowRun"
+    foreach ($x in 'chrome.exe', 'msedge.exe', 'powershell.exe', 'cmd.exe', 'regedit.exe') { Vrai ($dr -contains $x) "$x non bloqué avec les aides" }
+    & $poser 1
+    $rr = & $liste "$pol\Explorer\RestrictRun"
+    foreach ($x in $aides) { Vrai (-not ($rr -contains $x)) "$x resté permis après avoir décoché" }
     & $poser 3
     foreach ($v in 'NoDesktop', 'NoControlPanel', 'NoStartMenuMorePrograms', 'TaskbarNoPinnedList') { Vrai ($null -eq (Get-ItemProperty "$pol\Explorer").$v) "$v resté au niveau 3" }
     Vrai ((Get-ItemProperty "$pol\Explorer").RestrictRun -eq 1) 'liste blanche levée au niveau 3'

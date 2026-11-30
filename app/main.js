@@ -62,7 +62,11 @@ function configPublique() {
   const c = config();
   // Le sel et l'empreinte du code servent à vérifier le code à l'écran ; ce qui compte vraiment
   // (temps à deux, réglages) est revérifié par le gardien, que l'enfant ne peut pas contourner.
+  const T = require('./lib/tirelire');
   return { niveau: c.niveau || 1, enfant: { prenom: c.enfant && c.enfant.prenom }, jetonsSemaine: c.jetonsSemaine, maxParSeance: c.maxParSeance, aDeuxMaxMinutes: c.aDeuxMaxMinutes, sites: c.sites, jeux: c.jeux || [], interdits: c.interdits || [], pinSel: c.pinSel, pinHash: c.pinHash, plages: c.plages || null,
+    // Temps par jour (null : pas de limite par jour) et jetons encore permis aujourd'hui (le gardien fait foi).
+    tempsJour: T.normaliserTempsJour(c.tempsJour), resteJour: T.resteJour(c, lireJson(fichiers().etat, null), new Date()),
+    aidesWindows: c.aidesWindows === true,
     // Plage horaire vue maintenant (le gardien fait foi ; ceci sert à l'affichage, sans attendre son tic).
     plage: require('./lib/tirelire').etatPlage(c.plages, new Date()) };
 }
@@ -104,9 +108,18 @@ function creerFenetre() {
 // Sous Windows, le mode kiosque ne suffit pas à agrandir une fenêtre sans cadre et non redimensionnable :
 // le drapeau passe à vrai mais la fenêtre garde sa taille. On pose donc aussi les dimensions nous-mêmes.
 function ecran() { return screen.getDisplayMatching(fen.getBounds()) || screen.getPrimaryDisplay(); }
+// Barre des tâches de Windows : cachée aux niveaux 1 à 3, visible au niveau 4.
+// Choix : aucun réglage de Windows n'est touché (pas de « masquer automatiquement », rien à remettre à la
+// désinstallation ni en cas de panne). Au bureau, la fenêtre de Flocon passe en plein écran « simple » (setFullScreen),
+// SANS le mode kiosque ni « toujours au premier plan » : Windows range alors sa barre derrière Flocon tant que Flocon
+// est devant. Dès qu'un logiciel lancé par Flocon (Scratch, Krita…) passe devant, la barre de Windows revient :
+// elle peut retourner à Flocon par son icône, et « J'ai fini » reste dans la barre de Flocon. Au niveau 4,
+// la fenêtre reprend la zone de travail et la barre reste visible, comme avant.
+let barreCachee = false;
+function cacherBarre() { return (config().niveau || 1) <= 3; }
 function caler() {
   if (!fen) return;
-  fen.setBounds(pleinEcran ? ecran().bounds : ecran().workArea);
+  fen.setBounds(pleinEcran || barreCachee ? ecran().bounds : ecran().workArea);
 }
 function appliquerMode(plein) {
   if (!fen) return;
@@ -120,11 +133,22 @@ function appliquerMode(plein) {
   } else {
     fen.setAlwaysOnTop(false);
     fen.setKiosk(false);
-    // Le bureau occupe tout l'écran sauf la barre des tâches, qui reste visible pour retrouver ses logiciels.
+    // Niveaux 1 à 3 : le bureau couvre tout l'écran, barre de Windows comprise (voir caler). Niveau 4 : tout l'écran
+    // sauf la barre des tâches, qui reste visible pour retrouver ses logiciels.
+    barreCachee = cacherBarre();
+    fen.setResizable(true);
+    fen.setFullScreen(barreCachee);
+    fen.setResizable(false);
     // Windows rend à la sortie du kiosque l'ancienne taille, parfois un peu après : on recale tout de suite puis une seconde fois.
     caler();
     setTimeout(caler, 250);
   }
+}
+// Le niveau a changé pendant qu'elle est au bureau (le parent passe au niveau 4, ou revient au niveau 3) :
+// la barre de Windows suit. Appelé à chaque lecture de l'état par l'interface (toutes les 15 secondes).
+function suivreBarre() {
+  if (!fen || fen.isDestroyed() || pleinEcran) return;
+  if (cacherBarre() !== barreCachee) appliquerMode(false);
 }
 
 // ---------- Navigation filtrée : tout webview ne va que sur les sites autorisés ----------
@@ -569,7 +593,7 @@ poser('imprimer', (chemin) => {
   spawn('powershell.exe', ['-NoProfile', '-Command', 'Start-Process -FilePath $args[0] -Verb Print', c], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   return { ok: true };
 });
-poser('etat', () => ({ etat: lireJson(fichiers().etat, null), config: configPublique() }));
+poser('etat', () => { suivreBarre(); return { etat: lireJson(fichiers().etat, null), config: configPublique() }; });
 poser('demande', (d) => { const f = fichiers().demande; const cur = lireJson(f, {}) || {}; ecrireJson(f, Object.assign(cur, d, { le: new Date().toISOString() })); return true; });
 poser('parent', (req) => { ecrireJson(fichiers().parent, Object.assign({}, req, { le: new Date().toISOString() })); return true; });
 poser('profil', (p) => { if (p) ecrireJson(FICHIER_PROFIL, p); return lireJson(FICHIER_PROFIL, null); });
