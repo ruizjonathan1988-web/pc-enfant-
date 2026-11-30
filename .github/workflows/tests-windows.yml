@@ -2,6 +2,7 @@ name: Testeur Windows
 # Une vraie machine Windows installe Flocon de bout en bout à chaque envoi, et vérifie tout.
 on:
   push:
+    paths-ignore: ['stopmotion/**', '.github/workflows/stopmotion.yml']
   pull_request:
   workflow_dispatch:
   workflow_call:

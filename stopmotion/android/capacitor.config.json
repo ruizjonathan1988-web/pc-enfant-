@@ -1,0 +1,6 @@
+{
+  "appId": "fr.f3df.stopmotion",
+  "appName": "Stop Motion",
+  "webDir": "www",
+  "android": { "backgroundColor": "#121314" }
+}
