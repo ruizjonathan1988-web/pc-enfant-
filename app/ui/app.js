@@ -840,7 +840,7 @@ async function lancer(t, sansPas) {
   if (t.type === 'logiciel' && !sansPas && D.catalogue.PREMIERS_PAS[t.ref] && !((S.profil.vus || {})[t.ref])) { S.voile = { type: 'premiersPas', t }; render(); return; }
   if (t.type === 'site') {
     noterBadge(t);
-    if (D.catalogue.SITES[t.ref].appli) { const r = await F.appliSite(t.ref); if (r && r.ok) { S.ouverture = { nom: t.nom, depuis: Date.now() }; render(); clearTimeout(S.minuteOuverture); S.minuteOuverture = setTimeout(finOuverture, 90000); return; } }
+    if (D.catalogue.SITES[t.ref].appli) { const r = await F.appliSite(t.ref); if (r && r.ok) { S.ouverture = { nom: t.nom, ref: t.ref, depuis: Date.now() }; render(); clearTimeout(S.minuteOuverture); S.minuteOuverture = setTimeout(finOuverture, 90000); return; } }
     return ouvrirSite(D.catalogue.SITES[t.ref].url, D.catalogue.SITES[t.ref].nom);
   }
   if (t.type === 'interne') return ouvrirVue(t.ref);
@@ -850,7 +850,7 @@ async function lancer(t, sansPas) {
     noterBadge(t);
     dire('C’est parti pour ' + t.nom + ' ! Il s’ouvre dans sa propre fenêtre.');
     // Certains logiciels (Scratch, Minecraft) mettent longtemps à apparaître : on le dit, au lieu de laisser croire que rien ne se passe.
-    S.ouverture = { nom: t.nom, depuis: Date.now() }; render();
+    S.ouverture = { nom: t.nom, ref: t.ref, depuis: Date.now() }; render();
     clearTimeout(S.minuteOuverture); S.minuteOuverture = setTimeout(finOuverture, 90000);
   }
   else dire((r && r.nom ? r.nom : t.nom) + ' n’est pas encore installé sur cet ordinateur. Demande à un adulte.');
@@ -1234,7 +1234,7 @@ async function demarrer() {
   F.surFenetreQuittee(() => { if (S.ouverture && Date.now() - S.ouverture.depuis > 800) finOuverture(); });
   F.surSiteRefuse(() => toast('Cette page n’est pas dans la liste autorisée : elle ne s’ouvre pas.', 5000));
   if (F.surAppliFermee) F.surAppliFermee((r) => { dire(`${r.nom} n’est pas prévu sur ton ordinateur, alors je l’ai fermé. Si tu en as besoin, demande à un adulte.`); $('#mascotte').innerHTML = vueMascotte(); });
-  if (F.surLogicielOuvert) F.surLogicielOuvert(() => finOuverture());
+  if (F.surLogicielOuvert) F.surLogicielOuvert((r) => { if (S.ouverture && (!S.ouverture.ref || !r || !r.ref || r.ref === S.ouverture.ref)) finOuverture(); });
   if (F.surLogicielLent) F.surLogicielLent(() => { if (!S.ouverture || S.ouverture.lent) return; S.ouverture.lent = true; clearTimeout(S.minuteOuverture); S.minuteOuverture = setTimeout(finOuverture, 120000); render(); });
   F.surLogicielEchec((r) => { finOuverture(); dire(`${r.nom} n’a pas réussi à s’ouvrir. Ce n’est pas ta faute : demande à un adulte de regarder (il trouvera des indices dans le journal de Flocon).`); });
   F.surTelechargement((r) => toast(r.ok ? `C’est enregistré : « ${r.nom} » est rangé dans Mes créations.` : `« ${r.nom} » ne peut pas être enregistré ici : seules tes créations (images, sons, musiques, projets) le peuvent.`, 7000));

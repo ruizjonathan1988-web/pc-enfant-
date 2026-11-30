@@ -46,7 +46,12 @@ function exPrepare(x) {
   x.etapes = Array.isArray(x.etapes) ? x.etapes : [];
   for (let k = 0; k < 6; k++) x.etapes[k] = x.etapes[k] || {};
   const q = exQuestions(x);
-  if (!x.plan) x.plan = { intro: '', parties: Array.from({ length: Math.max(2, Math.min(3, q.length)) }, () => ({ titre: '', texte: '' })), conclusion: '' };
+  if (!x.plan) {
+    x.plan = { intro: '', parties: Array.from({ length: Math.max(2, Math.min(3, q.length)) }, () => ({ titre: '', texte: '' })), conclusion: '' };
+    // Exposé d'avant (1.7.1) : son plan était un texte libre dans l'étape 4. On le reprend dans la 1re partie pour ne rien perdre.
+    const ancien = String(x.etapes[3].notes || '').trim();
+    if (ancien) x.plan.parties[0].texte = ancien;
+  }
   if (!Array.isArray(x.plan.parties) || !x.plan.parties.length) x.plan.parties = [{ titre: '', texte: '' }, { titre: '', texte: '' }];
   x.images = Array.isArray(x.images) ? x.images : [];
   x.forme = x.forme === 'fiches' ? 'fiches' : 'affiche';

@@ -551,12 +551,11 @@ poser('imprimer', (chemin) => {
     const tmp = path.join(os.tmpdir(), 'flocon-image-' + Date.now() + '.html');
     const url = require('url').pathToFileURL(c).href;
     fs.writeFileSync(tmp, `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:10mm}html,body{margin:0;height:100%}img{display:block;max-width:100%;max-height:277mm;margin:auto;object-fit:contain}</style></head><body><img src="${url}"></body></html>`, 'utf8');
-    // Pour imprimer, la fenêtre est un aperçu posé au-dessus de Flocon : cachée, sa fenêtre d'impression Windows
-  // s'ouvrait derrière Flocon (plein écran, toujours devant), et rien ne semblait se passer.
-  const apercu = !!o.imprimer && !process.env.FLOCON_CAMERA_FACTICE && fen && !fen.isDestroyed();
-  const w = new BrowserWindow(Object.assign({ show: false, webPreferences: { javascript: false, sandbox: true, partition: 'flocon-pdf' } },
-    apercu ? { parent: fen, modal: true, width: 820, height: 940, title: 'Impression', autoHideMenuBar: true, minimizable: false, alwaysOnTop: true } : {}));
-    w.loadFile(tmp).then(() => w.webContents.print({ silent: false, printBackground: true }, () => { w.destroy(); try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } }));
+    // Fenêtre d'aperçu posée au-dessus de Flocon : cachée, sa fenêtre d'impression Windows s'ouvrait derrière Flocon.
+    const apercu = !process.env.FLOCON_CAMERA_FACTICE && fen && !fen.isDestroyed();
+    const w = new BrowserWindow(Object.assign({ show: false, webPreferences: { javascript: false, sandbox: true, partition: 'flocon-pdf' } },
+      apercu ? { parent: fen, modal: true, width: 820, height: 940, title: 'Impression', autoHideMenuBar: true, minimizable: false, alwaysOnTop: true } : {}));
+    w.loadFile(tmp).then(() => { if (apercu) { w.show(); w.focus(); } w.webContents.print({ silent: false, printBackground: true }, () => { w.destroy(); try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } }); });
     return { ok: true, dialogue: true };
   }
   if (/\.pdf$/i.test(c)) {
@@ -658,8 +657,13 @@ function exeDuLanceur(fichier) {
     const morceaux = (ligne.match(/"[^"]*"|\S+/g) || []).map((m) => m.replace(/^"|"$/g, ''));
     const i = morceaux.findIndex((m) => /\.exe$/i.test(m));
     if (i < 0) continue;
-    const cand = path.isAbsolute(morceaux[i]) ? morceaux[i] : path.join(dossier, morceaux[i]);
-    if (fs.existsSync(cand)) return { exe: cand, args: morceaux.slice(i + 1).filter((m) => m && !/^[<>|&]/.test(m)) };
+    const cand = path.resolve(dossier, morceaux[i]);
+    // Sécurité : seulement un programme rangé dans le dossier du lanceur (pas ailleurs sur le disque), jamais un interpréteur
+    // de commandes, et seulement des options simples (« --kiosk », « -fullscreen ») : le .cmd pourrait avoir été modifié.
+    const rel = path.relative(dossier, cand);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
+    if (/^(cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32|reg|msiexec|explorer)\.exe$/i.test(path.basename(cand))) continue;
+    if (fs.existsSync(cand)) return { exe: cand, args: morceaux.slice(i + 1).filter((m) => /^--?[a-z][\w-]*(=[\w.-]+)?$/i.test(m)) };
   }
   return null;
 }

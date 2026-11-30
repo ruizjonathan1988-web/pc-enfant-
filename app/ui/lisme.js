@@ -296,7 +296,9 @@ if (typeof document !== 'undefined') (function () {
     const zone = b.closest('.fen-corps,.fen,.vue,.section,#racine') || document.body;
     const sel = sourceSelection(); if (sel) return sel;
     const champ = sourceChamp(zone); if (champ) return champ;
-    const cibles = b.dataset.lismeZone ? [...zone.querySelectorAll(b.dataset.lismeZone)] : [...zone.querySelectorAll('.lisme-cible')].filter((e) => !e.closest('.barre-outil'));
+    let cibles = b.dataset.lismeZone ? [...zone.querySelectorAll(b.dataset.lismeZone)] : [...zone.querySelectorAll('.lisme-cible')].filter((e) => !e.closest('.barre-outil'));
+    // Repli : les textes visibles de l'outil (titres, paragraphes, listes, consignes), hors boutons et barre.
+    if (!cibles.length) cibles = [...zone.querySelectorAll('h3, h4, p, li, .muet, .consigne')].filter((e) => !e.closest('.barre-outil, button, .btn, label') && (e.textContent || '').trim().length > 2);
     const visibles = cibles.filter((e) => !e.checkVisibility || e.checkVisibility());
     if (!visibles.length) return null;
     const r = document.createRange(); r.setStartBefore(visibles[0]); r.setEndAfter(visibles[visibles.length - 1]);
