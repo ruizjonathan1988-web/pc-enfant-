@@ -107,7 +107,29 @@ sans rien démarrer, leur fenêtre « apparaît » au bout de `<ms>`, `fenetresL
 lancement, `premierPlanLogiciel` répond `{ ok: true, simule: true }`. `FLOCON_LOGICIEL_FACTICE=lent` : annonce un
 logiciel trop long.
 
-## 6. Vérifié / à vérifier
+## 6. Premières mesures sur une vraie machine Windows (serveur de test GitHub, 30/11/2026)
+
+Testeur des logiciels (run 46380952992) — temps entre le lancement et l'apparition de la fenêtre, guettée comme Flocon :
+
+| Logiciel | Fenêtre vue après |
+|---|---|
+| Scratch | 2,5 s (« Scratch 3.32.1 ») |
+| Tux Paint | 11,7 s |
+| MyPaint | 2,0 s (processus python3w, reconnu par le dossier) |
+| Krita | 1,0 s |
+| Audacity | 1,0 s |
+| LibreOffice Writer | 0,5 s (soffice.bin, titre vide : l'écran de démarrage) |
+| Internet (Edge) | 0,9 s |
+| Minecraft (lanceur) | 0,5 s (« Minecraft Updater ») |
+| Calculatrice | pas de fenêtre vue en 20 s (serveur sans Calculatrice de Windows 11 : à vérifier sur un vrai PC) |
+
+Testeur Windows (run 46380952963, au vert) : menu Démarrer lu en 959 ms (175 entrées, accents corrects) ;
+Calculatrice lancée 418 ms après le clic, dont ≈ 370 ms pour la création du processus par Windows (antivirus).
+Sur un serveur rapide, les logiciels s'ouvrent vite : la lenteur ressentie sur le PC familial vient surtout du
+PC lui-même (première ouverture, disque, antivirus) et, avant ce changement, des PowerShell du menu Démarrer.
+Le journal du vrai PC dira la part de chacun.
+
+## 7. Vérifié / à vérifier
 
 Vérifié (Linux) : `tests/logiciels-ouverts.test.js` (menu, reconnaissance, relevé, scripts bornés, attente simulée
 avec un faux PowerShell) ; tous les tests ; banc d'interface (message affiché, parti tout seul à l'arrivée de la
@@ -116,9 +138,10 @@ Ajouté au Testeur Windows : le nouveau test, et l'affichage (pour information) 
 Calculatrice.
 
 À vérifier sur un vrai Windows :
-- que le PowerShell de relevé voit bien les fenêtres (Scratch, Krita, Writer, Minecraft, Calculatrice) dans la
-  session de l'enfant, et les temps notés ;
-- que la Calculatrice et Minecraft Bedrock sont reconnus (CalculatorApp ou ApplicationFrameHost + titre) ;
+- dans la **session de l'enfant** (compte limité, verrous en place) : le relevé voit les fenêtres et note les temps
+  (vérifié seulement sur le serveur de test, compte administrateur) ;
+- la Calculatrice, le Magnétophone, la Caméra et Minecraft Bedrock (applications du Store, absentes du serveur) :
+  reconnus par CalculatorApp / ApplicationFrameHost + titre ?
 - `premierPlanLogiciel` : Add-Type autorisé dans la session de l'enfant, fenêtre réduite bien restaurée ;
 - le coût du relevé toutes les 0,8 s sur un PC modeste pendant qu'un gros logiciel démarre ;
 - la lecture du menu Démarrer en UTF-8 (accents : « Magnétophone »).
