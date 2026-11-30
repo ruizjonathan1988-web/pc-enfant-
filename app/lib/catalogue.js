@@ -92,31 +92,35 @@ const I = {
 // type : logiciel | site | interne
 const RUBRIQUES = [
   { id: 'creer', nom: 'Je crée', tuiles: [
-    { type: 'interne', ref: 'idee', nom: 'Une idée ?', sous: 'Quand je ne sais pas quoi faire', icone: I.etoile, couleur: '#F2B33D' },
+    { type: 'interne', ref: 'idee', nom: 'Une idée d\u2019activité', sous: 'Quand je ne sais pas quoi faire', icone: I.etoile, couleur: '#F2B33D' },
     { type: 'interne', ref: 'galerie', nom: 'Mes dessins', sous: 'Mes dessins, mes créations et la première en famille', icone: I.photo, couleur: '#E0457B' },
     { type: 'logiciel', ref: 'scratch', nom: 'Scratch', sous: 'Jeux et animations', icone: I.code, couleur: '#F28C28' },
     { type: 'interne', ref: 'animation', nom: 'Mon film', sous: 'Mon studio d\u2019animation', icone: I.film, couleur: '#E0457B' },
-    { type: 'logiciel', ref: 'tuxpaint', nom: 'Dessin', sous: 'Tux Paint', icone: I.pinceau, couleur: '#FF7A45' },
-    { type: 'logiciel', ref: 'mypaint', nom: 'Peinture', sous: 'MyPaint, des vrais pinceaux', icone: I.pinceau, couleur: '#E8692A', niveau: 2 },
-    { type: 'logiciel', ref: 'krita', nom: 'Atelier de peinture', sous: 'Krita, pour aller plus loin', icone: I.pinceau, couleur: '#C2410C', niveau: 3 },
+    // « Dessiner » : une seule tuile, qui propose Dessin, Peinture ou Atelier de peinture selon le permis (vueDessiner,
+    // bureau.js). Les trois logiciels restent dans le catalogue (regroupe: 'dessiner') : la recherche les trouve encore.
+    { type: 'interne', ref: 'dessiner', nom: 'Dessiner', sous: 'Dessin, peinture, atelier de peinture', icone: I.pinceau, couleur: '#E8692A' },
+    { type: 'logiciel', ref: 'tuxpaint', nom: 'Dessin', sous: 'Tux Paint', icone: I.pinceau, couleur: '#FF7A45', regroupe: 'dessiner' },
+    { type: 'logiciel', ref: 'mypaint', nom: 'Peinture', sous: 'MyPaint, des vrais pinceaux', icone: I.pinceau, couleur: '#E8692A', niveau: 2, regroupe: 'dessiner' },
+    { type: 'logiciel', ref: 'krita', nom: 'Atelier de peinture', sous: 'Krita, pour aller plus loin', icone: I.pinceau, couleur: '#C2410C', niveau: 3, regroupe: 'dessiner' },
     { type: 'site', ref: 'incredibox', nom: 'Mes beats', sous: 'Incredibox', icone: I.beat, couleur: '#7C5CFA' },
     { type: 'site', ref: 'songmaker', nom: 'Mélodies', sous: 'Song Maker', icone: I.note, couleur: '#2B7BD6' },
-    { type: 'interne', ref: 'quadrillage', nom: 'Au quadrillage', sous: 'Recopier un modèle case par case', icone: I.palette, couleur: '#3E6FD8' },
+    { type: 'interne', ref: 'quadrillage', nom: 'Dessin au quadrillage', sous: 'Recopier un modèle case par case', icone: I.palette, couleur: '#3E6FD8' },
     { type: 'interne', ref: 'coloriages', nom: 'Coloriages', sous: 'Magiques, mandalas, pixels', icone: I.palette, couleur: '#F2B33D' },
     { type: 'interne', ref: 'cubes', nom: 'Atelier 3D', sous: 'Des cubes, puis en vrai', icone: I.cube, couleur: '#2FA36B', niveau: 2 },
-    { type: 'site', ref: 'arcade', nom: 'Mes jeux vidéo', sous: 'MakeCode Arcade, après Scratch', icone: I.code, couleur: '#3949AB', niveau: 3 },
-    { type: 'interne', ref: 'mains', nom: 'Mes mains', sous: 'Des défis loin de l\u2019écran', icone: I.ciseaux, couleur: '#F28C28' },
+    { type: 'site', ref: 'arcade', nom: 'Créer un jeu', sous: 'MakeCode Arcade, après Scratch', icone: I.code, couleur: '#3949AB', niveau: 3 },
+    { type: 'interne', ref: 'mains', nom: 'Bricolage', sous: 'Des défis loin de l\u2019écran', icone: I.ciseaux, couleur: '#F28C28' },
     { type: 'logiciel', ref: 'magneto', nom: 'Ma voix', sous: 'Le Magnétophone', icone: I.micro, couleur: '#5B3FD6' },
     { type: 'logiciel', ref: 'audacity', nom: 'Studio son', sous: 'Audacity, pour monter', icone: I.micro, couleur: '#3F2BA8', niveau: 3 },
     { type: 'logiciel', ref: 'camera', nom: 'Photomaton', sous: 'La caméra', icone: I.camera, couleur: '#13A39F' },
     { type: 'projet', ref: 'radio', nom: 'Ma radio', sous: 'Une émission à faire écouter', icone: I.micro, couleur: '#B0471B' },
-    { type: 'projet', ref: 'livre', nom: 'Mon livre', sous: 'Écrire, illustrer, imprimer', icone: I.livre, couleur: '#2FA36B' },
-    { type: 'projet', ref: 'papier', nom: 'Du papier à l\u2019écran', sous: 'Mes dessins prennent vie', icone: I.pinceau, couleur: '#7C5CFA' }
+    // « Mon livre » se fait depuis « Mon cahier » (« En faire un livre ») ; la recherche le trouve encore.
+    { type: 'projet', ref: 'livre', nom: 'Mon livre', sous: 'Écrire, illustrer, imprimer', icone: I.livre, couleur: '#2FA36B', regroupe: 'cahier' },
+    { type: 'projet', ref: 'papier', nom: 'Animer mes dessins', sous: 'Du papier à l\u2019écran', icone: I.pinceau, couleur: '#7C5CFA' }
   ] },
   { id: 'ecrire', nom: 'J\u2019écris', tuiles: [
     { type: 'interne', ref: 'histoires', nom: 'Histoire à choix', sous: 'Le lecteur décide de la suite', icone: I.carte, couleur: '#7C5CFA' },
     { type: 'interne', ref: 'bd', nom: 'Ma BD', sous: 'Au crayon, puis en album', icone: I.bulle, couleur: '#E0457B' },
-    { type: 'interne', ref: 'cahier', nom: 'Mon cahier', sous: 'Histoires et lettres', icone: I.texte, couleur: '#1F5FA8' },
+    { type: 'interne', ref: 'cahier', nom: 'Mon cahier', sous: 'Histoires, lettres, et en faire un livre', icone: I.texte, couleur: '#1F5FA8' },
     { type: 'logiciel', ref: 'writer', nom: 'Mise en page', sous: 'LibreOffice Writer', icone: I.texte, couleur: '#174A85', niveau: 2 }
   ] },
   { id: 'lire', nom: 'Mes lectures', tuiles: [
@@ -155,7 +159,7 @@ const RUBRIQUES = [
     { type: 'interne', ref: 'films', nom: 'Mes films', sous: 'Choisis avec un adulte', icone: I.film, couleur: '#E0457B' }
   ] },
   { id: 'outils', nom: 'Mes outils', tuiles: [
-    { type: 'interne', ref: 'ecrans', nom: 'Écrans malins', sous: 'Bien utiliser Internet et les écrans', icone: I.coeur, couleur: '#7C5CFA' },
+    { type: 'interne', ref: 'ecrans', nom: 'Internet sans piège', sous: 'Bien utiliser Internet et les écrans', icone: I.coeur, couleur: '#7C5CFA' },
     { type: 'logiciel', ref: 'calculatrice', nom: 'Calculatrice', sous: 'Comme une vraie', icone: I.calcul, couleur: '#56607A' },
     { type: 'interne', ref: 'minuteur', nom: 'Minuteur', sous: 'Pour me chronométrer', icone: I.minuteur, couleur: '#E8892A' },
     { type: 'site', ref: 'dicoado', nom: 'Dictionnaire', sous: 'Dicoado', icone: I.dico, couleur: '#1F5FA8' },
@@ -215,7 +219,7 @@ const PROJETS = {
     ['Dessine les illustrations', 'Sur papier puis en photo, ou directement dans MyPaint.'],
     ['Mets en page', 'Une image et son texte par page, dans LibreOffice Writer.'],
     ['Imprime en livret', 'Fichier, Imprimer, puis choisis « Brochure » : tu n\u2019as plus qu\u2019à plier et agrafer.']
-  ], outils: [['logiciel', 'writer', 'Écrire'], ['logiciel', 'mypaint', 'Dessiner']] },
+  ], outils: [['interne', 'cahier', 'Mon cahier'], ['logiciel', 'writer', 'Mettre en page'], ['logiciel', 'mypaint', 'Dessiner']] },
   ia: { titre: 'J\u2019apprends à l\u2019ordinateur', chapo: 'Une intelligence artificielle ne sait que ce qu\u2019on lui a montré. Pour le comprendre, entraîne la tienne. La première fois, fais-le avec un adulte : le site est en anglais.', etapes: [
     ['Ouvre Teachable Machine', 'Un projet d\u2019images : la caméra va servir d\u2019yeux à l\u2019ordinateur.'],
     ['Crée trois catégories', 'Pierre, Feuille, Ciseaux. Ce sont les seules choses que ta machine pourra reconnaître.'],
@@ -224,7 +228,7 @@ const PROJETS = {
     ['Piège-la', 'La main de quelqu\u2019un d\u2019autre, la pénombre, un autre fond, ton pied… Qu\u2019est-ce qui rate ? Pourquoi ?'],
     ['Note ce que tu as découvert', 'Dans ton Grand Pourquoi. Par exemple : « Elle se trompe quand on lui montre ce qu\u2019elle n\u2019a jamais vu. »']
   ], outils: [['site', 'teachable', 'Teachable Machine'], ['interne', 'pourquoi', 'Mon Grand Pourquoi']] },
-  papier: { titre: 'Du papier à l\u2019écran', chapo: 'Tes dessins sur papier deviennent des images en couleur ou des films.', etapes: [
+  papier: { titre: 'Animer mes dessins', chapo: 'Tes dessins sur papier deviennent des images en couleur ou des films.', etapes: [
     ['Dessine sur papier', 'Avec un feutre bien noir, des traits nets.'],
     ['Prends-le en photo', 'Bien à plat, à la lumière du jour, sans ombre.'],
     ['Importe tes photos', 'Branche l\u2019appareil et va dans Mes photos.'],

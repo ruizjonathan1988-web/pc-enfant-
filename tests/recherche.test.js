@@ -88,6 +88,19 @@ premier('internet expliqué', 'site:vinz');
 premier('livraudio', 'interne:livresAudio');
 ['cle usb', 'clé usb'].forEach((q) => premier(q, 'interne:dossiers'));
 
+// Regroupements et nouveaux noms : le nouveau nom, l'ancien et ses fautes retrouvent la même appli.
+['dessiner', 'dessiné', 'desiner', 'peindre', 'pinceau'].forEach((q) => premier(q, 'interne:dessiner'));
+['krita'].forEach((q) => premier(q, 'logiciel:krita'));
+['mypaint', 'my paint'].forEach((q) => premier(q, 'logiciel:mypaint'));
+['une idée d’activité', 'une idée', 'idée', 'idé', 'je m’ennuie', 'quoi faire'].forEach((q) => premier(q, 'interne:idee'));
+['bricolage', 'bricolag', 'brikolage', 'mes mains', 'mé main'].forEach((q) => premier(q, 'interne:mains'));
+['animer mes dessins', 'animer mes dessin', 'du papier à l’écran', 'du papié a lécran', 'papier'].forEach((q) => premier(q, 'projet:papier'));
+['internet sans piège', 'internet sans piege', 'écrans malins', 'ecran malin', 'piège'].forEach((q) => premier(q, 'interne:ecrans'));
+['dessin au quadrillage', 'au quadrillage', 'quadrillage', 'cadrillage', 'quadriage'].forEach((q) => premier(q, 'interne:quadrillage'));
+['créer un jeu', 'creer un jeu', 'mes jeux vidéo', 'jeu vidéo', 'makecode', 'arcade'].forEach((q) => premier(q, 'site:arcade'));
+['mon livre', 'livret', 'en faire un livre'].forEach((q) => premier(q, 'projet:livre'));
+['mon cahier', 'cahier', 'cahié'].forEach((q) => premier(q, 'interne:cahier'));
+
 // Faux positifs : rien de « trouvé », seulement « Tu cherchais peut-être ».
 ['youtube', 'caca', 'fortnite'].forEach((q) => { const r = R.chercher(q, entrees); assert.strictEqual(r.trouve, false, `« ${q} » ne trouve rien`); assert.strictEqual(r.titre, 'Tu cherchais peut-être :'); assert.ok(r.apps.length <= 4); });
 // Une requête courte ou une petite faute ne remonte pas tout le menu.
