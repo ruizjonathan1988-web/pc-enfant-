@@ -1180,7 +1180,7 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     assert.ok(creationsAvec(/^Planches de BD vides( \(\d+\))?\.pdf$/).length, 'planches vides en PDF');
     await retour();
   });
-  await etape('Taper au clavier : une leçon tapée avec une faute, étoiles, leçon suivante ouverte, touche morte', async () => {
+  await etape('Taper au clavier : une leçon tapée avec une faute, temps et lettres à revoir (ni étoiles ni record), leçon suivante ouverte, touche morte', async () => {
     await rubrique('J’apprends'); await tuile('Taper au clavier');
     await clic('[data-a="clavLecon"][data-i="0"]'); await page.waitForSelector('#clav-saisie');
     const texte = await page.evaluate(() => CLAV.texte);
@@ -1189,8 +1189,21 @@ const fenetre = () => appli.evaluate(({ BrowserWindow, screen }) => { const w = 
     for (const c of texte) await page.keyboard.type(c);
     await page.waitForSelector('.clav-resultat');
     const p = await page.evaluate(() => S.profil.clavier.lecons['repos-g']);
-    assert.ok(p && p.etoiles >= 1, 'étoiles enregistrées : ' + JSON.stringify(p));
+    assert.ok(p && p.reussie === true && p.ms > 0, 'leçon réussie et temps enregistrés : ' + JSON.stringify(p));
     assert.ok(await page.locator('.clav-resultat [data-a="clavLecon"][data-i="1"]').count(), 'leçon suivante ouverte');
+    const fin = await page.locator('.clav-resultat').innerText();
+    assert.ok(/Tu as tapé ce texte en \d/.test(fin), 'le temps est dit : ' + fin);
+    assert.ok(/hésites le plus : .*\bf\b/.test(fin), 'la lettre ratée (f) est signalée : ' + fin);
+    assert.ok(await page.locator('.clav-piste').count(), 'une piste pour progresser');
+    const sansCompet = (t) => !/★|⭐|étoile|record|bravo|super|parfait|mots par minute/i.test(t);
+    assert.ok(sansCompet(fin), 'ni étoile, ni record, ni « Bravo » à la fin : ' + fin);
+    await clic('.clav-resultat [data-a="clavRecommencer"]'); await page.waitForSelector('#clav-saisie');
+    for (const c of texte) await page.keyboard.type(c);
+    await page.waitForSelector('.clav-resultat');
+    assert.ok(/La dernière fois : \d/.test(await page.locator('.clav-resultat').innerText()), 'la deuxième fois, le temps de la dernière fois est rappelé');
+    await clic('.clav-resultat [data-a="clavAccueil"]'); await page.waitForSelector('.clav-lecons');
+    const liste = await page.locator('.section.clav').innerText();
+    assert.ok(sansCompet(liste) && !(await page.locator('[data-a="clavCourse"]').count()), 'ni étoile ni record dans la liste des leçons : ' + liste.slice(0, 200));
     await page.evaluate(() => clavCommencer(CLAV_LECONS.find((l) => l.id === 'mortes')));
     await page.waitForSelector('#clav-saisie'); await page.keyboard.insertText('ê');
     assert.strictEqual(await page.evaluate(() => [CLAV.pos, CLAV.erreurs].join()), '1,0', 'ê accepté');

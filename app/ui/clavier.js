@@ -5,6 +5,8 @@
 // la rangée de repos, puis le haut, le bas, les majuscules, les accents,
 // les touches mortes (^ ¨), la ponctuation, les chiffres, des mots et des phrases.
 // La précision compte d'abord, la vitesse ensuite. Pas de son, pas de chrono stressant.
+// Ni étoiles, ni record : à la fin, on dit simplement le temps (et celui de la dernière fois),
+// les lettres où elle hésite, et une piste concrète pour progresser.
 // ======================================================================
 /* global S, A, esc, entete, toast, render, sauverProfil */
 
@@ -86,10 +88,19 @@ const CLAV_PHRASES_DU_JOUR = [
   'Le chat compte les étoiles avant de dormir.', 'Une fourmi porte une miette géante.', 'La mer chatouille mes pieds.', 'Mon goûter a disparu : enquête en cours !'
 ];
 
-const CLAV = { l: null, pos: 0, erreurs: 0, justes: 0, debut: 0, fin: 0, montre: 0, maj: false, mort: null, enchaine: 0, minut: null, fautes: {} };
-const clavProfil = () => { if (!S.profil.clavier) S.profil.clavier = { lecons: {}, record: 0 }; return S.profil.clavier; };
-const clavEtoiles = (id) => ((clavProfil().lecons[id] || {}).etoiles || 0);
-const clavOuverte = (i) => i === 0 || clavEtoiles(CLAV_LECONS[i - 1].id) >= 1;
+const CLAV = { l: null, pos: 0, erreurs: 0, justes: 0, debut: 0, fin: 0, montre: 0, maj: false, mort: null, enchaine: 0, minut: null, fautes: {}, temps: {}, dernier: 0 };
+// Les anciens profils avaient des étoiles et un record : le record est oublié ; une leçon « à une étoile » compte comme réussie.
+const clavProfil = () => { if (!S.profil.clavier) S.profil.clavier = { lecons: {} }; const p = S.profil.clavier; if (!p.lecons) p.lecons = {}; delete p.record; return p; };
+const clavReussie = (id) => { const x = clavProfil().lecons[id] || {}; return !!(x.reussie || x.etoiles >= 1); };
+const clavOuverte = (i) => i === 0 || clavReussie(CLAV_LECONS[i - 1].id);
+// « 1 min 20 », « 45 s ».
+const clavDuree = (ms) => { const s = Math.max(1, Math.round(ms / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''}`; };
+// La rangée d'un caractère tapé d'une seule touche, sans Maj (pour suivre les progrès rangée par rangée).
+const CLAV_NOMS_RANGEES = ['des chiffres', 'du haut', 'du milieu', 'du bas'];
+function clavRangee(ch) {
+  const e = clavEtapes(ch); if (e.length !== 1 || e[0].maj) return -1;
+  return CLAV_RANGEES.findIndex((r) => r.some(([code]) => code === e[0].code));
+}
 const clavPhraseDuJour = () => { const d = new Date(); return CLAV_PHRASES_DU_JOUR[(d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate()) % CLAV_PHRASES_DU_JOUR.length]; };
 
 // ---------- Vues ----------
@@ -99,17 +110,16 @@ function vueClavier() {
   if (v.resultat) return clavVueResultat();
   if (v.exo) return clavVueExo();
   if (v.libre) return clavVueLibre();
-  const p = clavProfil(); const tot = CLAV_LECONS.reduce((n, l) => n + clavEtoiles(l.id), 0);
-  return `<div class="section clav">${entete('Taper au clavier', `<span class="etiquette">${tot} ★ sur ${CLAV_LECONS.length * 3}</span>`)}
-    <div class="panneau clav-chapo"><div class="grow"><h3>Taper vite… et surtout juste !</h3>
+  const p = clavProfil();
+  return `<div class="section clav">${entete('Taper au clavier')}
+    <div class="panneau clav-chapo"><div class="grow"><h3>Taper juste : la vitesse viendra toute seule</h3>
       <p class="muet" style="margin:4px 0 0">Chaque doigt a ses touches, chacune a sa couleur. Une leçon dure 2 ou 3 minutes : fais-en une ou deux par jour, c’est comme ça qu’on progresse.</p></div>
       <div class="clav-mains-mini">${clavMainsHtml(null)}</div></div>
-    <div class="clav-lecons">${CLAV_LECONS.map((l, i) => { const e = clavEtoiles(l.id); const o = clavOuverte(i);
-      return `<button class="clav-lecon ${o ? '' : 'fermee'} ${e ? 'faite' : ''}" ${o ? `data-a="clavLecon" data-i="${i}"` : 'disabled'}>
-        <span class="num">${o ? i + 1 : '🔒'}</span><span class="grow"><b>${esc(l.titre)}</b><br><span class="muet">${esc(l.nouv)}</span></span>
-        <span class="etoiles">${'★'.repeat(e)}<span class="vide">${'★'.repeat(3 - e)}</span></span></button>`; }).join('')}</div>
-    <div class="panneau clav-libre-carte"><div class="grow"><h3>Mon texte à moi</h3><p class="muet" style="margin:4px 0 0">Tape le texte de ton choix, ou la phrase du jour. Et si tu veux : la course contre ton record${p.record ? ` (${p.record} mots/min)` : ''}.</p></div>
-      <div class="rang"><button class="btn doux" data-a="clavLibre">✍️ Mon texte</button><button class="btn doux" data-a="clavCourse">🏁 Contre mon record</button></div></div></div>`;
+    <div class="clav-lecons">${CLAV_LECONS.map((l, i) => { const f = clavReussie(l.id); const o = clavOuverte(i); const x = p.lecons[l.id] || {};
+      return `<button class="clav-lecon ${o ? '' : 'fermee'} ${f ? 'faite' : ''}" ${o ? `data-a="clavLecon" data-i="${i}"` : 'disabled'}>
+        <span class="num">${o ? i + 1 : '🔒'}</span><span class="grow"><b>${esc(l.titre)}</b><br><span class="muet">${esc(l.nouv)}</span>${x.ms ? `<br><span class="muet clav-derniere">La dernière fois : ${clavDuree(x.ms)}</span>` : ''}</span></button>`; }).join('')}</div>
+    <div class="panneau clav-libre-carte"><div class="grow"><h3>Mon texte à moi</h3><p class="muet" style="margin:4px 0 0">Tape le texte de ton choix, la phrase du jour, ou trois phrases tirées au hasard.</p></div>
+      <div class="rang"><button class="btn doux" data-a="clavLibre">✍️ Mon texte</button><button class="btn doux" data-a="clavHasard">🎲 Trois phrases au hasard</button></div></div></div>`;
 }
 
 function clavVueLibre() {
@@ -126,7 +136,6 @@ function clavVueExo() {
   return `<div class="section clav clav-exo">${entete(l.titre, `<span class="etiquette" id="clav-avance"></span>`)}
     ${CLAV.pos === 0 && !CLAV.debut ? `<div class="clav-intro">${esc(l.intro || '')}</div>` : '<div class="clav-intro" style="visibility:hidden"></div>'}
     <div class="clav-zone" data-a="clavFocus">
-      ${l.course ? '<div class="clav-fantome"><span id="clav-fantome"></span><span id="clav-moi"></span></div>' : ''}
       <div class="clav-ligne" id="clav-ligne"></div>
       <div class="clav-suite" id="clav-suite"></div>
       <div class="clav-consigne" id="clav-consigne"></div>
@@ -154,17 +163,42 @@ function clavMainsHtml(actif) {
 
 function clavVueResultat() {
   const r = S.vue.resultat; const l = CLAV.l; const i = CLAV_LECONS.findIndex((x) => x.id === (l && l.id));
-  const suivante = i >= 0 && i < CLAV_LECONS.length - 1 && r.etoiles >= 1;
-  const conseil = r.precision < 85 ? 'Ralentis un peu : mieux vaut lentement et juste. La vitesse vient toute seule, avec le temps.' : r.etoiles < 3 ? 'Encore une fois, en regardant l’écran et pas tes doigts ? Tu peux y arriver !' : 'Tes doigts connaissent le chemin.';
-  const pires = Object.entries(CLAV.fautes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => (c === ' ' ? 'espace' : c === '\n' ? 'Entrée' : c));
-  return `<div class="section clav">${entete(l ? l.titre : 'Résultat')}
+  const suivante = i >= 0 && i < CLAV_LECONS.length - 1 && r.reussie;
+  const nom = (c) => (c === ' ' ? 'espace' : c === '\n' ? 'Entrée' : c === '\'' ? '’' : c);
+  return `<div class="section clav">${entete(l ? l.titre : 'Fini')}
     <div class="panneau clav-resultat">
-      ${l && !l.libre ? `<div class="clav-grosses-etoiles">${'<span>★</span>'.repeat(r.etoiles)}${'<span class="vide">★</span>'.repeat(3 - r.etoiles)}</div>` : ''}
-      <div class="rang" style="justify-content:center;gap:30px"><div class="clav-chiffre"><b>${r.precision} %</b><span>de touches justes</span></div><div class="clav-chiffre"><b>${r.mpm}</b><span>mots par minute</span></div></div>
-      ${r.record ? '<p class="clav-record">🏁 Nouveau record !</p>' : ''}
-      <p>${esc(conseil)}</p>${pires.length ? `<p class="muet">Les touches à retravailler : <b>${pires.map(esc).join(', ')}</b></p>` : ''}
+      <p class="clav-temps">Tu as tapé ce texte en <b>${clavDuree(r.ms)}</b>.${r.avant ? ` La dernière fois : ${clavDuree(r.avant)}.` : ''}</p>
+      <p class="muet">Touches justes du premier coup : ${r.justes} sur ${r.justes + r.erreurs}.</p>
+      ${r.progres ? `<p class="clav-progres">${esc(r.progres)}</p>` : ''}
+      ${r.hesite.length ? `<p class="clav-hesite">Les lettres où tu hésites le plus : <b>${r.hesite.map((c) => esc(nom(c))).join(', ')}</b></p>` : ''}
+      <p class="clav-piste">💡 ${esc(r.piste)}</p>
       <div class="rang" style="justify-content:center"><button class="btn doux" data-a="clavRecommencer">↻ Recommencer</button>${suivante ? `<button class="btn" data-a="clavLecon" data-i="${i + 1}">Leçon suivante ›</button>` : ''}<button class="btn doux" data-a="clavAccueil">Toutes les leçons</button></div>
-      ${l && !l.libre && r.etoiles < 1 ? '<p class="muet">Il faut au moins une étoile (85 % de touches justes) pour ouvrir la leçon suivante.</p>' : ''}</div></div>`;
+      ${l && !l.libre && !r.reussie ? '<p class="muet">La leçon suivante s’ouvre quand presque toutes les touches sont justes (au moins 85 sur 100). Refais celle-ci tranquillement.</p>' : ''}</div></div>`;
+}
+
+// Les lettres où elle hésite : ses fautes, et les touches nettement plus lentes que son rythme habituel.
+function clavHesitations() {
+  const tous = []; Object.values(CLAV.temps).forEach((t) => tous.push(...t)); tous.sort((a, b) => a - b);
+  const median = tous.length ? tous[Math.floor(tous.length / 2)] : 0;
+  const score = {};
+  Object.entries(CLAV.temps).forEach(([c, t]) => { score[c] = t.reduce((n, d) => n + Math.max(0, d - median * 1.6), 0); });
+  Object.entries(CLAV.fautes).forEach(([c, n]) => { score[c] = (score[c] || 0) + n * 1500; });
+  return Object.entries(score).filter(([, v]) => v >= 800).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => c);
+}
+// Une piste concrète, à partir de la lettre où elle hésite le plus.
+function clavPiste(c, precision) {
+  const lent = precision < 85 ? 'Ralentis un peu : lentement et juste, la vitesse viendra toute seule. ' : '';
+  if (c === undefined) return lent || 'Tes doigts connaissent le chemin. Essaie de regarder l’écran plutôt que tes mains.';
+  if (c === ' ') return lent + 'La barre d’espace, c’est le pouce : laisse-le posé dessus, tout près.';
+  if (c === '\n') return lent + 'Entrée, c’est le petit doigt de la main droite : il glisse vers la droite, puis revient sur le M.';
+  const e = clavEtapes(c); if (!e.length) return lent + 'Garde tes index sur F et J : de là, chaque doigt sait où aller.';
+  if (e.length === 2) return lent + `Pour « ${c} » : d’abord ${e[0].maj ? 'Maj + ' : ''}^ (on lâche), puis la lettre.`;
+  const d = clavDoigt(CLAV_TOUCHES[e[0].code].doigt).nom; const lettre = c === '\'' ? '’' : c; const rg = CLAV_RANGEES.findIndex((r) => r.some(([code]) => code === e[0].code));
+  const maj = e[0].maj ? ' Garde Maj enfoncée avec le petit doigt de l’autre main.' : '';
+  if (rg === 2) return lent + `« ${lettre} », c’est ton ${d}. Garde tes index sur F et J (les petites bosses) : ce doigt est déjà au bon endroit.${maj}`;
+  if (rg === 1) return lent + `« ${lettre} », c’est ton ${d} : il monte d’un cran, tape, puis revient à la maison (index sur F et J).${maj}`;
+  if (rg === 3) return lent + `« ${lettre} », c’est ton ${d} : il descend d’un cran, tape, puis revient à la maison (index sur F et J).${maj}`;
+  return lent + `« ${lettre} » est sur la rangée des chiffres, avec ton ${d} : il monte de deux crans puis revient.${maj}`;
 }
 
 function clavVuePause() {
@@ -178,7 +212,7 @@ function clavVuePause() {
 // ---------- Mécanique de la frappe ----------
 function clavCommencer(l) {
   clearTimeout(CLAV.minut);
-  Object.assign(CLAV, { l, texte: l.lignes.map((x) => x.replace(/’/g, '\'')).join(l.entree ? '\n' : ' '), pos: 0, erreurs: 0, justes: 0, debut: 0, fin: 0, montre: 0, maj: false, mort: null, fautes: {} });
+  Object.assign(CLAV, { l, texte: l.lignes.map((x) => x.replace(/’/g, '\'')).join(l.entree ? '\n' : ' '), pos: 0, erreurs: 0, justes: 0, debut: 0, fin: 0, montre: 0, maj: false, mort: null, fautes: {}, temps: {}, dernier: 0 });
   S.vue = { ref: 'clavier', exo: true }; render();
   if (l.cache) clavMontrer(4000);
 }
@@ -225,20 +259,17 @@ function clavMaj() {
   }
   const co = document.getElementById('clav-consigne'); if (co) co.textContent = consigne;
   const m = document.getElementById('clav-mains'); if (m) m.innerHTML = clavMainsHtml(doigts);
-  if (CLAV.l.course) clavFantome();
-}
-function clavFantome() {
-  const f = document.getElementById('clav-fantome'); const moi = document.getElementById('clav-moi'); if (!f || !moi) return;
-  const rec = clavProfil().record || 0; const t = CLAV.texte.length;
-  const ecoule = CLAV.debut ? (Date.now() - CLAV.debut) / 60000 : 0;
-  f.style.width = Math.min(100, ((rec * 5 * ecoule) / t) * 100) + '%'; moi.style.width = (CLAV.pos / t) * 100 + '%';
 }
 function clavTaper(c) {
   if (!CLAV.l || CLAV.fin || S.vue.ref !== 'clavier' || !S.vue.exo) return;
   const attendu = CLAV.texte[CLAV.pos]; if (attendu === undefined) return;
-  if (!CLAV.debut) { CLAV.debut = Date.now(); const intro = document.querySelector('.clav-intro'); if (intro) intro.style.visibility = 'hidden'; if (CLAV.l.course) CLAV.tic = setInterval(clavFantome, 200); }
+  if (!CLAV.debut) { CLAV.debut = Date.now(); const intro = document.querySelector('.clav-intro'); if (intro) intro.style.visibility = 'hidden'; }
   CLAV.mort = null;
-  if (clavNormal(c) === clavNormal(attendu)) { CLAV.pos++; CLAV.justes++; CLAV.faux = false; }
+  if (clavNormal(c) === clavNormal(attendu)) {
+    // Le temps mis à trouver chaque touche (depuis la touche juste d'avant ; pas pour la toute première).
+    const t = Date.now(); if (CLAV.dernier) (CLAV.temps[attendu] = CLAV.temps[attendu] || []).push(t - CLAV.dernier); CLAV.dernier = t;
+    CLAV.pos++; CLAV.justes++; CLAV.faux = false;
+  }
   else { CLAV.erreurs++; CLAV.fautes[attendu] = (CLAV.fautes[attendu] || 0) + 1; CLAV.faux = true; clavClignote(c); }
   if (CLAV.pos >= CLAV.texte.length) return clavTerminer();
   if (CLAV.l.cache) { const lignes = clavDecouper(); if (lignes.some(([a]) => a === CLAV.pos)) clavMontrer(4000); }
@@ -251,19 +282,31 @@ function clavClignote(c) {
   if (el) { el.classList.remove('rouge'); void el.offsetWidth; el.classList.add('rouge'); }
 }
 function clavTerminer() {
-  CLAV.fin = Date.now(); clearInterval(CLAV.tic);
-  const min = Math.max(1 / 60, (CLAV.fin - CLAV.debut) / 60000);
+  CLAV.fin = Date.now();
+  const ms = CLAV.fin - CLAV.debut; const min = Math.max(1 / 60, ms / 60000);
   const precision = Math.round((CLAV.justes / Math.max(1, CLAV.justes + CLAV.erreurs)) * 100);
-  const mpm = Math.round(CLAV.texte.length / 5 / min);
-  const etoiles = precision >= 97 && mpm >= 8 ? 3 : precision >= 92 ? 2 : precision >= 85 ? 1 : 0;
-  const p = clavProfil(); let record = false;
-  if (!CLAV.l.libre) { const ancien = p.lecons[CLAV.l.id] || {}; p.lecons[CLAV.l.id] = { etoiles: Math.max(ancien.etoiles || 0, etoiles), precision: Math.max(ancien.precision || 0, precision), mpm: Math.max(ancien.mpm || 0, mpm), le: new Date().toISOString() }; }
-  // Le record : sur la course, ou sur un texte d'au moins 40 caractères (phrases, texte, mon texte), avec 90 % de justes.
-  if (precision >= 90 && mpm > (p.record || 0) && (CLAV.l.course || ((CLAV.l.libre || CLAV.l.entree) && CLAV.texte.length >= 40))) { p.record = mpm; record = true; }
+  const reussie = precision >= 85;
+  const p = clavProfil(); let avant = 0;
+  if (!CLAV.l.libre) {
+    const ancien = p.lecons[CLAV.l.id] || {}; avant = ancien.ms || 0;
+    p.lecons[CLAV.l.id] = { reussie: reussie || clavReussie(CLAV.l.id), ms, le: new Date().toISOString() };
+  }
+  // Rangée par rangée : le temps moyen pour trouver une touche, comparé à ses fois précédentes (jamais à quelqu'un d'autre).
+  const parRangee = [[], [], [], []];
+  Object.entries(CLAV.temps).forEach(([c, t]) => { const rg = clavRangee(c); if (rg >= 0) parRangee[rg].push(...t); });
+  if (!p.rangees) p.rangees = {};
+  let progres = ''; let mieux = 0;
+  parRangee.forEach((t, rg) => {
+    if (t.length < 8) return;
+    const moy = t.reduce((a, b) => a + b, 0) / t.length; const k = String(rg); const ancien = p.rangees[k];
+    if (ancien && moy < ancien * 0.9 && 1 - moy / ancien > mieux) { mieux = 1 - moy / ancien; progres = `Tes doigts trouvent de plus en plus vite les lettres de la rangée ${CLAV_NOMS_RANGEES[rg]}.`; }
+    p.rangees[k] = Math.round(ancien ? ancien * 0.6 + moy * 0.4 : moy);
+  });
+  const hesite = clavHesitations();
   p.minutes = Math.round(((p.minutes || 0) + min) * 10) / 10;
   sauverProfil();
   CLAV.enchaine = (CLAV.enchaine || 0) + 1;
-  S.vue = { ref: 'clavier', resultat: { precision, mpm, etoiles, record } };
+  S.vue = { ref: 'clavier', resultat: { ms, avant, justes: CLAV.justes, erreurs: CLAV.erreurs, reussie, progres, hesite, piste: clavPiste(hesite[0], precision) } };
   render();
 }
 
@@ -311,16 +354,15 @@ Object.assign(A, {
     if (texte.length < 3) { toast('Écris d’abord un texte, ou choisis la phrase du jour.'); return; }
     clavCommencer({ id: 'libre', titre: 'Mon texte', libre: true, entree: texte.includes('\n'), intro: 'Ton texte à toi. Tranquillement : la précision d’abord.', lignes: texte.split('\n') });
   },
-  clavCourse: () => {
+  clavHasard: () => {
     const l = CLAV_PHRASES_DU_JOUR.slice().sort(() => Math.random() - 0.5).slice(0, 3);
-    const rec = clavProfil().record;
-    clavCommencer({ id: 'course', titre: 'Contre mon record', libre: true, course: true, intro: rec ? `La barre grise avance à la vitesse de ton record (${rec} mots/min). La rose, c’est toi. Les fautes comptent : 90 % de touches justes au moins pour battre ton record !` : 'Pas encore de record : celui-ci sera le premier ! Au moins 90 % de touches justes.', lignes: l });
+    clavCommencer({ id: 'hasard', titre: 'Trois phrases au hasard', libre: true, intro: 'Trois phrases tirées au hasard. Prends ton temps : la précision d’abord.', lignes: l });
   }
 });
 // « Retour » pendant une leçon ramène à la liste des leçons, pas au bureau.
 const fermerVueAvantClavier = A.fermerVue;
 A.fermerVue = async (d) => {
-  if (S.vue && S.vue.ref === 'clavier' && (S.vue.exo || S.vue.resultat || S.vue.libre || S.vue.pause)) { clearInterval(CLAV.tic); clearTimeout(CLAV.minut); S.vue = { ref: 'clavier' }; render(); return; }
+  if (S.vue && S.vue.ref === 'clavier' && (S.vue.exo || S.vue.resultat || S.vue.libre || S.vue.pause)) { clearTimeout(CLAV.minut); S.vue = { ref: 'clavier' }; render(); return; }
   fermerVueAvantClavier(d);
 };
 
@@ -334,7 +376,7 @@ A.fermerVue = async (d) => {
   .clav-lecon .num{width:34px;height:34px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-weight:800;flex:none}
   .clav-lecon.faite .num{background:var(--accent);color:#fff}
   .clav-lecon.fermee{opacity:.5;cursor:default}
-  .clav-lecon .etoiles{color:var(--jaune);font-size:var(--t-l);white-space:nowrap}.etoiles .vide,.clav-grosses-etoiles .vide{color:var(--trait)}
+  .clav-derniere{font-size:var(--t-s)}
   .clav-libre-carte{display:flex;gap:var(--e-3);align-items:center;flex-wrap:wrap}
   .clav-exo{gap:var(--e-2)}
   .clav-intro{background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-2) 14px;font-size:var(--t-m);line-height:1.35;min-height:20px}
@@ -348,9 +390,6 @@ A.fermerVue = async (d) => {
   .clav-consigne{font-size:var(--t-m);color:var(--accent);font-weight:700;margin-top:6px;min-height:22px}
   .clav-revoir{position:absolute;right:14px;top:12px}
   .clav-saisie{position:absolute;opacity:0;width:1px;height:1px;left:0;top:0;border:0;padding:0}
-  .clav-fantome{position:relative;height:10px;border-radius:5px;background:var(--surface-2);margin-bottom:8px;overflow:hidden}
-  .clav-fantome span{position:absolute;left:0;top:0;height:5px;border-radius:3px;transition:width .2s}
-  #clav-fantome{background:var(--douce)}#clav-moi{top:5px;background:var(--accent)}
   .clav-bas{display:flex;gap:16px;align-items:flex-end;justify-content:center}
   .clav-clavier{display:flex;flex-direction:column;gap:4px;background:#2B3250;padding:var(--e-2);border-radius:var(--r-m)}
   .clav-r{display:flex;gap:4px}
@@ -371,9 +410,10 @@ A.fermerVue = async (d) => {
   .clav-doigt{width:15px;border-radius:8px 8px 3px 3px;background:var(--d);opacity:.55;position:relative;z-index:1;transition:transform .15s,opacity .15s}
   .clav-doigt.on{opacity:1;transform:translateY(-6px);box-shadow:0 0 0 3px var(--encre)}
   .clav-resultat{text-align:center;align-items:center}
-  .clav-grosses-etoiles{font-size:54px;color:var(--jaune);letter-spacing:6px}
-  .clav-chiffre{display:flex;flex-direction:column}.clav-chiffre b{font-size:34px}.clav-chiffre span{color:var(--douce)}
-  .clav-record{font-weight:800;color:var(--accent);font-size:20px}
+  .clav-resultat p{margin:0;max-width:620px}
+  .clav-temps{font-size:22px}
+  .clav-progres{font-weight:700;color:var(--accent)}
+  .clav-piste{background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-2) 14px;line-height:1.4}
   .clav-pause{text-align:center;align-items:center}.clav-pause-e{font-size:60px}
   .clav-minuteur{font-size:48px;font-weight:800;color:var(--accent)}
   @media (max-height:800px){.clav-t{width:36px;height:34px;font-size:14px}.clav-t.large{width:56px}.clav-t.xlarge{width:64px}.clav-t.xxlarge{width:86px}.clav-t.entree{width:46px}.clav-t.espace{width:270px;margin-left:160px}.clav-ligne{font-size:30px}.clav-intro{font-size:14px;padding:6px 12px}.clav-mains{transform:scale(.8);transform-origin:bottom}}
