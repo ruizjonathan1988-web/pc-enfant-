@@ -84,7 +84,7 @@ function creerFenetre() {
   // Quand un logiciel lancé apparaît, il prend le premier plan : Flocon perd le focus et retire son message d'attente.
   fen.on('blur', () => { if (fen && !fen.isDestroyed()) fen.webContents.send('fenetre-quittee'); });
   screen.on('display-metrics-changed', caler);
-  fen.on('leave-full-screen', () => { if (!pleinEcran) caler(); });
+  fen.on('leave-full-screen', () => { if (pleinEcran) return; if (barreCachee) fen.setFullScreen(true); else caler(); });
   screen.on('display-added', caler);
   screen.on('display-removed', caler);
   fen.loadFile(path.join(__dirname, 'ui', 'index.html'));
