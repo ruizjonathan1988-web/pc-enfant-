@@ -28,6 +28,7 @@ function verifierSurprise() {
   const x = suiviSurprise(); if (x.notifiee) return;
   COUR.notifVue = true;
   setTimeout(() => {
+    // Toujours au bureau (un outil ouvert entre-temps ne change rien) ; sinon, ce sera à la prochaine arrivée au bureau.
     if (S.ecran !== 'bureau') { COUR.notifVue = false; return; }
     let n = document.getElementById('notif-surprise');
     if (!n) { n = document.createElement('button'); n.id = 'notif-surprise'; document.body.appendChild(n); }
@@ -38,7 +39,7 @@ function verifierSurprise() {
     tinter();
     x.notifiee = new Date().toISOString(); try { sauverProfil(); } catch (e) { /* le profil sera enregistré au prochain geste */ }
     render(); // le raccourci apparaît sur le bureau
-  }, 1200);
+  }, Math.max(1, s.attente) * 1000);
 }
 // Un « ding » doux, une seule fois, avec la notification (deux notes, très court, volume bas).
 function tinter() {

@@ -27,6 +27,10 @@ const base = {
   const sans = S.normaliser({ debut: '2026-12-01', fin: '2026-12-02', lettre: 'Bonjour' });
   assert.strictEqual(sans.messageEchec, S.DEFAUTS.messageEchec);
   assert.strictEqual(sans.id, 'surprise-2026-12-01');
+  assert.strictEqual(sans.attente, 1, 'notification presque tout de suite par défaut');
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 30 })).attente, 30);
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 99999 })).attente, 600, 'au plus 10 minutes');
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 'n’importe quoi' })).attente, 1);
   console.log('nettoyage : ok');
 }
 

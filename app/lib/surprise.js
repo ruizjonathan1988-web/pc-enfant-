@@ -40,7 +40,9 @@ function normaliser(brut) {
     boutonImprimer: texte(brut.boutonImprimer, 40) || DEFAUTS.boutonImprimer,
     lettre,
     signature: (Array.isArray(brut.signature) ? brut.signature : [brut.signature]).map((p) => texte(p, 200)).filter(Boolean).slice(0, 6),
-    panneaux: (Array.isArray(brut.panneaux) ? brut.panneaux : []).map((p) => texte(p, 60)).filter(Boolean).slice(0, 4)
+    panneaux: (Array.isArray(brut.panneaux) ? brut.panneaux : []).map((p) => texte(p, 60)).filter(Boolean).slice(0, 4),
+    // Secondes entre l'arrivée sur le bureau et la notification (pour laisser le temps de s'installer) : 0 à 600.
+    attente: Number.isFinite(Number(brut.attente)) && brut.attente !== null && brut.attente !== '' ? Math.max(0, Math.min(600, Math.round(Number(brut.attente)))) : 1
   };
   TEXTES.forEach((k) => { s[k] = texte(brut[k], k === 'buee' ? 400 : 300) || DEFAUTS[k] || ''; });
   return s;

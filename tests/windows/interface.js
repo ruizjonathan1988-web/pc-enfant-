@@ -1866,9 +1866,9 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
   // ---------- Lettre surprise (courrier.js) : contenu fictif, déposé comme le ferait un parent ----------
   const SURPRISE = path.join(BASE, 'surprise', 'tous');
   const jour = (dj) => { const d = new Date(); d.setDate(d.getDate() + dj); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const deposer = (debut, fin) => {
+  const deposer = (debut, fin, attente) => {
     fs.mkdirSync(SURPRISE, { recursive: true });
-    fs.writeFileSync(path.join(SURPRISE, 'surprise.json'), JSON.stringify({ id: 'robot-' + debut, debut, fin, expediteur: 'La Fée des Dents, Pays des Rêves', destinataires: 'Testine', objet: 'Une dent pas comme les autres',
+    fs.writeFileSync(path.join(SURPRISE, 'surprise.json'), JSON.stringify({ id: 'robot-' + debut, debut, fin, attente, expediteur: 'La Fée des Dents, Pays des Rêves', destinataires: 'Testine', objet: 'Une dent pas comme les autres',
       lettre: ['Chère Testine,', 'Ma petite souris est restée coincée dans ce courrier.\nToi seule peux l’aider.'], signature: ['À bientôt,', 'La Fée des Dents'], ps: 'P.-S. Brosse-toi bien les dents.',
       pieceJointe: '1 souris', panneaux: ['AU SECOURS !'], buee: 'Fais-moi sortir par la machine à papier !', messageFin: 'Libérée ! Va voir l’imprimante.', messageEchec: 'L’imprimante dort : demande à un grand de l’allumer.' }), 'utf8');
     fs.copyFileSync(path.join(__dirname, 'surprise-essai.mp4'), path.join(SURPRISE, 'video.mp4'));
@@ -1892,9 +1892,10 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     assert.strictEqual(await page.evaluate(() => typeof courrierSurBureau === 'function' && courrierSurBureau()), false);
   });
   await etape('Lettre surprise : la notification, puis la fenêtre Courrier avec la lettre', async () => {
-    deposer(jour(-1), jour(1));
+    deposer(jour(-1), jour(1), 6);
     await lancer(); await page.waitForSelector('.bureau-flocon');
     filmEnCours = filmer('film-lettre-surprise');
+    await pause(2000); assert.strictEqual(await page.locator('#notif-surprise').count(), 0, 'le courrier attend le délai demandé (6 s)');
     await page.waitForSelector('#notif-surprise.montree', { timeout: 15000 });
     assert.ok(await page.locator('#notif-surprise').innerText().then((t) => /Nouveau courrier/.test(t) && /La Fée des Dents/.test(t)), 'texte de la notification');
     await pause(1500); assert.ok(suivi().notifiee, 'notification notée dans le profil');
