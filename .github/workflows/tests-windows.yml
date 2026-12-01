@@ -8,6 +8,8 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write   # seulement pour pousser le film du robot sur la branche à part « captures-test »
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +50,18 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path captures | Out-Null
           Copy-Item (Join-Path $env:TEMP 'flocon-installation.log') captures -ErrorAction SilentlyContinue
+      # Le film de la lettre surprise pris sur cette machine (images du robot), posé sur une branche à part,
+      # jamais fusionnée, pour pouvoir le regarder sans télécharger l'artefact.
+      - name: Film du robot (branche captures-test)
+        if: always() && github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -d captures/interface/film-* >/dev/null 2>&1 || exit 0
+          f="$RUNNER_TEMP/film"; rm -rf "$f"; mkdir -p "$f"; cp -r captures/interface/film-* "$f"/
+          cd "$f" && git init -q && git checkout -q -b captures-test && git add . && git -c user.name=robot -c user.email=robot@flocon commit -qm "Film du robot ($GITHUB_REF_NAME, $GITHUB_SHA)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" captures-test || echo "film non envoyé"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
