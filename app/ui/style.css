@@ -1103,3 +1103,48 @@ body.menu-flocon #site{visibility:hidden}
 /* Un outil que le permis n'ouvre pas encore (Writer, Impress avant le niveau 3) : grisé, avec son niveau. */
 .btn.outil-niveau[disabled]{opacity:.6;pointer-events:auto;cursor:not-allowed}
 .btn.outil-niveau .niv{font-size:var(--t-xs);font-weight:700;color:var(--douce);margin-left:4px}
+
+/* ---------- Lettre surprise (courrier.js) ---------- */
+@font-face{font-family:"Lettre Cursive";src:url(fonts/playwrite-fr-trad.woff2) format("woff2");font-weight:100 400}
+.notif-surprise{position:fixed;right:24px;bottom:96px;z-index:60;width:380px;padding:16px 18px;border:0;border-radius:18px;background:#FFFBF5;box-shadow:0 18px 40px rgba(51,40,30,.32);display:flex;gap:14px;align-items:center;text-align:left;cursor:pointer;font:inherit;color:#3A2E25;transform:translateX(440px);opacity:0;transition:transform .5s cubic-bezier(.2,.9,.3,1.2),opacity .3s}
+.notif-surprise.montree{transform:none;opacity:1}
+.notif-surprise:hover{box-shadow:0 18px 44px rgba(51,40,30,.42)}
+.notif-surprise b{display:block;font-family:Nunito,sans-serif;font-weight:800;font-size:20px}
+.notif-surprise span span{font-size:16px;color:#7A6A5C}
+.enveloppe{width:62px;height:44px;flex:none;position:relative;background:#C8102E;border-radius:6px;overflow:hidden}
+.enveloppe:before{content:'';position:absolute;left:0;top:0;border-left:31px solid transparent;border-right:31px solid transparent;border-top:24px solid #A50D26}
+.enveloppe:after{content:'';position:absolute;left:24px;top:14px;width:14px;height:14px;border-radius:50%;background:#F3D27A}
+.courrier{gap:14px}
+.feuille-courrier{background:#FFFEFA;border-radius:14px;padding:18px 26px;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.feuille-courrier .entete-lettre{font-size:14px;color:#7A6A5C;border-bottom:1px dashed #d9cbbd;padding-bottom:8px;margin-bottom:10px}
+.feuille-courrier .entete-lettre b{color:#3A2E25}
+.lettre-manuscrite{font-family:"Lettre Cursive",cursive;font-weight:300;color:#1F2A5A;font-size:19px;line-height:1.95}
+.lettre-manuscrite p{margin:0 0 6px}
+.lettre-manuscrite .signature{margin-top:10px}
+.lettre-manuscrite .ps{font-size:16px;color:#4A5584}
+.piece-jointe{background:#FFFEFA;border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.pj-tete{display:flex;align-items:center;gap:10px}
+.pj-etat{font-size:13px;min-width:86px}
+.pj-barre{flex:1;height:10px;border-radius:99px;background:#F1E6DC;overflow:hidden}
+.pj-barre i{display:block;height:100%;background:#C8102E;border-radius:99px;transition:width .1s linear}
+.pj-barre.ok i{background:#2E9B57;transition:width .8s ease,background .4s}
+.pj-pc{min-width:48px;text-align:right}
+.pj-attente{height:220px;border-radius:12px;background:repeating-linear-gradient(-45deg,#ECE6E0 0 22px,#F7F3EF 22px 44px);background-size:200% 100%;animation:pj-rayures 1.2s linear infinite}
+@keyframes pj-rayures{to{background-position:62px 0}}
+.vitre{--h:clamp(260px,54vh,480px);--l:calc(var(--h) * 720 / 700);position:relative;height:var(--h);border-radius:12px;overflow:hidden;background:#E9E5E1}
+.vitre-lutins{position:absolute;left:0;top:0;bottom:0;width:min(var(--l),58%)}
+.video-lutins{width:100%;height:100%;object-fit:cover;object-position:center bottom;display:block;-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent)}
+.vitre.sortie .vitre-lutins{animation:aspires 1.7s cubic-bezier(.4,0,.7,.7) forwards}
+.vitre.libere .vitre-lutins{display:none}
+@keyframes aspires{0%{transform:none}12%{transform:translateY(-4%) rotate(-2deg)}24%{transform:translateY(-1%) rotate(2deg)}100%{transform:translateY(118%) scaleX(.7);opacity:.3}}
+.vitre-buee{position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(1.5px);background:radial-gradient(circle at 18% 30%,rgba(255,255,255,.35) 0 3px,transparent 4px) 0 0/46px 52px,radial-gradient(circle at 70% 60%,rgba(255,255,255,.28) 0 5px,transparent 6px) 0 0/71px 64px,linear-gradient(90deg,rgba(236,230,224,0) 34%,rgba(236,230,224,.72) 52%,rgba(236,230,224,.86))}
+.vitre-message{position:absolute;left:calc(min(var(--l),58%) + 28px);right:4%;top:8%;margin:0;font-family:"Patrick Hand",Nunito,sans-serif;font-size:clamp(22px,3.4vh,34px);line-height:1.3;color:rgba(110,100,92,.82);text-shadow:0 0 6px rgba(255,255,255,.7)}
+.vitre-message span{opacity:0;transition:opacity .25s}
+.vitre-message span.vu{opacity:1}
+.vitre-fin{position:absolute;left:2%;width:calc(min(var(--l),58%) - 4%);top:32%;margin:0;text-align:center;font-family:"Patrick Hand",Nunito,sans-serif;font-size:clamp(26px,4.4vh,42px);line-height:1.15;color:#D0103A;transform:rotate(-4deg);animation:vitre-fin .5s ease-out}
+@keyframes vitre-fin{from{opacity:0;transform:rotate(-4deg) scale(.7)}}
+.panneaux-pj{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.panneaux-pj span{background:#E7D3B4;color:#3B2A1E;font-family:"Patrick Hand",sans-serif;font-size:26px;padding:10px 18px;border-radius:6px;transform:rotate(-3deg)}
+.imprimer-courrier{background:#C8102E;min-width:220px}
+.imprimer-courrier.fait{background:#2E9B57;opacity:1}
+.pj-echec{margin:0;text-align:center;font-weight:800;color:#B42318}

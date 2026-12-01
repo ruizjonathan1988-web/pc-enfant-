@@ -389,7 +389,7 @@ function entete(titre, extra) { return `<div class="entete">${retourFermerait() 
 
 function vueInterne() {
   const v = S.vue;
-  const fn = { dessiner: () => vueDessiner(), permis: vuePermis, semaine: vueSemaine, agenda: vueAgenda, idee: vueIdee, projet: vueProjet, exposes: vueExposes, cahier: vueCahier, fiches: vueFiches, revisions: () => vueRevisions(), ecrans: vueEcrans, pourquoi: vuePourquoi, carnetLecture: vueLectures, journal: vueJournal, photos: vuePhotos, musique: () => vueMusique('Ma musique', 'musique', 'Pas encore de musique. Un adulte peut en ajouter dans le dossier Musique.'), livresAudio: () => vueMusique('Mes livres audio', 'livresAudio', 'Pas encore de livre audio. Un adulte peut en déposer dans Musique, « Mes livres audio ».'), films: vueFilms, animation: () => vueAnimation(), mains: () => vueMains(), histoires: () => vueHistoires(), bd: () => vueBD(), coloriages: () => vueColoriages(), ecole: () => vueEcole(), clavier: () => vueClavier(), quadrillage: () => vueQuadrillage(), cubes: () => (window.vueCubes ? window.vueCubes() : ''), minuteur: vueMinuteur, dossiers: vueDossiers, perso: () => vuePerso() }[v.ref];
+  const fn = { courrier: () => vueCourrier(), dessiner: () => vueDessiner(), permis: vuePermis, semaine: vueSemaine, agenda: vueAgenda, idee: vueIdee, projet: vueProjet, exposes: vueExposes, cahier: vueCahier, fiches: vueFiches, revisions: () => vueRevisions(), ecrans: vueEcrans, pourquoi: vuePourquoi, carnetLecture: vueLectures, journal: vueJournal, photos: vuePhotos, musique: () => vueMusique('Ma musique', 'musique', 'Pas encore de musique. Un adulte peut en ajouter dans le dossier Musique.'), livresAudio: () => vueMusique('Mes livres audio', 'livresAudio', 'Pas encore de livre audio. Un adulte peut en déposer dans Musique, « Mes livres audio ».'), films: vueFilms, animation: () => vueAnimation(), mains: () => vueMains(), histoires: () => vueHistoires(), bd: () => vueBD(), coloriages: () => vueColoriages(), ecole: () => vueEcole(), clavier: () => vueClavier(), quadrillage: () => vueQuadrillage(), cubes: () => (window.vueCubes ? window.vueCubes() : ''), minuteur: vueMinuteur, dossiers: vueDossiers, perso: () => vuePerso() }[v.ref];
   return fn ? fn() : entete('Bientôt');
 }
 
@@ -805,6 +805,8 @@ function apresRendu() {
   if (typeof clavApresRendu === 'function') clavApresRendu();
   if (typeof visitesApresRendu === 'function') visitesApresRendu();
   if (typeof apresRenduBureau === 'function') apresRenduBureau();
+  // Lettre surprise (courrier.js) : la notification à l'ouverture du bureau, la vidéo et les animations de la fenêtre.
+  if (typeof courrierApresRendu === 'function') { courrierApresRendu(); verifierSurprise(); }
 }
 function sauverToile(id) {
   const c = document.getElementById(id); if (!c) return;

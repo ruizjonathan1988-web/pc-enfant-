@@ -41,7 +41,7 @@
 // Ces outils supposent le plein écran (caméra, grande toile, 3D) : au niveau 2 et plus, ils s'ouvrent agrandis d'office.
 const OUTILS_EN_GRAND = ['animation', 'cubes', 'bd', 'coloriages', 'quadrillage', 'histoires', 'mains', 'clavier', 'ecole'];
 // Mis en pause (S.vue gardé) plutôt que fermés quand on les range : tout leur état est dans S.vue et dans leur module.
-const OUTILS_EN_PAUSE = ['dessiner', 'bd', 'cahier', 'histoires', 'cubes', 'coloriages', 'quadrillage', 'animation', 'journal', 'carnetLecture', 'pourquoi', 'agenda', 'exposes', 'perso', 'permis', 'semaine', 'idee', 'projet', 'photos', 'musique', 'livresAudio', 'films', 'minuteur', 'dossiers', 'fiches', 'ecrans'];
+const OUTILS_EN_PAUSE = ['courrier', 'dessiner', 'bd', 'cahier', 'histoires', 'cubes', 'coloriages', 'quadrillage', 'animation', 'journal', 'carnetLecture', 'pourquoi', 'agenda', 'exposes', 'perso', 'permis', 'semaine', 'idee', 'projet', 'photos', 'musique', 'livresAudio', 'films', 'minuteur', 'dossiers', 'fiches', 'ecrans'];
 const HAUT_TITRE = 54;
 
 function fenEtat() { if (!S.fen) S.fen = { l: [], n: 0 }; return S.fen; }

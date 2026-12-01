@@ -20,7 +20,7 @@ const ICONES_DESSINEES = {
   'interne:quadrillage': 'quadri', 'site:songmaker': 'melo', 'interne:histoires': 'histoire', 'interne:cahier': 'cahier',
   'interne:journal': 'journal', 'interne:carnetLecture': 'lecture', 'site:vikidia': 'vikidia', 'interne:clavier': 'clavier',
   'interne:revisions': 'revise', 'interne:agenda': 'historique', 'bureau:corbeille': 'corbeille', 'interne:permis': 'permis',
-  'bureau:perso': 'perso', 'bureau:pensebete': 'pensebete', 'bureau:dessins': 'dossier', 'interne:dossiers': 'dossier', 'interne:galerie': 'dossier',
+  'interne:courrier': 'courrier', 'bureau:perso': 'perso', 'bureau:pensebete': 'pensebete', 'bureau:dessins': 'dossier', 'interne:dossiers': 'dossier', 'interne:galerie': 'dossier',
   // les 33 icônes harmonisées (192 px, même trait, même lumière)
   'interne:idee': 'idee', 'logiciel:camera': 'camera', 'logiciel:magneto': 'magneto', 'projet:radio': 'radio', 'projet:livre': 'livre',
   'projet:papier': 'papier', 'interne:livresAudio': 'livresAudio', 'site:wikimini': 'wikimini', 'site:unjour': 'unjour', 'site:terre': 'terre',
@@ -190,7 +190,9 @@ const TUILES_BUREAU = [
   { type: 'bureau', ref: 'dessins', nom: 'Mes dessins', sous: 'Mes dessins et mes créations', couleur: '#C9962E' },
   { type: 'bureau', ref: 'perso', nom: 'Personnaliser', sous: 'Compagnon, fond d’écran, couleur, autocollants', couleur: '#C96F86' },
   { type: 'bureau', ref: 'pensebete', nom: 'Pense-bête', sous: 'Une petite note sur mon bureau', couleur: '#C9962E' },
-  { type: 'bureau', ref: 'corbeille', nom: 'Corbeille', sous: 'Ce que j’ai jeté', couleur: '#978F83' }
+  { type: 'bureau', ref: 'corbeille', nom: 'Corbeille', sous: 'Ce que j’ai jeté', couleur: '#978F83' },
+  // La lettre surprise (courrier.js) : jamais dans le menu, seulement par sa notification ou son raccourci sur le bureau.
+  { type: 'interne', ref: 'courrier', nom: 'Courrier', sous: 'Une lettre pour moi', couleur: '#C8102E' }
 ];
 function categorieDe(rub, t) {
   if (t.ref === 'journal') return 'ecrire'; // le journal intime : on l'écrit
@@ -199,7 +201,7 @@ function categorieDe(rub, t) {
 }
 // « Mes dessins » est la tuile du catalogue (interne:galerie, dans « Je crée ») : l'icône du bureau (bureau:dessins)
 // ouvre la même chose, sans faire un doublon dans le menu.
-const HORS_MENU = ['bureau:dessins'];
+const HORS_MENU = ['bureau:dessins', 'interne:courrier'];
 // En cache : la liste ne change qu'avec le niveau, les logiciels absents et les jeux choisis par l'adulte.
 let cacheMenu = null;
 function entreesMenu() {
@@ -424,7 +426,9 @@ function iconesBureau() {
   const ajouts = (Array.isArray(p.bureauAjouts) ? p.bureauAjouts : []).filter((k) => !ICONES_BUREAU.some((i) => i.k === k)).map((k) => {
     const e = entree(k); return e ? { id: k, nom: e.t.nom, k, place: [-1, -1], ajout: true } : null;
   }).filter(Boolean);
-  return ICONES_BUREAU.filter((i) => !ret.includes(i.id)).concat(ajouts);
+  // Le raccourci « Courrier » de la lettre surprise : tant qu'elle n'est pas imprimée, jusqu'à la date de fin.
+  const courrier = typeof courrierSurBureau === 'function' && courrierSurBureau() ? [{ id: 'courrier', nom: 'Courrier', ic: 'courrier', k: 'interne:courrier', place: [0, 2] }] : [];
+  return ICONES_BUREAU.filter((i) => !ret.includes(i.id)).concat(courrier, ajouts);
 }
 const icoTrouver = (id) => iconesBureau().find((x) => x.id === id) || ICONES_BUREAU.find((x) => x.id === id);
 // Épingler au bureau, à la barre, ou retirer : seulement à partir du niveau 2 du permis (au niveau 1, le bureau reste celui de départ).

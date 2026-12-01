@@ -1863,6 +1863,94 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     await page.evaluate(() => render());
     if (await page.locator('#annonce-niveau').count()) { await clic('[data-a="annoncePlusTard"]'); await page.waitForSelector('#annonce-niveau', { state: 'detached' }); }
   });
+  // ---------- Lettre surprise (courrier.js) : contenu fictif, déposé comme le ferait un parent ----------
+  const SURPRISE = path.join(BASE, 'surprise', 'tous');
+  const jour = (dj) => { const d = new Date(); d.setDate(d.getDate() + dj); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const deposer = (debut, fin) => {
+    fs.mkdirSync(SURPRISE, { recursive: true });
+    fs.writeFileSync(path.join(SURPRISE, 'surprise.json'), JSON.stringify({ id: 'robot-' + debut, debut, fin, expediteur: 'La Fée des Dents, Pays des Rêves', destinataires: 'Testine', objet: 'Une dent pas comme les autres',
+      lettre: ['Chère Testine,', 'Ma petite souris est restée coincée dans ce courrier.\nToi seule peux l’aider.'], signature: ['À bientôt,', 'La Fée des Dents'], ps: 'P.-S. Brosse-toi bien les dents.',
+      pieceJointe: '1 souris', panneaux: ['AU SECOURS !'], buee: 'Fais-moi sortir par la machine à papier !', messageFin: 'Libérée ! Va voir l’imprimante.', messageEchec: 'L’imprimante dort : demande à un grand de l’allumer.' }), 'utf8');
+    fs.copyFileSync(path.join(__dirname, 'surprise-essai.mp4'), path.join(SURPRISE, 'video.mp4'));
+  };
+  const idSurprise = () => 'robot-' + jour(-1);
+  const suivi = () => ((profil().surprises || {})[idSurprise()] || {});
+  // Le film de ces étapes, pris sur cette machine : une image dès que possible (assemblée ensuite en vidéo).
+  let filmEnCours = null;
+  function filmer(nom) {
+    const d = path.join(CAPTURES, nom); fs.mkdirSync(d, { recursive: true });
+    const t0 = Date.now(); const temps = []; let i = 0; const etat = { actif: true };
+    (async () => { while (etat.actif) { try { const b = await page.screenshot({ type: 'jpeg', quality: 72 }); fs.writeFileSync(path.join(d, String(i++).padStart(4, '0') + '.jpg'), b); temps.push(Date.now() - t0); } catch (e) { await pause(100); } } })();
+    return () => { etat.actif = false; fs.writeFileSync(path.join(d, 'temps.json'), JSON.stringify(temps)); };
+  }
+  await etape('Lettre surprise : rien hors des dates', async () => {
+    deposer('2000-01-01', '2000-01-31');
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    await pause(3500);
+    assert.strictEqual(await page.locator('#notif-surprise').count(), 0, 'pas de notification hors des dates');
+    assert.strictEqual(await page.locator('[data-ico="courrier"]').count(), 0, 'pas de raccourci hors des dates');
+    assert.strictEqual(await page.evaluate(() => typeof courrierSurBureau === 'function' && courrierSurBureau()), false);
+  });
+  await etape('Lettre surprise : la notification, puis la fenêtre Courrier avec la lettre', async () => {
+    deposer(jour(-1), jour(1));
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    filmEnCours = filmer('film-lettre-surprise');
+    await page.waitForSelector('#notif-surprise.montree', { timeout: 15000 });
+    assert.ok(await page.locator('#notif-surprise').innerText().then((t) => /Nouveau courrier/.test(t) && /La Fée des Dents/.test(t)), 'texte de la notification');
+    await pause(1500); assert.ok(suivi().notifiee, 'notification notée dans le profil');
+    await clic('#notif-surprise');
+    await page.waitForSelector(fen('interne:courrier') + ' .lettre-manuscrite');
+    const t = await page.locator('.lettre-manuscrite').innerText();
+    assert.ok(t.includes('Chère Testine') && t.includes('La Fée des Dents'), 'la lettre est affichée');
+    assert.strictEqual(await page.locator('#notif-surprise').count(), 0, 'la notification part quand on clique');
+  });
+  await etape('Lettre surprise : la pièce jointe bloque à 99 %, la vidéo joue, la buée s’écrit', async () => {
+    await page.waitForSelector('.pj-pc:has-text("99 %")', { timeout: 15000 });
+    await page.waitForSelector('[data-a="courrierImprimer"]');
+    await page.waitForFunction(() => COUR.video && COUR.video.readyState >= 2 && !COUR.video.paused, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll('.vitre-message span.vu').length >= 20, null, { timeout: 15000 });
+    assert.strictEqual(await page.locator('.vitre.sortie, .vitre.libere').count(), 0, 'les personnages sont encore coincés');
+    await pause(2500);
+  });
+  await etape('Lettre surprise : fermée sans imprimer, un raccourci Courrier reste ; pas de deuxième notification', async () => {
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+    await page.waitForSelector('[data-ico="courrier"]');
+    filmEnCours(); filmEnCours = null;
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    await pause(3500);
+    assert.strictEqual(await page.locator('#notif-surprise').count(), 0, 'la notification ne revient pas');
+    await page.waitForSelector('[data-ico="courrier"]');
+    filmEnCours = filmer('film-impression');
+    await page.locator('[data-ico="courrier"]').dblclick();
+    await page.waitForSelector('[data-a="courrierImprimer"]', { timeout: 15000 });
+  });
+  await etape('Lettre surprise : imprimante en panne, les personnages restent coincés', async () => {
+    await appli.evaluate(() => { global.__floconImpression = 'echec'; global.__floconDerniereImpression = null; });
+    await clic('[data-a="courrierImprimer"]');
+    await page.waitForSelector('.pj-echec:has-text("L’imprimante dort")');
+    assert.strictEqual(await page.locator('.vitre.sortie, .vitre.libere').count(), 0, 'pas de sortie sans impression réussie');
+    assert.ok(await page.locator('[data-a="courrierImprimer"]').isEnabled(), 'le bouton reste disponible');
+    assert.ok(!suivi().imprimee, 'rien de noté comme imprimé');
+    await pause(1500);
+  });
+  await etape('Lettre surprise : impression réussie, les personnages sortent, 100 %, message de fin', async () => {
+    await appli.evaluate(() => { global.__floconImpression = 'ok'; });
+    await clic('[data-a="courrierImprimer"]');
+    await page.waitForSelector('.vitre.sortie, .vitre.libere');
+    await page.waitForSelector('.vitre-fin:has-text("Libérée")', { timeout: 10000 });
+    await page.waitForSelector('.pj-pc:has-text("100 %")');
+    const html = await appli.evaluate(() => global.__floconDerniereImpression);
+    assert.ok(html && html.includes('size:A4') && html.includes('Chère Testine') && html.includes('P.-S. Brosse-toi bien les dents.'), 'la lettre complète part à l’imprimante');
+    assert.ok(!html.includes('Fais-moi sortir') && !html.includes('<video'), 'sans la pièce jointe');
+    await pause(1500); assert.ok(suivi().imprimee, 'impression notée');
+    await pause(3000);
+    assert.ok(await page.locator('.vitre-fin').isVisible(), 'le message de fin reste affiché');
+    filmEnCours(); filmEnCours = null;
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+    await page.waitForSelector('[data-ico="courrier"]', { state: 'detached' });
+  });
+  fs.rmSync(path.join(BASE, 'surprise'), { recursive: true, force: true });
+  if (filmEnCours) filmEnCours();
   await etape('Espace parent : refaire l’atelier', async () => {
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
     await page.waitForSelector('[data-a="pRefaireAtelier"]'); await clic('[data-a="pRefaireAtelier"]');

@@ -499,6 +499,47 @@ function dossierCasque() {
 // ---------- IPC ----------
 function poser(canal, fn) { ipcMain.handle(canal, async (_e, ...a) => { try { return await fn(...a); } catch (err) { return { erreur: String(err && err.message || err) }; } }); }
 
+// ---------- Lettre surprise (app/lib/surprise.js) ----------
+// Le parent dépose C:\ProgramData\Flocon\surprise\<prénom ou tous>\surprise.json (+ video.mp4), en lecture seule
+// pour l'enfant. Flocon le lit au démarrage ; l'interface décide (dates, déjà vue) de ce qu'elle montre.
+const SURPRISE = require('./lib/surprise');
+function surpriseLue() {
+  const c = configComplete(); const e = enfantCourant(c) || {};
+  return SURPRISE.charger(path.join(C.base, 'surprise'), e.prenom, e.compte || COMPTE, lireJson);
+}
+function surprisePublique() {
+  try {
+    const s = surpriseLue(); if (!s) return null;
+    return Object.assign({}, s, { video: s.video ? versUrl(s.video) : null, actif: SURPRISE.active(s, new Date()), aujourdhui: SURPRISE.jourLocal() });
+  } catch (e) { return null; }
+}
+// Imprimer la lettre : directement sur l'imprimante par défaut, sans la fenêtre de Windows (c'est le jeu : la lettre
+// « sort » de la machine). On ne dit « réussi » que si Chromium a bien remis la page à l'imprimante.
+// En test (FLOCON_CAMERA_FACTICE), rien ne part : le résultat est simulé (global.__floconImpression = 'echec' pour un échec)
+// et la page préparée est gardée dans global.__floconDerniereImpression pour que le robot la vérifie.
+poser('imprimerSurprise', async () => {
+  const s = surpriseLue(); if (!s) return { ok: false, raison: 'pas de lettre' };
+  const html = SURPRISE.lettreA4(s, 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, 'ui', 'fonts', 'playwrite-fr-trad.woff2')).toString('base64'));
+  if (process.env.FLOCON_CAMERA_FACTICE === '1') {
+    global.__floconDerniereImpression = html;
+    await new Promise((r) => setTimeout(r, 400));
+    return global.__floconImpression === 'echec' ? { ok: false, raison: 'imprimante simulée en panne' } : { ok: true, simule: true };
+  }
+  const tmp = path.join(os.tmpdir(), 'flocon-lettre-' + process.pid + '-' + Date.now() + '.html');
+  fs.writeFileSync(tmp, html, 'utf8');
+  const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true, partition: 'flocon-pdf' } });
+  try {
+    w.webContents.session.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file|data):/.test(d.url) }));
+    await w.loadFile(tmp);
+    await new Promise((r) => setTimeout(r, 300)); // la police cursive : chargée avec la page, on laisse le temps de la poser
+    return await new Promise((resolve) => {
+      // Sans imprimante (ou imprimante éteinte et sans file d'attente), Chromium répond ok = false.
+      w.webContents.print({ silent: true, printBackground: true, pageSize: 'A4', margins: { marginType: 'default' } }, (ok, raison) => resolve(ok ? { ok: true } : { ok: false, raison: String(raison || '') }));
+    });
+  } catch (e) { return { ok: false, raison: e.message }; }
+  finally { setTimeout(() => { try { w.destroy(); } catch (e) { /* rien */ } try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } }, 3000); }
+});
+
 poser('init', () => {
   const ds = dossiers();
   Object.values(ds).forEach((d) => { try { fs.mkdirSync(d, { recursive: true }); } catch (e) { /* rien */ } });
@@ -518,7 +559,8 @@ poser('init', () => {
     // Logiciels à installer à la main (GCompris) pas encore là : leur tuile est cachée plutôt que de dire « pas installé ».
     absents: process.platform === 'win32' ? Object.entries(CAT.LOGICIELS).filter(([, l]) => l.manuel && !(l.chemins || []).map(developper).some((c) => fs.existsSync(c))).map(([k]) => k) : [],
     catalogue: { PERMIS: CAT.PERMIS, PREMIERS_PAS: CAT.PREMIERS_PAS, IDEES: CAT.IDEES, PROJETS: CAT.PROJETS, RUBRIQUES: CAT.RUBRIQUES, SECTIONS_MENU: CAT.SECTIONS_MENU, SITES: CAT.SITES, NIVEAUX_LOGICIELS: Object.fromEntries(Object.entries(CAT.LOGICIELS).filter(([, l]) => l.niveau).map(([k, l]) => [k, l.niveau])), EXPOSE_ETAPES: CAT.EXPOSE_ETAPES, INTENTIONS: CAT.INTENTIONS, ICONES: CAT.ICONES, ...require('./lib/fiches'), DEFIS: require('./lib/defis').DEFIS, PLACARD: require('./lib/defis').PLACARD, CATEGORIES_DEFIS: require('./lib/defis').CATEGORIES, METHODE: require('./lib/defis').METHODE, METHODE_ARTISTE: require('./lib/defis').METHODE_ARTISTE, COUPS_DE_POUCE: require('./lib/defis').COUPS_DE_POUCE },
-    config: configPublique(), etat: lireJson(fichiers().etat, null), profil: lireJson(FICHIER_PROFIL, null), compagnons
+    config: configPublique(), etat: lireJson(fichiers().etat, null), profil: lireJson(FICHIER_PROFIL, null), compagnons,
+    surprise: surprisePublique()
   };
 });
 

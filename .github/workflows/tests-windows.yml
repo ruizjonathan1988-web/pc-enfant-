@@ -29,6 +29,8 @@ jobs:
         env:
           FLOCON_DEV: '1'
         run: node tests/reglages.test.js
+      - name: Lettre surprise (dossier du parent, dates, lettre A4)
+        run: node tests/surprise.test.js
       - name: Outils du robot (Playwright, sans navigateur)
         run: npm install --no-save --no-audit --no-fund --prefix tests/windows playwright-core@1
       - name: Fabriquer le paquet (comme la release)
