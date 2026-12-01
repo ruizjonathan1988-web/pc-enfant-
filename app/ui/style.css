@@ -1137,7 +1137,7 @@ body.menu-flocon #site{visibility:hidden}
 .vitre.sortie .vitre-lutins{animation:aspires 1.7s cubic-bezier(.4,0,.7,.7) forwards}
 .vitre.libere .vitre-lutins{display:none}
 @keyframes aspires{0%{transform:none}12%{transform:translateY(-4%) rotate(-2deg)}24%{transform:translateY(-1%) rotate(2deg)}100%{transform:translateY(118%) scaleX(.7);opacity:.3}}
-.vitre-buee{position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(1.5px);background:radial-gradient(circle at 18% 30%,rgba(255,255,255,.35) 0 3px,transparent 4px) 0 0/46px 52px,radial-gradient(circle at 70% 60%,rgba(255,255,255,.28) 0 5px,transparent 6px) 0 0/71px 64px,linear-gradient(90deg,rgba(236,230,224,0) 34%,rgba(236,230,224,.72) 52%,rgba(236,230,224,.86))}
+.vitre-buee{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 18% 30%,rgba(255,255,255,.35) 0 3px,transparent 4px) 0 0/46px 52px,radial-gradient(circle at 70% 60%,rgba(255,255,255,.28) 0 5px,transparent 6px) 0 0/71px 64px,linear-gradient(90deg,rgba(236,230,224,0) 34%,rgba(236,230,224,.72) 52%,rgba(236,230,224,.86))}
 .vitre-message{position:absolute;left:calc(min(var(--l),58%) + 28px);right:4%;top:8%;margin:0;font-family:"Patrick Hand",Nunito,sans-serif;font-size:clamp(22px,3.4vh,34px);line-height:1.3;color:rgba(110,100,92,.82);text-shadow:0 0 6px rgba(255,255,255,.7)}
 .vitre-message span{opacity:0;transition:opacity .25s}
 .vitre-message span.vu{opacity:1}
