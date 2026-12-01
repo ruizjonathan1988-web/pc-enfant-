@@ -28,6 +28,9 @@ const base = {
   assert.strictEqual(sans.messageEchec, S.DEFAUTS.messageEchec);
   assert.strictEqual(sans.id, 'surprise-2026-12-01');
   assert.strictEqual(sans.attente, 1, 'notification presque tout de suite par défaut');
+  assert.strictEqual(sans.libererSansImprimante, false, 'par défaut, il faut une vraie impression');
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { libererSansImprimante: true })).libererSansImprimante, true);
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { libererSansImprimante: 'oui' })).libererSansImprimante, false, 'seulement true');
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 30 })).attente, 30);
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 99999 })).attente, 600, 'au plus 10 minutes');
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 'n’importe quoi' })).attente, 1);

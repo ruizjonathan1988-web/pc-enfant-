@@ -41,6 +41,9 @@ function normaliser(brut) {
     lettre,
     signature: (Array.isArray(brut.signature) ? brut.signature : [brut.signature]).map((p) => texte(p, 200)).filter(Boolean).slice(0, 6),
     panneaux: (Array.isArray(brut.panneaux) ? brut.panneaux : []).map((p) => texte(p, 60)).filter(Boolean).slice(0, 4),
+    // Vrai : la pièce jointe se débloque au clic sur Imprimer même sans imprimante (le parent a déjà posé la lettre
+    // imprimée à côté de l'imprimante). La lettre part quand même si une vraie imprimante répond.
+    libererSansImprimante: brut.libererSansImprimante === true,
     // Secondes entre l'arrivée sur le bureau et la notification (pour laisser le temps de s'installer) : 0 à 600.
     attente: Number.isFinite(Number(brut.attente)) && brut.attente !== null && brut.attente !== '' ? Math.max(0, Math.min(600, Math.round(Number(brut.attente)))) : 1
   };

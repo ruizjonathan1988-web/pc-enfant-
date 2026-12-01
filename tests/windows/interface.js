@@ -1866,11 +1866,11 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
   // ---------- Lettre surprise (courrier.js) : contenu fictif, déposé comme le ferait un parent ----------
   const SURPRISE = path.join(BASE, 'surprise', 'tous');
   const jour = (dj) => { const d = new Date(); d.setDate(d.getDate() + dj); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const deposer = (debut, fin, attente) => {
+  const deposer = (debut, fin, attente, plus) => {
     fs.mkdirSync(SURPRISE, { recursive: true });
-    fs.writeFileSync(path.join(SURPRISE, 'surprise.json'), JSON.stringify({ id: 'robot-' + debut, debut, fin, attente, expediteur: 'La Fée des Dents, Pays des Rêves', destinataires: 'Testine', objet: 'Une dent pas comme les autres',
+    fs.writeFileSync(path.join(SURPRISE, 'surprise.json'), JSON.stringify(Object.assign({ id: 'robot-' + debut, debut, fin, attente, expediteur: 'La Fée des Dents, Pays des Rêves', destinataires: 'Testine', objet: 'Une dent pas comme les autres',
       lettre: ['Chère Testine,', 'Ma petite souris est restée coincée dans ce courrier.\nToi seule peux l’aider.'], signature: ['À bientôt,', 'La Fée des Dents'], ps: 'P.-S. Brosse-toi bien les dents.',
-      pieceJointe: '1 souris', panneaux: ['AU SECOURS !'], buee: 'Fais-moi sortir par la machine à papier !', messageFin: 'Libérée ! Va voir l’imprimante.', messageEchec: 'L’imprimante dort : demande à un grand de l’allumer.' }), 'utf8');
+      pieceJointe: '1 souris', panneaux: ['AU SECOURS !'], buee: 'Fais-moi sortir par la machine à papier !', messageFin: 'Libérée ! Va voir l’imprimante.', messageEchec: 'L’imprimante dort : demande à un grand de l’allumer.' }, plus || {})), 'utf8');
     fs.copyFileSync(path.join(__dirname, 'surprise-essai.mp4'), path.join(SURPRISE, 'video.mp4'));
   };
   const idSurprise = () => 'robot-' + jour(-1);
@@ -1949,6 +1949,20 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     filmEnCours(); filmEnCours = null;
     await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
     await page.waitForSelector('[data-ico="courrier"]', { state: 'detached' });
+  });
+  await etape('Lettre surprise : option « libérer sans imprimante », les personnages sortent même si l’imprimante ne répond pas', async () => {
+    deposer(jour(-1), jour(1), 1, { id: 'robot-sans-imprimante', libererSansImprimante: true });
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    await page.waitForSelector('#notif-surprise.montree', { timeout: 15000 }); await clic('#notif-surprise');
+    await page.waitForSelector('[data-a="courrierImprimer"]', { timeout: 15000 });
+    assert.strictEqual(await page.locator('.vitre.sortie, .vitre.libere').count(), 0, 'rien ne bouge avant le clic');
+    await appli.evaluate(() => { global.__floconImpression = 'echec'; });
+    await clic('[data-a="courrierImprimer"]');
+    await page.waitForSelector('.vitre.sortie, .vitre.libere');
+    await page.waitForSelector('.vitre-fin', { timeout: 10000 });
+    assert.strictEqual(await page.locator('.pj-echec').count(), 0, 'pas de message d’échec avec cette option');
+    await appli.evaluate(() => { global.__floconImpression = 'ok'; });
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
   });
   fs.rmSync(path.join(BASE, 'surprise'), { recursive: true, force: true });
   if (filmEnCours) filmEnCours();
