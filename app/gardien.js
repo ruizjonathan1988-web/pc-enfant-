@@ -78,9 +78,20 @@ function listeInterdits(config) {
 // ou l'Explorateur, que Flocon et les logiciels de son catalogue (Word, jeux téléchargés, .exe double-cliqués : refusés).
 // Les logiciels que Flocon lance lui-même ne passent pas par là.
 const PERMIS_EN_PLUS = ['Flocon.exe', 'soffice.exe', 'soffice.bin', 'Minecraft.Windows.exe', 'CalculatorApp.exe', 'WindowsCamera.exe', 'SoundRec.exe', 'VoiceRecorder.exe', 'gcompris-qt.exe', 'GCompris.exe', 'RapidTyping.exe', 'steam.exe'];
-function listeAutorises(niveau) {
+// Aides de Windows pour lire et voir : Narrateur, Loupe, Sous-titres en direct. Seulement si le parent a coché
+// l'option dans l'Espace parent (config.aidesWindows === true). Noms fixes, écrits ici : jamais venus de la configuration.
+// RestrictRun ne connaît que des noms de fichiers (Windows ne sait pas dire « seulement celui de System32 ») :
+// on n'ajoute un nom que si ce programme existe bien dans %SystemRoot%\System32 sur cet ordinateur
+// (Sous-titres en direct : Windows 11 22H2 et après seulement).
+const AIDES_WINDOWS = ['Narrator.exe', 'Magnify.exe', 'LiveCaptions.exe'];
+function aidesWindows(config, existe) {
+  if (!config || config.aidesWindows !== true) return [];
+  const sys = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+  return AIDES_WINDOWS.filter((x) => { try { return (existe || fs.existsSync)(path.join(sys, x)); } catch (e) { return false; } });
+}
+function listeAutorises(niveau, config, existe) {
   // Edge n'y est qu'à partir du niveau 3.
-  const l = Object.values(CAT.LOGICIELS).flatMap((x) => (x.chemins || []).map((c) => c.split('\\').pop())).concat(PERMIS_EN_PLUS).filter((x) => x.toLowerCase() !== 'msedge.exe').concat(niveau >= 3 ? ['msedge.exe'] : []);
+  const l = Object.values(CAT.LOGICIELS).flatMap((x) => (x.chemins || []).map((c) => c.split('\\').pop())).concat(PERMIS_EN_PLUS).filter((x) => x.toLowerCase() !== 'msedge.exe').concat(niveau >= 3 ? ['msedge.exe'] : []).concat(aidesWindows(config, existe));
   return Array.from(new Set(l.map((x) => x.toLowerCase()))).map((x) => l.find((y) => y.toLowerCase() === x));
 }
 
@@ -115,7 +126,7 @@ function verrous(sid, config) {
   reg(['delete', cleRR, '/f']);
   if (niveau <= 3) {
     reg(['add', explorer, '/v', 'RestrictRun', '/t', 'REG_DWORD', '/d', '1', '/f']);
-    listeAutorises(niveau).forEach((exe, i) => reg(['add', cleRR, '/v', String(i + 1), '/t', 'REG_SZ', '/d', exe, '/f']));
+    listeAutorises(niveau, config).forEach((exe, i) => reg(['add', cleRR, '/v', String(i + 1), '/t', 'REG_SZ', '/d', exe, '/f']));
     reg(['add', explorer, '/v', 'NoDrives', '/t', 'REG_DWORD', '/d', '4', '/f']);
     reg(['add', explorer, '/v', 'NoRun', '/t', 'REG_DWORD', '/d', '1', '/f']);
   } else ['RestrictRun', 'NoDrives', 'NoRun'].forEach((v) => reg(['delete', explorer, '/v', v, '/f']));
@@ -202,4 +213,4 @@ if (require.main === module) {
   if (process.argv[2] === 'verrous') { try { verrousDe(process.argv[3]); } catch (e) { console.error(e.message); process.exit(1); } }
   else { try { principal(); } catch (e) { log('erreur : ' + (e && e.stack || e)); } }
 }
-module.exports = { verrous, verrousDe, listeInterdits, listeAutorises, listerSessions, deconnecter, principal };
+module.exports = { AIDES_WINDOWS, verrous, verrousDe, listeInterdits, listeAutorises, listerSessions, deconnecter, principal };

@@ -40,5 +40,11 @@ papiers.forEach((p) => { verifier(`titre du pense-bête sur ${p}`, titre, rgb(p)
 const [, lc, hc] = trouver(/\.postit h5 button\{[^}]*width:(\d+)px;height:(\d+)px/, 'taille de la croix').map(Number);
 assert.ok(lc >= 40 && hc >= 40, `croix du pense-bête ≥ 40 px (${lc}×${hc})`);
 
+// 5. Les titres des sections du menu en paragraphes : la couleur de chaque rubrique, sur le fond du menu et sur la crème.
+const fondMenu = trouver(/\.menu\{[^}]*background:rgba\((\d+),(\d+),(\d+),([.\d]+)\)/, 'fond du menu').slice(1).map(Number);
+const couleursCats = Object.values(JSON.parse(trouver(/const COULEURS_CATS = (\{[^}]+\})/, 'COULEURS_CATS')[1].replace(/'/g, '"').replace(/(\w+):/g, '"$1":')));
+assert.ok(couleursCats.length >= 7, 'une couleur par rubrique');
+couleursCats.forEach((c) => { verifier(`titre de section ${c} sur le menu`, rgb(c), sur(fondMenu.slice(0, 3), fondMenu[3], creme)); verifier(`titre de section ${c} sur la crème`, rgb(c), creme); });
+
 if (echecs.length) { console.error('Contrastes insuffisants (≥ 4,5:1 demandé) :\n' + echecs.join('\n')); process.exit(1); }
-console.log('Contrastes : ' + (teintes.length * 3 + 1 + 6 + 1) + ' vérifications, toutes ≥ 4,5:1.');
+console.log('Contrastes : ' + (teintes.length * 3 + 1 + 6 + 1 + couleursCats.length * 2) + ' vérifications, toutes ≥ 4,5:1.');

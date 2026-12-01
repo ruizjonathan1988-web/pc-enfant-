@@ -88,6 +88,45 @@ premier('internet expliqué', 'site:vinz');
 premier('livraudio', 'interne:livresAudio');
 ['cle usb', 'clé usb'].forEach((q) => premier(q, 'interne:dossiers'));
 
+// Regroupements et nouveaux noms : le nouveau nom, l'ancien et ses fautes retrouvent la même appli.
+['dessiner', 'dessiné', 'desiner', 'peindre', 'pinceau'].forEach((q) => premier(q, 'interne:dessiner'));
+['krita'].forEach((q) => premier(q, 'logiciel:krita'));
+['mypaint', 'my paint'].forEach((q) => premier(q, 'logiciel:mypaint'));
+['une idée d’activité', 'une idée', 'idée', 'idé', 'je m’ennuie', 'quoi faire'].forEach((q) => premier(q, 'interne:idee'));
+['bricolage', 'bricolag', 'brikolage', 'mes mains', 'mé main'].forEach((q) => premier(q, 'interne:mains'));
+['animer mes dessins', 'animer mes dessin', 'du papier à l’écran', 'du papié a lécran', 'papier'].forEach((q) => premier(q, 'projet:papier'));
+['internet sans piège', 'internet sans piege', 'écrans malins', 'ecran malin', 'piège'].forEach((q) => premier(q, 'interne:ecrans'));
+['dessin au quadrillage', 'au quadrillage', 'quadrillage', 'cadrillage', 'quadriage'].forEach((q) => premier(q, 'interne:quadrillage'));
+// Coloriages et Dessin au quadrillage sont rangés dans « Dessiner » (regroupe: 'dessiner') : la recherche les ouvre
+// toujours directement, fautes comprises.
+['coloriage', 'coloriages', 'colorillage', 'coloriaje', 'kolorier', 'colorier', 'mandala'].forEach((q) => premier(q, 'interne:coloriages'));
+['quadrillage', 'quadrilage', 'cadriage', 'kadrillage', 'quadriller', 'recopier un modèle'].forEach((q) => premier(q, 'interne:quadrillage'));
+['coloriages', 'quadrillage'].forEach((q) => assert.ok(R.chercher(q, entrees).trouve, `« ${q} » : trouvé, pas seulement proposé`));
+['créer un jeu', 'creer un jeu', 'mes jeux vidéo', 'jeu vidéo', 'makecode', 'arcade'].forEach((q) => premier(q, 'site:arcade'));
+['mon livre', 'livret', 'en faire un livre'].forEach((q) => premier(q, 'projet:livre'));
+['mon cahier', 'cahier', 'cahié'].forEach((q) => premier(q, 'interne:cahier'));
+// Le menu en paragraphes : la section « Coder » de « Je crée » (Blockly Games devient « Apprendre pas à pas »).
+['coder', 'codé', 'programmer', 'programé', 'scratch', 'scrach'].forEach((q) => premier(q, 'logiciel:scratch'));
+['coder', 'codé', 'programmer'].forEach((q) => { const cles = R.chercher(q, entrees).apps.map((e) => e.cle); ['site:blockly', 'logiciel:scratch'].forEach((k) => assert.ok(cles.includes(k), `« ${q} » propose ${nomDe(k)}`)); });
+['blockly', 'blocly', 'blockli', 'blockly games', 'apprendre pas à pas', 'aprendre pas a pas'].forEach((q) => premier(q, 'site:blockly'));
+// « Dessin » (Tux Paint) devient « Dessin libre » : le nouveau nom, Tux Paint et leurs fautes le trouvent.
+['dessin libre', 'desin libre', 'dessin libr', 'tux paint', 'tuxpaint'].forEach((q) => premier(q, 'logiciel:tuxpaint'));
+assert.ok(R.chercher('dessin', entrees).apps.some((e) => e.cle === 'logiciel:tuxpaint'), '« dessin » propose Dessin libre');
+// Les applis déplacées se trouvent toujours directement.
+['journal', 'mon journal'].forEach((q) => premier(q, 'interne:journal'));
+['école de l’ordi', 'ecole de lordi', 'souris'].forEach((q) => premier(q, 'interne:ecole'));
+// La rubrique « Je regarde et j'écoute » : « photo », « musique », « film », « écouter », « regarder » trouvent ses applis.
+const propose = (q, k) => { const r = R.chercher(q, entrees); assert.ok(r.trouve && r.apps.some((e) => e.cle === k), `« ${q} » propose ${nomDe(k)} : ${r.apps.slice(0, 5).map((e) => e.nom).join(', ')}`); };
+['photo', 'photos', 'foto'].forEach((q) => premier(q, 'interne:photos'));
+['musique', 'muzik', 'chanson', 'écouter', 'ecouté'].forEach((q) => propose(q, 'interne:musique'));
+['film', 'films', 'filme', 'regarder'].forEach((q) => propose(q, 'interne:films'));
+['regarder', 'regardé', 'regardé un film'].forEach((q) => premier(q, 'interne:films'));
+['ma musique'].forEach((q) => propose(q, 'interne:musique'));
+['mes films'].forEach((q) => propose(q, 'interne:films'));
+// Toutes les applis du catalogue sont trouvées par leur nom exact, parmi les trois premières (Ma musique et Mes films
+// passent volontairement derrière Mélodies et Mon film, voir RECULS).
+RUBRIQUES.forEach((r) => r.tuiles.forEach((t) => { const r3 = R.chercher(t.nom, entrees); assert.ok(r3.trouve && r3.apps.slice(0, 3).some((e) => e.cle === t.type + ':' + t.ref), `« ${t.nom} » : ${r3.apps.slice(0, 3).map((e) => e.nom).join(', ')}`); }));
+
 // Faux positifs : rien de « trouvé », seulement « Tu cherchais peut-être ».
 ['youtube', 'caca', 'fortnite'].forEach((q) => { const r = R.chercher(q, entrees); assert.strictEqual(r.trouve, false, `« ${q} » ne trouve rien`); assert.strictEqual(r.titre, 'Tu cherchais peut-être :'); assert.ok(r.apps.length <= 4); });
 // Une requête courte ou une petite faute ne remonte pas tout le menu.

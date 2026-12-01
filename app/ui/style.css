@@ -156,12 +156,8 @@ audio,video{width:100%;border-radius:var(--r-m)}
 /* Mon cahier : une page qui ressemble à une page, en gros caractères */
 .cahier .titre-texte{font-size:22px;font-weight:800;padding:10px 14px}
 .cahier .page-texte{min-height:46vh;font-size:19px;line-height:1.7;padding:18px 22px;background:#FFFDF7;font-family:Georgia,'Times New Roman',serif}
-/* Badges : sur les tuiles et dans Mon permis */
+/* Étiquette « Nouveau » sur les tuiles */
 .tuile{position:relative}
-.tuile .badge-tuile{position:absolute;top:8px;right:10px;font-size:var(--t-s);letter-spacing:1px;color:#E0A100}
-.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-.badge{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:var(--r-m);background:#FFF8E5}
-.badge .etoiles{color:#E0A100;font-size:16px;letter-spacing:2px}
 
 /* Fiches et quiz */
 .quiz .retenir{margin:0;padding-left:20px;line-height:1.6;font-size:17px}
@@ -446,6 +442,8 @@ button.on .case{border-color:var(--accent);background:var(--surface-pleine)}
 .carte-ecole .e{font-size:40px;line-height:1;font-weight:800}
 .carte-ecole .num{position:absolute;top:8px;left:10px;width:26px;height:26px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:var(--t-s)}
 .carte-ecole.fait{background:var(--accent-pale)}.carte-ecole.fait .num{background:var(--accent);color:#fff}
+.carte-ecole .etat{font-size:var(--t-s);color:var(--douce)}.carte-ecole.fait .etat{color:var(--encre);font-weight:700}
+.ecole-courte{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.ecole-courte li{background:var(--surface-pleine);border-radius:999px;padding:3px 10px;font-size:var(--t-s);display:flex;align-items:center;gap:5px}.ecole-courte .e{font-size:15px}.ecole-courte .etat{color:var(--douce)}.ecole-courte li.fait{background:var(--accent-pale)}.ecole-courte li.fait .etat{font-weight:700;color:var(--encre)}
 .consigne-ecole{display:flex;gap:var(--e-3);align-items:flex-start;background:var(--surface-pleine);border-radius:var(--r-l);padding:var(--e-3) var(--e-4);box-shadow:var(--ombre-m)}
 .consigne-ecole .givre{font-size:40px;line-height:1}
 .aire-ecole{position:relative;min-height:380px;background:linear-gradient(180deg,var(--accent-pale),var(--surface-pleine));border-radius:var(--r-xl);box-shadow:inset 0 0 0 3px var(--trait);overflow:hidden;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
@@ -664,6 +662,8 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 .postit:before{content:"";position:absolute;top:-9px;left:50%;width:70px;height:20px;margin-left:-35px;background:rgba(255,255,255,.55);transform:rotate(-3deg)}
 .postit h5{margin:0 0 4px;font:800 var(--t-m) 'Nunito',sans-serif;color:#3E4863;display:flex;align-items:center;gap:6px}
 .postit h5 button{margin:-8px -8px -8px auto;width:40px;height:40px;flex:none;border-radius:10px;font-size:18px;color:#3E4863}
+/* transparence : « Papa a regardé tes créations hier. » (lib/regard.js), discrète, sans bouton ni couleur vive */
+.regard-parent{margin:0;padding:8px 12px;border-radius:var(--r-l);font-size:var(--t-s, 14px);line-height:1.3;color:var(--encre-bureau)}
 .postit-annuler{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 14px;border-radius:var(--r-l);font-size:var(--t-m)}
 .postit-annuler button{min-height:44px;padding:0 16px;border-radius:var(--r-m);background:var(--accent);color:#fff;font-weight:800}
 .postit h5 button:hover{background:rgba(0,0,0,.08)}
@@ -780,13 +780,14 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 /* menu Flocon : « Bonjour … » (niveaux 1 et 2) */
 .menu{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);z-index:40;border-radius:var(--r-xl);display:flex;overflow:hidden;width:min(1080px,calc(100% - 24px));height:min(610px,calc(100% - 100px));background:rgba(253,249,242,.95)!important;animation:menu-arrive var(--duree) var(--courbe)}
 @keyframes menu-arrive{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translateX(-50%)}}
-.mcote{width:200px;flex:none;background:rgba(244,236,224,.85);padding:18px 12px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--ligne);overflow:auto}
+/* 224px : « Je regarde et j’écoute », la plus longue rubrique, tient sur une ligne (vérifié en 1366×768). */
+.mcote{width:224px;flex:none;background:rgba(244,236,224,.85);padding:18px 12px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--ligne);overflow:auto}
 .mava{width:92px;height:92px;flex:none;border-radius:50%;margin:0 auto;background:#fff;border:4px solid #fff;box-shadow:0 4px 14px rgba(80,50,20,.18);overflow:hidden;position:relative}
 .mava img{width:100%;height:100%;object-fit:cover}
 .mava img.ava-compa{height:130%;object-position:50% 0}
 .mnom{text-align:center;font-size:var(--t-l);margin:6px 0 8px}
 .cats{display:flex;flex-direction:column;gap:2px}
-.cats button{display:flex;align-items:center;gap:10px;padding:4px 10px 4px 6px;border-radius:var(--r-m);font-size:var(--t-m);text-align:left}
+.cats button{display:flex;align-items:center;gap:10px;padding:4px 10px 4px 6px;border-radius:var(--r-m);font-size:var(--t-m);text-align:left;white-space:nowrap}
 .cats button:hover{background:rgba(255,255,255,.7)}
 .cats button.on{background:#fff;box-shadow:0 1px 4px rgba(80,50,20,.12);font-weight:800}
 .cats button.on:before{content:"";width:4px;height:22px;border-radius:2px;background:var(--accent);margin:0 -4px 0 -4px}
@@ -809,7 +810,6 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 .menu .app{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;background:#fff;border-radius:var(--r-l);padding:14px 6px 12px;box-shadow:0 2px 10px rgba(80,50,20,.08);font-size:var(--t-m);text-align:center;line-height:1.15;transition:transform var(--duree),box-shadow var(--duree)}
 .menu .app:hover,.menu .app.premier{box-shadow:0 0 0 3px var(--accent),0 6px 16px rgba(80,50,20,.12);transform:translateY(-2px)}
 .menu .app .icd,.menu .app .ic-carre{filter:drop-shadow(0 4px 4px rgba(80,50,20,.2))}
-.menu .app .badge-tuile{position:absolute;top:6px;right:8px;font-size:var(--t-s);color:#E0A100}
 .menu .app .badge-nouveau{position:absolute;top:4px;right:4px;font-size:14px;font-weight:800;color:#fff;background:#C42F68;border-radius:var(--r-rond);padding:2px 7px}
 .m-crea{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .menu #aujourdhui{flex:none}
@@ -818,6 +818,7 @@ button:focus-visible,[data-a]:focus-visible{outline:3px solid #FFD54F;outline-of
 #m-recents{display:flex;flex-direction:column;gap:12px}
 .mcarte{background:#fff;border-radius:var(--r-l);padding:12px;box-shadow:0 2px 10px rgba(80,50,20,.07);display:flex;flex-direction:column;gap:4px}
 .mcarte h4{margin:0 0 4px;font-size:var(--t-s);color:var(--douce);display:flex;align-items:center;gap:6px}
+.mcarte .m-pb{white-space:nowrap;align-self:flex-start}
 .mrep:hover{background:var(--ivoire)}
 .ideec{margin:0 0 6px;font-size:var(--t-m);line-height:1.3}
 .mmini{display:flex;gap:6px}
@@ -921,3 +922,249 @@ body:has(.bureau-flocon) #site.fen-site{right:auto;bottom:auto;border-radius:var
 body:has(.bureau-flocon) #site.fen-site.max{border-radius:0}
 body.menu-flocon #site{visibility:hidden}
 @media (max-width:900px){.tc-texte{display:none}.heure-barre{display:none}.menu .apps{grid-template-columns:repeat(3,1fr)}.mdroite{display:none}}
+/* Barre commune des outils (barre-outil.js) */
+.barre-outil{position:sticky;top:0;z-index:5;background:var(--fond, #FBF6EE);padding:6px 0 10px;margin-bottom:8px;border-bottom:2px solid rgba(0,0,0,.06)}
+.barre-outil-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.barre-outil .btn.imprimer{background:#AD4A30;color:#fff}
+.barre-outil-etat{font-weight:800;font-size:var(--t-s)}
+.barre-outil-etat.enregistre{color:#2F7A4F}.barre-outil-etat.modifie{color:#9A5B00}
+/* ---------- Ma BD : barre commune, pistes « Je bloque », navigation entre planches ---------- */
+.section.bd .bd-nav{display:inline-flex;align-items:center;gap:6px}
+.section.bd .bd-nav .muet{font-size:var(--t-s);white-space:nowrap}
+.section.bd .bd-bloque{margin-bottom:var(--e-3)}
+.section.bd .bd-bloque ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+.section.bd .bd-titre-album label{display:flex;align-items:center;gap:var(--e-3);flex-wrap:wrap}
+.section.bd .bd-titre-album .champ{flex:1;min-width:200px}
+.section.bd .bd-perso-reglages{display:flex;flex-direction:column;gap:var(--e-2)}
+.section.bd .zone-planche{height:calc(100vh - 330px)}
+
+/* ===== Histoire à choix (revue du 30/11/2026 : étapes numérotées, choix explicites, sommaire des pages) ===== */
+.h-etapes-accueil{margin:0 0 10px;padding-left:22px;display:flex;flex-direction:column;gap:2px}
+.h-pistes ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.h-etape{display:flex;align-items:center;gap:8px;margin:8px 0 0}
+.h-etape .num,.h-ligne-page .num{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:var(--t-s);flex:0 0 auto}
+.h-choix{display:flex;flex-direction:column;gap:6px;padding:var(--e-2) var(--e-3);border:2px solid var(--accent-pale);border-radius:var(--r-m)}
+.h-choix.h-choix-vide{border-color:var(--rose);border-style:dashed}
+.h-choix .choix-edit{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
+.h-choix .choix-edit>input{flex:1 1 auto;min-width:0}
+.h-mene{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-left:34px}
+.h-mene>select{flex:0 1 230px}
+.h-alerte{margin:0;color:color-mix(in srgb,var(--rose) 80%,#000);font-weight:700;font-size:var(--t-s)}
+.h-rouge{color:color-mix(in srgb,var(--rose) 80%,#000)}
+.h-sommaire{display:flex;flex-direction:column;gap:2px;margin-top:var(--e-2)}
+.h-ligne-page{display:flex;align-items:center;gap:8px;text-align:left;background:none;padding:4px 6px;border-radius:var(--r-s);font-size:var(--t-s)}
+.h-ligne-page:hover,.h-ligne-page.on{background:var(--accent-pale)}
+.h-retour-page{gap:6px}
+.plan-histoire .noeud .pastille{fill:var(--accent);stroke:#fff;stroke-width:2}
+.plan-histoire .noeud text.numero{fill:#fff;font-size:11px}
+.h-choix .choix-edit>.btn{white-space:nowrap;flex:0 0 auto}
+
+/* ===== Quadrillage (quadrillage.js) : 1 je choisis · 2 je règle · 3 j'imprime ===== */
+.qd-etapes{list-style:none;margin:0 0 var(--e-2);padding:0;display:flex;gap:var(--e-2);flex-wrap:wrap}
+.qd-etapes li{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:var(--r-rond);background:var(--surface);box-shadow:inset 0 0 0 1px var(--trait);font-weight:700;color:var(--encre-2,#5b6475)}
+.qd-etapes li span{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--trait);color:#fff;font-weight:800}
+.qd-etapes li.on{color:var(--accent)}.qd-etapes li.on span{background:var(--accent)}
+.qd-choix{max-height:360px}
+.qd-tuile-vide{display:flex !important;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fff !important;box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent);font-size:var(--t-s)}
+.qd-mini-grille{width:46%;aspect-ratio:3/4;background-image:linear-gradient(#9aa4b5 1px,transparent 1px),linear-gradient(90deg,#9aa4b5 1px,transparent 1px);background-size:25% 25%;border-right:1px solid #9aa4b5;border-bottom:1px solid #9aa4b5}
+.qd-grand{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,1fr);gap:var(--e-4);align-items:start}
+.qd-apercu canvas,.qd-reglages canvas{width:auto;height:auto;max-width:100%;max-height:calc(100vh - 330px);margin:0 auto;display:block;cursor:pointer;background:var(--surface-pleine)}
+.qd-reglages{display:flex;flex-direction:column;gap:var(--e-2)}
+.qd-bloc{display:flex;flex-direction:column;gap:var(--e-2);padding-top:var(--e-3);padding-bottom:var(--e-3)}
+.qd-bloc .puce{height:36px;padding:0 14px}
+.qd-bloc h3{margin:0;color:var(--accent)}
+.qd-choisi{flex-direction:row;align-items:center;flex-wrap:wrap}
+.qd-choisi .qd-nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.qd-puce-nb{align-self:flex-start}
+.qd-note{margin:0;font-size:var(--t-s);font-weight:400}
+.qd-options{padding-top:var(--e-2);border-top:1px dashed var(--trait)}
+.qd-aide{margin-bottom:var(--e-3)}
+.qd-aide-tete{display:flex;align-items:center;justify-content:space-between;gap:var(--e-2)}.qd-aide-tete h3{margin:0}
+.qd-aide ol{margin:var(--e-2) 0 0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:var(--e-2)}
+.qd-aide li{background:var(--accent-pale);border-radius:var(--r-m);padding:var(--e-2) var(--e-3);display:flex;flex-direction:column;gap:2px;font-size:var(--t-s)}
+.qd-aide li b{color:var(--accent);font-size:var(--t-m)}
+.qd-zoom{align-items:center;text-align:center}
+.qd-zoom canvas{width:min(100%,460px);height:auto;max-height:44vh;object-fit:contain;display:block;margin:0 auto;border-radius:var(--r-s);background:var(--surface-pleine)}
+.qd-nomcase{font:800 30px Outfit,sans-serif;color:var(--accent);margin-bottom:var(--e-2)}
+.qd-camera{position:relative;width:min(100%,640px);aspect-ratio:4/3;background:#111;border-radius:var(--r-m);overflow:hidden}
+.qd-camera video{width:100%;height:100%;object-fit:cover}
+.qd-compte{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 120px Outfit,sans-serif;color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.5);pointer-events:none}
+.qd-compare{max-width:100%;max-height:56vh;border-radius:var(--r-m);box-shadow:var(--ombre-l)}
+@media (max-width:900px){.qd-grand,.qd-aide ol{grid-template-columns:1fr}}
+/* ===== fin Quadrillage ===== */
+
+/* ---------- Menu et raccourcis ---------- */
+/* « Tout afficher » / « ‹ Mes applications » dans le titre du menu (niveaux 1 et 2). */
+#m-voir[hidden]{display:none}
+/* « Tu veux garder ton travail ? » : au-dessus des fenêtres et de la barre. */
+.dialogue-garder{position:absolute;inset:0;z-index:90;display:grid;place-items:center;background:rgba(40,30,20,.28)}
+.dialogue-garder .carte{width:min(600px,92vw);padding:22px;border-radius:var(--r-xl);display:flex;flex-direction:column;gap:10px}
+.dialogue-garder h3{margin:0;font-family:'Outfit';font-size:var(--t-l)}
+.dialogue-garder p{margin:0}
+.dialogue-garder .rang{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+/* Le clic droit sur une appli du menu ou de la barre : au-dessus du menu. */
+#ecran-bureau>.menu-ctx{z-index:70}
+
+/* ===== Montrer à Papa (montrer.js) ===== */
+/* Dans ses dossiers : le bouton sous la vignette, ou « Montré à Papa · Retirer » */
+.fic .montrer-b{display:inline-flex;align-items:center;gap:6px;margin-top:4px;font-size:var(--t-s);font-weight:800;color:#2E5E8C;background:#E4EEF8;border-radius:10px;padding:6px 11px}
+.fic .montrer-b:hover{background:#D4E3F3}
+.explo-outils .montrer-b{display:inline-flex;align-items:center;gap:6px;background:#E4EEF8;color:#2E5E8C}
+.montrer-etat{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:4px 8px;margin-top:4px;font-size:var(--t-s);font-weight:800;color:#2E5E8C}
+.montrer-etat button{font-size:var(--t-s);font-weight:800;color:var(--douce);text-decoration:underline;padding:4px 8px;border-radius:8px;background:none}
+.montrer-etat button:hover{background:#F1E8DC;color:var(--encre-bureau)}
+.montrer-etat.grand{margin:0;font-size:var(--t-m);padding:4px 12px;background:#E4EEF8;border-radius:var(--r-m)}
+.montrer-rappel{flex:none;background:#E7F0FA;border-radius:var(--r-m);padding:10px 14px;line-height:1.35}
+.montrer-main{font-family:'Patrick Hand','Nunito',sans-serif;font-weight:400;font-size:20px;color:#2B3346}
+/* Sur le bureau : la note du parent, façon pense-bête bleu ciel */
+.postit.montrer-note{background:#D6E8F7}
+.postit.montrer-note h5{align-items:flex-start;line-height:1.2}
+.postit.montrer-note h5 .grow{flex:1;min-width:0}
+.postit.montrer-note h5 button.montrer-ranger{width:auto;height:auto;min-height:36px;margin:-6px -8px 0 4px;padding:4px 10px;font:800 var(--t-s) 'Nunito',sans-serif;background:rgba(255,255,255,.6);border-radius:10px}
+.postit.montrer-note h5 button.montrer-ranger:hover{background:#fff}
+.montrer-note-corps{display:flex;gap:10px;align-items:flex-start}
+.montrer-note-corps img{width:56px;height:56px;object-fit:cover;border-radius:6px;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.18);background:#fff}
+.montrer-note-corps p{margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
+.montrer-signe{margin:6px 0 0;text-align:right;font-size:22px}
+.montrer-signe:before{content:"— "}
+/* Dans l'Espace parent */
+.montrer-p .montrer-aide{background:var(--surface-2);border-radius:var(--r-m);padding:8px 12px;font-size:var(--t-s)}
+.montrer-p .montrer-aide summary{cursor:pointer;font-weight:800}
+.montrer-p .montrer-aide p,.montrer-p .montrer-aide ul{margin:6px 0}
+.montrer-p .montrer-signature{align-items:center;gap:6px 10px}
+.montrer-p-liste{display:flex;flex-direction:column;gap:10px}
+.montrer-p-item{display:flex;gap:14px;align-items:flex-start;background:#fff;border-radius:var(--r-m);padding:10px;box-shadow:var(--ombre-s)}
+.montrer-p-apercu{width:150px;height:112px;flex:none;border-radius:var(--r-s);background:#F7F1E8;display:grid;place-items:center;overflow:hidden}
+.montrer-p-apercu img,.montrer-p-apercu video{width:100%;height:100%;object-fit:contain}
+.montrer-p-apercu .vign{padding:6px;text-align:center;font-size:var(--t-s)}
+.montrer-p-corps{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.montrer-p-rep{margin:0;background:#E7F0FA;border-radius:var(--r-s);padding:8px 12px}
+
+/* ---------- Lis-moi (lisme.js) : lire à voix haute, à la demande ---------- */
+.lisme-cible{user-select:text;-webkit-user-select:text}
+.lisme-btn{user-select:none;-webkit-user-select:none;pointer-events:auto}
+.lisme-btn:not(.btn){float:right;order:99;align-self:flex-start;flex:none;width:36px;height:36px;margin:-4px -4px 4px auto;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--encre);background:rgba(255,255,255,.9);box-shadow:inset 0 0 0 1px var(--trait);font-size:0;line-height:0;transition:transform .15s,background .15s}
+.lisme-btn:not(.btn):hover{transform:scale(1.08);background:#fff}
+.lisme-btn.lit,.lisme-btn.lit:hover,.lisme-btn.lit:not(.btn):hover{background:var(--accent);color:#fff;box-shadow:none}
+.lisme-btn svg{flex:none}
+.lisme-coin.lisme-rel{position:relative}
+.lisme-coin{padding-right:52px !important}
+.lisme-coin > .lisme-btn:not(.btn){position:absolute;top:8px;right:8px;margin:0}
+/* Bulles des visites : taille calculée au pixel près pour rester à l'écran ; le bouton se pose sur le coin, sans rien pousser. */
+.visite-bulle > .lisme-cible > .lisme-btn:not(.btn){position:absolute;top:10px;right:10px;margin:0}
+::highlight(lisme-phrase){background-color:rgba(245,183,0,.22)}
+::highlight(lisme-mot){background-color:#F5B700;color:#1E2A4A}
+.lisme-lecteur{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:var(--r-rond);max-width:min(820px,94vw);animation:flocon-arrivee var(--duree,.3s) var(--courbe,ease)}
+.lisme-lecteur-ic{display:inline-flex;color:var(--accent)}
+.lisme-lecteur .lisme-texte{font-size:var(--t-l,18px);line-height:1.35;max-width:520px;color:var(--encre)}
+.lisme-lecteur .lisme-texte:empty{display:none}
+.lisme-lecteur .lisme-texte:empty + .lisme-vitesses::before{content:'Je lis…';font-weight:800;margin-right:6px;align-self:center}
+.lisme-vitesses{display:inline-flex;gap:4px}
+.lisme-vitesses .puce{height:36px;padding:0 14px}
+.lisme-stop{background:var(--encre)}
+
+/* ===== Dessiner ===== */
+/* La porte unique du dessin : un seul écran, cinq grandes cartes côte à côte, sans sous-liste (Colorier, Dessin,
+   Peinture, Atelier de peinture, Reproduire un modèle). Un logiciel pas encore ouvert par le permis reste visible, en plus pâle. */
+.dessiner-cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:stretch}
+.dessiner-carte{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:18px 12px;background:rgba(255,255,255,.94);border-radius:var(--r-l);box-shadow:var(--ombre-m);text-align:center;font-size:var(--t-s);line-height:1.35;transition:transform .15s,box-shadow .15s}
+.dessiner-carte .icd,.dessiner-carte .ic-carre{flex:none;width:96px;height:96px}
+.dessiner-carte b{font-family:'Outfit';font-size:var(--t-l);line-height:1.15;color:var(--encre)}
+.dessiner-carte:not(.ferme):hover,.dessiner-carte:not(.ferme):focus-visible{transform:translateY(-2px);box-shadow:0 0 0 3px var(--accent,#AD4A30),0 8px 20px rgba(80,50,20,.14)}
+.dessiner-carte.ferme{opacity:.55;cursor:default}
+/* ===== fin Dessiner ===== */
+/* ===== Menu en paragraphes : dans une rubrique, les applis rangées en sections à plat (bureau.js, paragraphesHtml) ===== */
+/* Un peu plus haut quand l'écran le permet : plus de sections visibles d'un coup. */
+.menu:not(.compact){height:min(700px,calc(100% - 100px));width:min(1240px,calc(100% - 24px))}
+.menu:not(.compact) .mdroite{width:230px}
+.menu .apps.m-paragraphes{display:flex;flex-direction:column;gap:18px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),rgba(0,0,0,.35));mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),rgba(0,0,0,.35))}
+.m-section{display:flex;flex-direction:column;gap:6px}
+.m-sec-titre{margin:0;padding:0 6px 4px;font-family:'Outfit';font-size:var(--t-l);font-weight:700;line-height:1.2;border-bottom:2px solid color-mix(in srgb,var(--sec) 25%,transparent)}
+.m-sec-titre small{font-family:'Nunito';font-size:var(--t-s);font-weight:600;color:var(--douce);margin-left:6px}
+.m-grille{display:grid;grid-template-columns:repeat(6,1fr);gap:4px 8px;align-items:start}
+/* Des icônes posées sur la page, comme dans le menu Démarrer : la carte blanche n'apparaît qu'au survol. */
+.menu .m-grille .app{background:none;box-shadow:none;padding:8px 4px;gap:6px;font-size:var(--t-s);border-radius:var(--r-m,12px)}
+.menu .m-grille .app:hover,.menu .m-grille .app:focus-visible{background:#fff;box-shadow:0 2px 10px rgba(80,50,20,.10);transform:none}
+/* Une section d'une seule appli, sans titre (« Une idée d'activité ») : une bande en largeur, avec sa description. */
+.m-section.m-seule .m-grille{grid-template-columns:1fr}
+.menu .m-section.m-seule .app{flex-direction:row;justify-content:flex-start;gap:14px;padding:8px 14px;background:#fff;box-shadow:0 2px 10px rgba(80,50,20,.08);text-align:left;font-size:var(--t-m)}
+.m-section.m-seule .m-txt{display:flex;flex-direction:column;gap:2px}
+.m-section.m-seule .app .sous{display:block;font-size:var(--t-s);color:var(--douce);font-weight:600}
+/* Pas encore ouverte par le permis : visible, grisée, avec le niveau qui l'ouvre. */
+.menu .app.grise{cursor:default}
+.menu .m-grille .app.grise:hover{background:none;box-shadow:none}
+.menu .app.grise > :not(.niv){opacity:.5;filter:grayscale(.5)}
+.menu .app.grise .niv{font-size:var(--t-xs);font-weight:700;line-height:1.2;color:var(--douce);white-space:nowrap}
+.menu.compact .apps.m-paragraphes{max-height:min(520px,calc(100vh - 340px));overflow:auto;gap:12px}
+.menu.compact .m-grille{grid-template-columns:repeat(6,1fr);gap:2px}
+.menu.compact .m-sec-titre{font-size:var(--t-m)}
+@media (max-width:900px){.m-grille{grid-template-columns:repeat(3,1fr)}}
+/* ===== fin Menu en paragraphes ===== */
+/* Un outil que le permis n'ouvre pas encore (Writer, Impress avant le niveau 3) : grisé, avec son niveau. */
+.btn.outil-niveau[disabled]{opacity:.6;pointer-events:auto;cursor:not-allowed}
+.btn.outil-niveau .niv{font-size:var(--t-xs);font-weight:700;color:var(--douce);margin-left:4px}
+
+/* ---------- Lettre surprise (courrier.js) ---------- */
+@font-face{font-family:"Lettre Cursive";src:url(fonts/playwrite-fr-trad.woff2) format("woff2");font-weight:100 400}
+.notif-surprise{position:fixed;right:24px;bottom:96px;z-index:60;width:380px;padding:16px 18px;border:0;border-radius:18px;background:#FFFBF5;box-shadow:0 18px 40px rgba(51,40,30,.32);display:flex;gap:14px;align-items:center;text-align:left;cursor:pointer;font:inherit;color:#3A2E25;transform:translateX(440px);opacity:0;transition:transform .5s cubic-bezier(.2,.9,.3,1.2),opacity .3s}
+.notif-surprise.montree{transform:none;opacity:1}
+.notif-surprise:hover{box-shadow:0 18px 44px rgba(51,40,30,.42)}
+.notif-surprise b{display:block;font-family:Nunito,sans-serif;font-weight:800;font-size:20px}
+.notif-surprise span span{font-size:16px;color:#7A6A5C}
+.enveloppe{width:62px;height:44px;flex:none;position:relative;background:#C8102E;border-radius:6px;overflow:hidden}
+.enveloppe:before{content:'';position:absolute;left:0;top:0;border-left:31px solid transparent;border-right:31px solid transparent;border-top:24px solid #A50D26}
+.enveloppe:after{content:'';position:absolute;left:24px;top:14px;width:14px;height:14px;border-radius:50%;background:#F3D27A}
+.courrier{gap:14px}
+.feuille-courrier{background:#FFFEFA;border-radius:14px;padding:18px 26px;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.feuille-courrier .entete-lettre{font-size:14px;color:#7A6A5C;border-bottom:1px dashed #d9cbbd;padding-bottom:8px;margin-bottom:10px}
+.feuille-courrier .entete-lettre b{color:#3A2E25}
+.lettre-manuscrite{font-family:"Lettre Cursive",cursive;font-weight:300;color:#1F2A5A;font-size:19px;line-height:1.95}
+.lettre-manuscrite p{margin:0 0 6px}
+.lettre-manuscrite .signature{margin-top:10px}
+.lettre-manuscrite .ps{font-size:16px;color:#4A5584}
+.piece-jointe{background:#FFFEFA;border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.pj-tete{display:flex;align-items:center;gap:10px}
+.pj-etat{font-size:13px;min-width:86px}
+.pj-barre{flex:1;height:10px;border-radius:99px;background:#F1E6DC;overflow:hidden}
+.pj-barre i{display:block;height:100%;background:#C8102E;border-radius:99px;transition:width .1s linear}
+.pj-barre.ok i{background:#2E9B57;transition:width .8s ease,background .4s}
+.pj-pc{min-width:48px;text-align:right}
+.pj-attente{height:220px;border-radius:12px;background:repeating-linear-gradient(-45deg,#ECE6E0 0 22px,#F7F3EF 22px 44px);background-size:200% 100%;animation:pj-rayures 1.2s linear infinite}
+@keyframes pj-rayures{to{background-position:62px 0}}
+.vitre{--h:clamp(260px,56vh,520px);--l:calc(var(--h) * 720 / 700);position:relative;height:var(--h);border-radius:12px;overflow:hidden;
+  background:linear-gradient(112deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.38) 47%,rgba(255,255,255,0) 58%),radial-gradient(120% 90% at 30% 20%,#EEE9E3,#DED7CF 70%,#D6CEC5)}
+/* La vidéo est multipliée sur la buée : son fond clair disparaît, les personnages semblent derrière la vitre. */
+.vitre-lutins{position:absolute;left:0;top:0;bottom:0;width:min(var(--l),58%);mix-blend-mode:multiply}
+.video-lutins{width:100%;height:100%;object-fit:cover;object-position:center bottom;display:block;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent),linear-gradient(180deg,transparent,#000 9%);-webkit-mask-composite:source-in;mask-composite:intersect}
+/* Elles ne bougent qu'après une impression réussie : elles glissent tout droit vers le bas, aspirées par l'imprimante. */
+.vitre.sortie .vitre-lutins{animation:aspires 4.2s cubic-bezier(.42,0,.6,1) forwards}
+.vitre.libere .vitre-lutins{display:none}
+@keyframes aspires{0%{transform:none}8%{transform:translateY(-3%)}16%{transform:translateY(-1%)}100%{transform:translateY(105%)}}
+/* La buée : des taches de lumière dorées et blanches, floues, par-dessus tout. */
+.vitre-buee{position:absolute;inset:-20px;pointer-events:none;filter:blur(3px);opacity:.9;
+  background:
+   radial-gradient(circle at 8% 14%,rgba(255,224,150,.55) 0 18px,transparent 26px),
+   radial-gradient(circle at 26% 32%,rgba(255,255,255,.55) 0 22px,transparent 30px),
+   radial-gradient(circle at 41% 9%,rgba(255,226,160,.45) 0 14px,transparent 21px),
+   radial-gradient(circle at 47% 58%,rgba(255,228,165,.5) 0 20px,transparent 28px),
+   radial-gradient(circle at 58% 82%,rgba(255,255,255,.45) 0 16px,transparent 23px),
+   radial-gradient(circle at 66% 30%,rgba(255,230,170,.45) 0 12px,transparent 18px),
+   radial-gradient(circle at 74% 64%,rgba(255,224,150,.5) 0 17px,transparent 24px),
+   radial-gradient(circle at 86% 20%,rgba(255,255,255,.5) 0 20px,transparent 28px),
+   radial-gradient(circle at 93% 52%,rgba(255,226,160,.55) 0 22px,transparent 30px),
+   radial-gradient(circle at 90% 88%,rgba(255,228,165,.45) 0 15px,transparent 22px),
+   radial-gradient(circle at 15% 78%,rgba(255,226,160,.45) 0 19px,transparent 27px),
+   radial-gradient(circle at 35% 92%,rgba(255,255,255,.4) 0 13px,transparent 19px),
+   radial-gradient(circle at 54% 40%,rgba(255,255,255,.35) 0 9px,transparent 14px),
+   radial-gradient(circle at 80% 42%,rgba(255,255,255,.35) 0 8px,transparent 12px)}
+/* Le message, écrit du doigt dans la buée : lettres grises un peu creusées, qui apparaissent une à une. */
+.vitre-message{position:absolute;left:calc(min(var(--l),58%) + 5%);right:12%;top:9%;margin:0;font-family:"Patrick Hand",Nunito,sans-serif;font-size:clamp(30px,5.8vh,54px);line-height:1.3;color:rgba(118,108,99,.62);-webkit-text-stroke:.5px rgba(118,108,99,.4);text-shadow:0 1px 0 rgba(255,255,255,.6),0 -1px 1px rgba(70,58,48,.22)}
+.vitre-message span{opacity:0;filter:blur(5px);transition:opacity .35s,filter .45s}
+.vitre-message span.vu{opacity:1;filter:none}
+.vitre-fin{position:absolute;left:3%;width:calc(min(var(--l),58%) - 6%);top:30%;margin:0;text-align:center;font-family:"Patrick Hand",Nunito,sans-serif;font-size:clamp(30px,5.4vh,50px);line-height:1.15;color:#D0103A;transform:rotate(-4deg);animation:vitre-fin .5s ease-out}
+@keyframes vitre-fin{from{opacity:0;transform:rotate(-4deg) scale(.7)}}
+.panneaux-pj{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.panneaux-pj span{background:#E7D3B4;color:#3B2A1E;font-family:"Patrick Hand",sans-serif;font-size:26px;padding:10px 18px;border-radius:6px;transform:rotate(-3deg)}
+.imprimer-courrier{background:#C8102E;min-width:220px}
+.imprimer-courrier.fait{background:#2E9B57;opacity:1}
+.pj-echec{margin:0;text-align:center;font-weight:800;color:#B42318}

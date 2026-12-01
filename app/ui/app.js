@@ -12,6 +12,19 @@ function lundiDe(date) { const d = new Date(date.getFullYear(), date.getMonth(),
 const idSemaine = (date) => isoJour(lundiDe(date));
 const jourIdx = (date) => (date.getDay() + 6) % 7;
 const niveau = () => (S.config && S.config.niveau) || 1;
+// Le niveau du permis qu'il faut pour un outil : celui de sa tuile du catalogue, ou celui du logiciel (Impress n'a pas
+// de tuile). LibreOffice (Writer, Impress) : niveau 3 ; avant, on écrit dans « Mon cahier ».
+function niveauOutil(type, ref) {
+  const t = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles).find((x) => x.type === type && x.ref === ref);
+  return (t && t.niveau) || (type === 'logiciel' && (D.catalogue.NIVEAUX_LOGICIELS || {})[ref]) || 1;
+}
+const outilOuvert = (type, ref) => niveauOutil(type, ref) <= niveau();
+// Un bouton d'outil (exposés, projets) : grisé avec « Niveau N » tant que le permis ne l'ouvre pas.
+function boutonOutil(type, ref, nom, classe) {
+  const n = niveauOutil(type, ref);
+  if (n > niveau()) return `<button class="btn doux petit outil-niveau" disabled aria-disabled="true" data-type="${type}" data-ref="${esc(ref)}" title="Au niveau ${n} de ton permis">${esc(nom)} <span class="niv">Niveau ${n}</span></button>`;
+  return `<button class="${classe || 'btn doux petit'}" data-a="outilExpose" data-type="${type}" data-ref="${esc(ref)}" data-nom="${esc(nom)}">${esc(nom)}</button>`;
+}
 const S = {
   ecran: 'chargement', etape: 0, profil: null, config: null, etat: null,
   accueil: { etape: 'tirelire', jetons: 1, aDeuxPin: null, intention: null, libre: '' },
@@ -110,6 +123,12 @@ function jetonsRestants() {
   const e = S.etat;
   if (e && e.semaine) return e.jetonsRestants;
   return S.config.jetonsSemaine;
+}
+// Jetons qu'elle peut prendre aujourd'hui : la tirelire, et le temps par jour s'il y en a un (calculé par main.js
+// avec la même règle que le gardien, qui fait foi).
+function jetonsAujourdhui() {
+  const r = jetonsRestants(); const j = S.config.resteJour;
+  return typeof j === 'number' ? Math.max(0, Math.min(r, j)) : r;
 }
 
 async function sonder() {
@@ -238,7 +257,9 @@ function quandRouvre(iso) {
 }
 function heureFermeture(finDans) { const d = new Date(Date.now() + finDans * 60000); return d.getHours() + ' h' + (d.getMinutes() ? ' ' + String(d.getMinutes()).padStart(2, '0') : ''); }
 function vueAccueil() {
-  const a = S.accueil; const restants = jetonsRestants(); const max = Math.max(0, Math.min(S.config.maxParSeance, restants));
+  const a = S.accueil; const restants = jetonsRestants(); const max = Math.max(0, Math.min(S.config.maxParSeance, jetonsAujourdhui()));
+  // Temps par jour atteint, mais des jetons restent pour la semaine : ce sera pour demain.
+  const finJour = restants > 0 && max === 0;
   const choisi = typeof portraitSrc === 'function' ? portraitSrc() : S.profil.avatar;
   const portrait = choisi && (S.profil.avatar || (S.profil.bureau && S.profil.bureau.portrait)) ? `<img src="${esc(choisi)}" alt="">` : `<img src="${imgCompa(restants === 0 ? 'attend' : 'portrait', null, 'salut')}" alt="">`;
   const h = new Date(); const heure = String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0');
@@ -248,7 +269,7 @@ function vueAccueil() {
     if (a.jetons > max) a.jetons = max;
     if (a.jetons < 1 && max >= 1) a.jetons = 1;
     const pieces = Array.from({ length: restants }, (_, i) => `<span class="jeton ${i < a.jetons && !a.aDeuxPin ? 'pris' : ''}">15</span>`).join('');
-    const vide = restants === 0;
+    const vide = restants === 0 || finJour;
     const pl = S.config.plage;
     if (pl && !pl.ouverte) {
       corps = `<h1>Bonjour ${esc(prenom())} !</h1>
@@ -260,8 +281,9 @@ function vueAccueil() {
     corps = `<h1>Bonjour ${esc(prenom())} !</h1>
       <p class="chapo">Il reste <b>${restants} jeton${restants > 1 ? 's' : ''}</b> dans ta tirelire cette semaine.</p>
       <div class="rang">${pieces || '<span class="muet">Ta tirelire est vide jusqu’à lundi.</span>'}</div>
+      ${finJour ? '<p class="muet temps-jour-fini" style="margin:0">Pour aujourd’hui, c’est fini : tes jetons t’attendent demain. En attendant : un livre, des feutres, une construction, un jeu dehors… ou une séance avec un adulte.</p>' : ''}
       ${rappels}
-      ${vide ? '' : `<div class="rang entre"><div class="compteur"><button class="rond" data-a="jetonsMoins" aria-label="un de moins">−</button><span class="val">${a.jetons}</span><button class="rond" data-a="jetonsPlus" aria-label="un de plus">+</button></div><span class="titre" style="font-size:22px">${a.jetons * 15} minutes</span></div><p class="muet" style="margin:0">Au maximum ${S.config.maxParSeance} jetons par séance. Ceux que tu ne commences pas reviennent dans ta tirelire.</p>`}
+      ${vide ? '' : `<div class="rang entre"><div class="compteur"><button class="rond" data-a="jetonsMoins" aria-label="un de moins">−</button><span class="val">${a.jetons}</span><button class="rond" data-a="jetonsPlus" aria-label="un de plus">+</button></div><span class="titre" style="font-size:22px">${a.jetons * 15} minutes</span></div><p class="muet" style="margin:0">Au maximum ${S.config.maxParSeance} jetons par séance${typeof S.config.resteJour === 'number' && S.config.resteJour < S.config.maxParSeance ? `, et encore ${S.config.resteJour} aujourd’hui` : ''}. Ceux que tu ne commences pas reviennent dans ta tirelire.</p>`}
       ${pl && pl.finDans !== null && pl.finDans < a.jetons * 15 && !vide ? `<p class="muet" style="margin:0">L’ordinateur se met en pause à ${esc(heureFermeture(pl.finDans))} : il te reste ${pl.finDans} minutes.</p>` : ''}
       <div class="rang entre"><button class="btn doux" data-a="aDeux">À deux avec un adulte (gratuit)</button>${vide ? '<button class="btn" data-a="eteindre">Éteindre</button>' : '<button class="btn grand" data-a="versIntention">Suivant</button>'}</div>`;
     }
@@ -278,25 +300,17 @@ function vueAccueil() {
 // ---------- BUREAU : voir bureau.js (bureau, barre des tâches, menu Flocon, Personnaliser) ----------
 function majPied() { const p = $('#pied'); if (p) p.innerHTML = piedHtml(); }
 
-// ---------- Badges : un logiciel ou un site utilisé des jours différents (pas le temps passé, pas les clics) ----------
-const PALIERS = [{ jours: 1, nom: 'Je découvre' }, { jours: 4, nom: 'Je me débrouille' }, { jours: 10, nom: 'Je maîtrise' }];
+// ---------- Jours d'usage : un logiciel ou un site ouvert des jours différents. Jamais montré à l'enfant (pas de badges) ;
+// sert seulement à ranger « Mes applications » dans le menu. Les 10 derniers jours suffisent. ----------
 const cleBadge = (t) => t.type + ':' + t.ref;
-function palier(t) {
-  const b = (S.profil.badges || {})[cleBadge(t)]; const n = b ? b.jours.length : 0;
-  let p = 0; PALIERS.forEach((x, i) => { if (n >= x.jours) p = i + 1; });
-  return p;
-}
 function noterBadge(t) {
   if (t.type !== 'logiciel' && t.type !== 'site') return;
   const jour = new Date().toISOString().slice(0, 10);
   S.profil.badges = S.profil.badges || {};
   const b = S.profil.badges[cleBadge(t)] = S.profil.badges[cleBadge(t)] || { jours: [] };
   if (b.jours.includes(jour)) return;
-  const avant = palier(t);
-  b.jours = b.jours.concat([jour]).slice(-PALIERS[PALIERS.length - 1].jours);
-  const apres = palier(t);
+  b.jours = b.jours.concat([jour]).slice(-10);
   sauverProfil();
-  if (apres > avant) toast(`Nouveau badge : « ${PALIERS[apres - 1].nom} » en ${t.nom} ${'★'.repeat(apres)}`, 6000);
 }
 // « Nouveau » : les tuiles arrivées avec une mise à jour, tant qu'elle ne les a pas ouvertes.
 const NOUVEAUTES = ['interne:quadrillage', 'interne:revisions', 'interne:clavier', 'interne:animation', 'interne:mains', 'interne:histoires', 'interne:bd', 'interne:coloriages', 'interne:cubes', 'site:arcade', 'interne:ecole', 'interne:fiches', 'interne:ecrans'];
@@ -308,19 +322,28 @@ function tuilesConnues() {
   return S.profil.tuilesConnues;
 }
 function noterTuileVue(t) { const k = cleBadge(t); const l = tuilesConnues(); if (!l.includes(k)) { l.push(k); sauverProfil(); } }
-function vueBadges() {
-  const toutes = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles);
-  const vus = toutes.filter((t, i) => palier(t) && toutes.findIndex((x) => cleBadge(x) === cleBadge(t)) === i);
-  if (!vus.length) return '<div class="panneau"><h3>Mes badges</h3><span class="muet">Chaque logiciel ou site que tu utilises des jours différents te donne un badge : « Je découvre », puis « Je me débrouille » au bout de 4 jours, et « Je maîtrise » au bout de 10.</span></div>';
-  return `<div class="panneau"><h3>Mes badges</h3><div class="badges">${vus.map((t) => { const p = palier(t); const n = S.profil.badges[cleBadge(t)].jours.length; const suite = PALIERS[p]; return `<div class="badge"><span class="etoiles">${'★'.repeat(p)}${'☆'.repeat(PALIERS.length - p)}</span><b>${esc(t.nom)}</b><span>${esc(PALIERS[p - 1].nom)}</span><span class="muet">${suite ? `Encore ${suite.jours - n} jour${suite.jours - n > 1 ? 's' : ''} pour « ${esc(suite.nom)} »` : 'Badge complet'}</span></div>`; }).join('')}</div></div>`;
-}
 
 function tuilesRubrique(r) {
   if (r.id === 'jeux') {
-    const jeux = (S.config.jeux || []).map((j) => ({ type: 'jeu', ref: j.id, nom: j.nom, sous: 'Choisi avec un adulte', icone: D.catalogue.ICONES.manette, couleur: '#5B3FD6' }));
+    const jeux = jeuxChoisis().map((j) => ({ type: 'jeu', ref: j.id, nom: j.nom, sous: 'Choisi avec un adulte', icone: D.catalogue.ICONES.manette, couleur: '#5B3FD6' }));
     return [{ type: 'logiciel', ref: 'minecraft', nom: 'Minecraft', sous: 'Édition Java, en solo', icone: D.catalogue.ICONES.cube, couleur: 'var(--vert)' }].concat(jeux);
   }
-  return r.tuiles.filter((t) => (!t.niveau || t.niveau <= niveau()) && !(t.type === 'logiciel' && (D.absents || []).includes(t.ref)));
+  // Les tuiles regroupées (la porte « Dessiner », remplacée dans le menu par la section « Dessiner » ; Mon livre dans
+  // « Mon cahier ») ne sont pas dans le menu : la recherche les trouve encore (tuilesRegroupees, bureau.js).
+  return r.tuiles.filter((t) => !t.regroupe && tuileOuverte(t));
+}
+const tuileOuverte = (t) => (!t.niveau || t.niveau <= niveau()) && !(t.type === 'logiciel' && (D.absents || []).includes(t.ref));
+function tuilesRegroupees() { return D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles).filter((t) => t.regroupe && tuileOuverte(t)); }
+// Les jeux choisis par l'adulte, toujours avec un nom : un jeu enregistré sans son nom (ancien format, liste Steam
+// relue autrement : « name », « appid », ou l'identifiant seul) prend le nom lu dans Steam, sinon « Jeu ».
+function jeuxChoisis() {
+  return (S.config.jeux || []).map((j) => {
+    const o = j && typeof j === 'object' ? j : { id: j };
+    const id = String(o.id || o.appid || o.ref || '');
+    const nom = String(o.nom || o.name || (S.nomsSteam && S.nomsSteam[id]) || '').trim();
+    if (!nom && id && !S.nomsSteam && F.jeuxSteam) { S.nomsSteam = {}; Promise.resolve(F.jeuxSteam()).then((l) => { (l || []).forEach((x) => { S.nomsSteam[String(x.id)] = x.nom; }); if (S.ecran === 'bureau') render(); }).catch(() => {}); }
+    return { id, nom: nom || 'Jeu' };
+  }).filter((j) => j.id);
 }
 
 // ---------- Aujourd'hui : une bande sobre en haut du menu Flocon, catégorie « Tout » (niveaux 1 et 2) ----------
@@ -328,7 +351,7 @@ function tuilesRubrique(r) {
 // une dictée de l'adulte). Pas de compteur ni de points : rien qui pousse à rester sur l'écran.
 function aujourdhuiHtml() {
   const a = S.auj || {};
-  const el = [`<button class="auj-el" data-a="aujIdee"><span class="auj-ic">💡</span><span><b>Une idée ?</b><br><span class="muet">Si tu ne sais pas quoi faire</span></span></button>`];
+  const el = [`<button class="auj-el" data-a="aujIdee"><span class="auj-ic">💡</span><span><b>Une idée d’activité</b><br><span class="muet">Si tu ne sais pas quoi faire</span></span></button>`];
   if (a.creation) el.push(`<button class="auj-el" data-a="aujGalerie">${a.creation.type === 'image' ? `<img src="${esc(a.creation.url)}" alt="">` : `<span class="auj-ic">${a.creation.type === 'video' ? '🎬' : '🎵'}</span>`}<span><b>Ta dernière création</b><br><span class="muet">${esc(a.creation.nom)}</span></span></button>`);
   if (a.revoir) el.push(`<button class="auj-el" data-a="aujReviser"><span class="auj-ic">🗂</span><span><b>${a.revoir === 'dictee' ? 'Ta dictée t’attend' : 'Des cartes à revoir'}</b><br><span class="muet">Dans « Je révise »</span></span></button>`);
   return `<div class="aujourdhui"><span class="auj-titre">Aujourd’hui</span>${el.join('')}</div>`;
@@ -357,7 +380,7 @@ async function chargerAujourdhui() {
 // Dans une fenêtre du bureau, la barre de titre a déjà « Fermer » : l'outil n'ajoute son « ‹ » que pour revenir
 // en arrière à l'intérieur (un texte → la liste du cahier). Seulement pour les outils simples, dont tout l'état
 // est dans S.vue (ceux qui ont leurs propres étapes, comme la BD ou les coloriages, gardent toujours leur « ‹ »).
-const OUTILS_SIMPLES = ['permis', 'semaine', 'agenda', 'idee', 'projet', 'exposes', 'cahier', 'fiches', 'ecrans', 'pourquoi', 'carnetLecture', 'journal', 'photos', 'musique', 'livresAudio', 'films', 'minuteur', 'dossiers', 'perso'];
+const OUTILS_SIMPLES = ['dessiner', 'permis', 'semaine', 'agenda', 'idee', 'projet', 'exposes', 'cahier', 'fiches', 'ecrans', 'pourquoi', 'carnetLecture', 'journal', 'photos', 'musique', 'livresAudio', 'films', 'minuteur', 'dossiers', 'perso'];
 function retourFermerait() {
   const v = S.vue; if (S.ecran !== 'bureau' || !v || !OUTILS_SIMPLES.includes(v.ref)) return false;
   return !((v.fichier && (v.ref === 'cahier' || v.ref === 'exposes')) || (v.id && (v.ref === 'fiches' || v.ref === 'ecrans')));
@@ -366,7 +389,7 @@ function entete(titre, extra) { return `<div class="entete">${retourFermerait() 
 
 function vueInterne() {
   const v = S.vue;
-  const fn = { permis: vuePermis, semaine: vueSemaine, agenda: vueAgenda, idee: vueIdee, projet: vueProjet, exposes: vueExposes, cahier: vueCahier, fiches: vueFiches, revisions: () => vueRevisions(), ecrans: vueEcrans, pourquoi: vuePourquoi, carnetLecture: vueLectures, journal: vueJournal, photos: vuePhotos, musique: () => vueMusique('Ma musique', 'musique', 'Pas encore de musique. Un adulte peut en ajouter dans le dossier Musique.'), livresAudio: () => vueMusique('Mes livres audio', 'livresAudio', 'Pas encore de livre audio. Un adulte peut en déposer dans Musique, « Mes livres audio ».'), films: vueFilms, animation: () => vueAnimation(), mains: () => vueMains(), histoires: () => vueHistoires(), bd: () => vueBD(), coloriages: () => vueColoriages(), ecole: () => vueEcole(), clavier: () => vueClavier(), quadrillage: () => vueQuadrillage(), cubes: () => (window.vueCubes ? window.vueCubes() : ''), minuteur: vueMinuteur, dossiers: vueDossiers, perso: () => vuePerso() }[v.ref];
+  const fn = { courrier: () => vueCourrier(), dessiner: () => vueDessiner(), permis: vuePermis, semaine: vueSemaine, agenda: vueAgenda, idee: vueIdee, projet: vueProjet, exposes: vueExposes, cahier: vueCahier, fiches: vueFiches, revisions: () => vueRevisions(), ecrans: vueEcrans, pourquoi: vuePourquoi, carnetLecture: vueLectures, journal: vueJournal, photos: vuePhotos, musique: () => vueMusique('Ma musique', 'musique', 'Pas encore de musique. Un adulte peut en ajouter dans le dossier Musique.'), livresAudio: () => vueMusique('Mes livres audio', 'livresAudio', 'Pas encore de livre audio. Un adulte peut en déposer dans Musique, « Mes livres audio ».'), films: vueFilms, animation: () => vueAnimation(), mains: () => vueMains(), histoires: () => vueHistoires(), bd: () => vueBD(), coloriages: () => vueColoriages(), ecole: () => vueEcole(), clavier: () => vueClavier(), quadrillage: () => vueQuadrillage(), cubes: () => (window.vueCubes ? window.vueCubes() : ''), minuteur: vueMinuteur, dossiers: vueDossiers, perso: () => vuePerso() }[v.ref];
   return fn ? fn() : entete('Bientôt');
 }
 
@@ -439,11 +462,11 @@ function vueDefi() {
 }
 function vueEcrans() {
   const v = S.vue; const L = D.catalogue.ECRANS;
-  if (v.id) return vueQuiz(lecon(L, v.id), 'Écrans malins');
+  if (v.id) return vueQuiz(lecon(L, v.id), 'Internet sans piège');
   const faites = L.filter((x) => scoreDe(x.id) === x.questions.length).length;
-  return `<div class="section">${entete('Écrans malins', `<span class="etiquette">${faites} sur ${L.length}</span>`)}
-    <p class="muet" style="margin:0">Six petites leçons pour bien utiliser Internet et les écrans. Réussis-les toutes pour gagner le badge « Écrans malins ».</p>
-    ${faites === L.length ? '<div class="badge"><span class="etoiles">★★★</span><b>Badge « Écrans malins »</b><span class="muet">Tu sais protéger tes infos, repérer les pièges et t’arrêter.</span></div>' : ''}
+  return `<div class="section">${entete('Internet sans piège', `<span class="etiquette">${faites} sur ${L.length}</span>`)}
+    <p class="muet" style="margin:0">Six petites leçons pour bien utiliser Internet et les écrans. À la fin, tu sais protéger tes infos et repérer les pièges.</p>
+    ${faites === L.length ? '<div class="panneau"><b>Les six leçons sont faites.</b> <span class="muet">Tu sais protéger tes infos, repérer les pièges et t’arrêter. Tu peux les relire quand tu veux.</span></div>' : ''}
     <div class="liste">${L.map((x) => { const s = scoreDe(x.id); return `<button class="ligne" data-a="ouvrirFiche" data-id="${x.id}"><span class="grow"><b>${esc(x.titre)}</b></span><span class="etoiles-ligne">${s === undefined ? '' : '★'.repeat(s) + '☆'.repeat(x.questions.length - s)}</span></button>`; }).join('')}</div></div>`;
 }
 
@@ -457,10 +480,11 @@ function vueCahier() {
       <input class="champ titre-texte" data-in="texteTitre" value="${esc(x.titre || '')}" placeholder="Le titre de mon texte">
       <textarea class="champ page-texte" data-in="texteCorps" placeholder="Il était une fois…">${esc(x.texte || '')}</textarea>
       <div class="rang entre"><span class="muet">Tout est enregistré au fur et à mesure, dans Documents, Mes textes.</span>
-      <span class="rang"><button class="btn doux" data-a="texteImprimer">Imprimer</button>${niveau() >= 2 ? '<button class="btn doux" data-a="texteWriter">Mettre en page dans Writer</button>' : ''}</span></div></div>`;
+      <span class="rang"><button class="btn doux" data-a="ouvrirLivre" title="Écrire, illustrer, imprimer en petit livre">En faire un livre</button><button class="btn doux" data-a="texteImprimer">Imprimer</button>${outilOuvert('logiciel', 'writer') ? '<button class="btn doux" data-a="texteWriter">Mettre en page dans Writer</button>' : ''}</span></div></div>`;
   }
   return `<div class="section">${entete('Mon cahier')}
     <div class="panneau"><div class="rang"><input class="champ" data-in="nouveauTexte" placeholder="Le titre de ton nouveau texte" value="${esc(v.titre || '')}"><button class="btn" data-a="creerTexte">Commencer</button></div></div>
+    <div class="rang entre cahier-livre"><span class="muet">Une histoire finie ? Illustre-la et imprime-la en vrai petit livre.</span><button class="btn doux petit" data-a="ouvrirLivre">En faire un livre</button></div>
     <div class="liste">${liste.map((x) => `<button class="ligne" data-a="ouvrirTexte" data-f="${esc(x.fichier)}"><span class="grow"><b>${esc(x.titre || 'Sans titre')}</b><br><span class="muet">${esc(String(x.texte || '').slice(0, 90))}</span></span><span class="muet">${x.modifie ? esc(new Date(x.modifie).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })) : ''}</span></button>`).join('') || '<p class="muet">Ton cahier est vide pour l’instant. Une histoire, une lettre, une liste de choses que tu aimes : tout commence par un titre.</p>'}</div></div>`;
 }
 function sauverTexte() {
@@ -469,24 +493,7 @@ function sauverTexte() {
   const { fichier, ...c } = x; sauverPlusTard(() => F.ecrireDoc('textes', fichier, c), 'textes:' + fichier);
 }
 
-function vueExposes() {
-  const v = S.vue; const liste = S.docs.exposes || [];
-  if (v.fichier) {
-    const x = liste.find((e) => e.fichier === v.fichier); if (!x) return entete('Exposé');
-    const i = v.etape || 0; const et = D.catalogue.EXPOSE_ETAPES[i]; x.etapes = x.etapes || []; const st = x.etapes[i] || {};
-    const outils = et.outils.map(([type, ref]) => { const nom = type === 'site' ? D.catalogue.SITES[ref].nom : type === 'interne' ? 'Minuteur' : ({ impress: 'Diaporama', mypaint: 'Dessin', krita: 'Peinture', writer: 'Affiche ou texte', audacity: 'M’enregistrer' })[ref] || ref; return `<button class="btn petit" data-a="outilExpose" data-type="${type}" data-ref="${ref}">${esc(nom)}</button>`; }).join('');
-    const fait = x.etapes.filter((e) => e && e.fait).length;
-    return `<div class="section">${entete('Mon exposé : ' + x.sujet, `<span class="etiquette">${fait} étape${fait > 1 ? 's' : ''} sur 6</span>`)}
-      <p class="muet" style="margin:0">${x.pourQuand ? 'Pour le ' + esc(x.pourQuand) : ''}</p>
-      <div class="etapes-expose">${D.catalogue.EXPOSE_ETAPES.map((e, k) => `<button class="${k === i ? 'on' : (x.etapes[k] && x.etapes[k].fait ? 'fait' : '')}" data-a="etapeExpose" data-i="${k}">${x.etapes[k] && x.etapes[k].fait ? '✓ ' : ''}${k + 1}<b>${esc(e.nom)}</b></button>`).join('')}</div>
-      <div class="panneau"><h3>${esc(et.titre)}</h3><p style="margin:0;line-height:1.5">${esc(et.consigne)}</p><div class="astuce"><b>Astuce</b><span>${esc(et.astuce)}</span></div>
-      <textarea class="champ" data-in="noteExpose" rows="7" placeholder="Écris ici…">${esc(st.notes || '')}</textarea>
-      <div class="rang">${outils}<button class="btn petit" style="background:var(--bleu)" data-a="documentWord">Mon document Word</button><button class="btn doux petit" data-a="dossierExposes">Mon dossier d’exposés</button><span style="flex:1"></span><button class="btn petit" style="background:${st.fait ? 'var(--vert)' : 'var(--encre)'}" data-a="etapeFaite">${st.fait ? '✓ Étape faite' : 'J’ai fini cette étape'}</button></div></div></div>`;
-  }
-  return `<div class="section">${entete('Mes exposés')}
-    <div class="panneau"><h3>Un nouvel exposé</h3><div class="rang"><input class="champ" style="flex:2" data-in="nouveauSujet" placeholder="Le sujet, par exemple : les loups" value="${esc(v.sujet || '')}"><input class="champ" style="flex:1" data-in="nouveauQuand" placeholder="Pour quand ?" value="${esc(v.quand || '')}"><button class="btn" data-a="creerExpose">Commencer</button></div></div>
-    <div class="liste">${liste.length ? liste.map((e) => `<button class="ligne" data-a="ouvrirExpose" data-f="${esc(e.fichier)}">${ic(D.catalogue.ICONES.diapo, '#1F5FA8', 22)}<span class="grow"><b>${esc(e.sujet)}</b> <span class="muet">${e.pourQuand ? '· pour le ' + esc(e.pourQuand) : ''}</span></span><span class="etiquette">${(e.etapes || []).filter((z) => z && z.fait).length} / 6</span></button>`).join('') : '<p class="muet">Pas encore d’exposé. Le premier commence ici !</p>'}</div></div>`;
-}
+// Mes exposés : vueExposes() et ses actions sont dans exposes.js.
 
 function vuePermis() {
   const n = niveau(); const P = D.catalogue.PERMIS; const suivant = P.find((x) => x.n === n + 1);
@@ -512,8 +519,9 @@ function vuePermis() {
       <div class="rang entre"><span class="etiquette">${faites} sur ${total}</span><button class="btn" data-a="passerNiveau" ${faites === total ? '' : 'disabled'}>Je le montre à un adulte</button></div></div>`;
   } else missions = '<div class="panneau"><b>Tu as ton permis complet.</b><span class="muet">Tu sais te servir d’un ordinateur, et t’arrêter quand tu as fini.</span></div>';
   const ne = typeof nbEcole === 'function' ? nbEcole() : 0; const te = typeof ECOLE !== 'undefined' ? ECOLE.length : 10;
-  const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur : ${ne} sur ${te} ★</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits.' : 'Les premiers pas : la souris, le clavier, les fenêtres. Dix petits jeux, une étoile chacun.'}</p></div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
-  return `<div class="section">${entete('Mon permis')}${n === 1 || ne < te ? ecole : ''}<div class="liste">${niveaux}</div>${missions}${n > 1 && ne === te ? ecole : ''}${vueBadges()}</div>`;
+  // Sans étoiles ni total : la liste des jeux de l'école, chacun « Déjà fait » ou « À découvrir » (ecole.js).
+  const ecole = `<div class="panneau affiche-ecole"><div class="grow"><h3>🖱️ L’école de l’ordinateur</h3><p class="muet" style="margin:4px 0 0">${ne === te ? 'Tous tes premiers pas sont faits.' : 'Les premiers pas : la souris, le clavier, les fenêtres, en petits jeux.'}</p>${typeof ecoleListeCourte === 'function' ? ecoleListeCourte() : ''}</div><button class="btn" style="background:var(--vert)" data-a="ouvrirEcole">${ne ? (ne === te ? 'Rejouer' : 'Continuer') : 'Commencer'}</button></div>`;
+  return `<div class="section">${entete('Mon permis')}${n === 1 || ne < te ? ecole : ''}<div class="liste">${niveaux}</div>${missions}${n > 1 && ne === te ? ecole : ''}</div>`; // « Mes badges » retiré : pas de badges dans Flocon
 }
 
 function seancesDeLaSemaine(sem) {
@@ -567,7 +575,7 @@ function vueAgenda() {
 
 function vueIdee() {
   const reste = 3 - ((S.seance && S.seance.tirages) || 0);
-  return `<div class="section">${entete('Une idée ?')}
+  return `<div class="section">${entete('Une idée d’activité')}
     <div class="idee">${esc(S.idee || '')}</div>
     <div class="rang" style="justify-content:center">
       <button class="btn" data-a="prendreIdee">Je prends celle-ci</button>
@@ -597,12 +605,15 @@ function outilsPourIdee(idee) {
   const toutes = D.catalogue.RUBRIQUES.flatMap((r) => r.tuiles); const cles = [];
   OUTILS_IDEES.forEach(([re, l]) => { if (re.test(idee)) l.forEach((k) => { if (!cles.includes(k)) cles.push(k); }); });
   if (!cles.length) cles.push('logiciel:tuxpaint', 'interne:cahier');
-  return cles.map((k) => toutes.find((t) => t.type + ':' + t.ref === k)).filter(Boolean).slice(0, 4);
+  return cles.map((k) => toutes.find((t) => t.type + ':' + t.ref === k)).filter((t) => t && tuileOuverte(t)).slice(0, 4);
 }
 
 function vueProjet() {
   const p = D.catalogue.PROJETS[S.vue.id];
-  const outils = p.outils.map(([type, ref, nom]) => `<button class="btn petit" data-a="outilExpose" data-type="${type}" data-ref="${ref}" data-nom="${esc(nom)}">${esc(nom)}</button>`).join('');
+  // Writer avant le niveau 3 : « Mon cahier » à sa place (s'il n'y est pas déjà), sinon le bouton grisé « Niveau 3 ».
+  const aCahier = p.outils.some(([type, ref]) => type === 'interne' && ref === 'cahier');
+  const outils = p.outils.map(([type, ref, nom]) => (type === 'logiciel' && ref === 'writer' && !outilOuvert(type, ref) && !aCahier) ? ['interne', 'cahier', nom] : [type, ref, nom])
+    .map(([type, ref, nom]) => boutonOutil(type, ref, nom, 'btn petit')).join('');
   return `<div class="section">${entete(p.titre)}<p class="chapo" style="margin:0">${esc(p.chapo)}</p>
     <div class="panneau"><div class="etapes-projet">${p.etapes.map(([t, d]) => `<div><span><b>${esc(t)}</b><br><span class="muet">${esc(d)}</span></span></div>`).join('')}</div>
     <div class="rang">${outils}<button class="btn doux petit" data-a="ouvrirDossier" data-d="creations">Mes créations</button></div></div></div>`;
@@ -696,12 +707,15 @@ function vueVoile() {
     const steam = v.steam || [];
     const sites = v.sites;
     return `<div class="voile"><div class="carte verre" style="width:min(760px,94vw)"><div class="entete"><h2>Espace parent</h2><button class="btn doux petit" data-a="fermerVoile">Fermer</button></div>
+      ${typeof montrerPanneauParent === 'function' ? montrerPanneauParent() : ''}
       <div class="panneau"><h3>Tirelire</h3><div class="rang"><label>Jetons par semaine <input class="champ" style="width:90px" type="number" min="0" max="40" data-in="pJetons" value="${v.jetonsSemaine}"></label><label>Maximum par séance <input class="champ" style="width:90px" type="number" min="1" max="8" data-in="pMax" value="${v.maxParSeance}"></label><label>Ajouter tout de suite <input class="champ" style="width:90px" type="number" min="0" max="20" data-in="pAjout" value="${v.ajouter || 0}"></label></div><p class="muet" style="margin:0">Il reste ${jetonsRestants()} jetons cette semaine. Un jeton = 15 minutes.</p></div>
+      ${panneauTempsJour(v)}
       ${panneauPlages(v)}
       <div class="panneau"><h3>Ses jeux</h3>${steam.length ? `<div class="rang">${steam.map((j) => `<button class="puce ${jeuxOn.has(j.id) ? 'on' : ''}" data-a="pJeu" data-id="${esc(j.id)}" data-nom="${esc(j.nom)}">${esc(j.nom)}</button>`).join('')}</div>` : '<p class="muet" style="margin:0">Aucun jeu Steam trouvé sur cet ordinateur. Installez-les depuis Steam (Steam Families), puis revenez ici.</p>'}</div>
       <div class="panneau"><h3>Sites en plus</h3><p class="muet" style="margin:0">Les sites des tuiles de Flocon sont toujours permis. Ajoutez ici d’autres sites, un domaine par ligne (par exemple « monecole.fr »). Rien d’autre ne s’ouvre, et les autres navigateurs sont bloqués sur sa session.</p><textarea class="champ" data-in="pSites" rows="4" placeholder="monecole.fr">${esc(sites)}</textarea></div>
       <div class="panneau"><h3>Permis</h3><div class="rang">${D.catalogue.PERMIS.map((x) => `<button class="puce ${Number(v.niveau) === x.n ? 'on' : ''}" data-a="pNiveau" data-n="${x.n}">${x.n}. ${esc(x.nom)}</button>`).join('')}</div><p class="muet" style="margin:0">Au niveau 3, Edge s’ouvre sur sa session, limité aux sites autorisés. Au niveau 4, elle peut fermer Flocon et la fin de séance laisse cinq minutes.</p></div>
       <div class="panneau"><h3>Sur votre téléphone</h3><p class="muet" style="margin:0">Voir la semaine, ajouter des jetons, changer le niveau ou terminer une séance depuis votre téléphone, connecté au Wi-Fi de la maison. Ouvrez cette adresse dans son navigateur, puis tapez votre code :</p><b class="adresse-parent">${(v.adresses || []).map(esc).join('<br>') || 'Cet ordinateur n’est pas connecté à un réseau.'}</b><span class="muet">Si la page ne s’ouvre pas : dans les paramètres Wi-Fi de cet ordinateur, réglez le réseau de la maison sur « Privé ».</span></div>
+      <div class="panneau"><h3>Aides de Windows</h3><label class="rang aides-windows" style="flex-wrap:nowrap;align-items:flex-start;gap:10px"><input type="checkbox" data-in="pAides" ${v.aidesWindows ? 'checked' : ''} style="width:22px;height:22px;flex:none;margin-top:2px"><span>Aides de Windows pour lire et voir (Narrateur, Loupe, sous-titres)</span></label><p class="muet" style="margin:0">Cochée, la session de ${esc(prenom() || 'votre enfant')} peut ouvrir le Narrateur (Windows + Ctrl + Entrée), la Loupe (Windows + « + ») et les Sous-titres en direct (Windows + Ctrl + L, sur Windows 11). Non cochée, Flocon ne les autorise pas aux niveaux 1 à 3 (Windows peut quand même lancer certaines aides par ses raccourcis : à vérifier sur votre ordinateur). Au niveau 4, elles sont toujours permises. Attention : le Narrateur propose des liens d’aide qui peuvent ouvrir Internet.</p></div>
       <div class="panneau"><h3>Programmes interdits</h3><p class="muet" style="margin:0">Les navigateurs et l’invite de commandes le sont déjà. Ajoutez ici, un par ligne, le nom des programmes à bloquer sur sa session (par exemple les logiciels professionnels de la famille). Pour trouver un nom : clic droit sur le raccourci, Propriétés, la cible se termine par « nom.exe ».</p><textarea class="champ" data-in="pInterdits" rows="3" placeholder="exemple.exe">${esc(v.interdits || '')}</textarea></div>
       ${typeof revPanneauParent === 'function' ? revPanneauParent() : ''}
       <div class="panneau"><h3>Atelier de première connexion</h3><div class="rang entre"><span class="muet">Pour que ${esc(prenom() || 'votre enfant')} choisisse elle-même ou lui-même son compagnon, son monde et son portrait. Ses créations et sa tirelire ne bougent pas.</span><button class="btn doux petit" data-a="pRefaireAtelier">Refaire l’atelier</button></div></div>
@@ -709,6 +723,19 @@ function vueVoile() {
       <div class="rang entre"><span class="muet">Les changements sont appliqués dans la minute.</span><button class="btn" data-a="pEnregistrer">Enregistrer</button></div></div></div>`;
   }
   return '';
+}
+
+// Temps par jour (espace parent) : par défaut, sur une nouvelle installation, 1 h en semaine, 1 h 30 le mercredi
+// et le week-end (installer.ps1) ; une installation plus ancienne n'en a pas. Le gardien fait foi (tirelire.js, resteJour).
+const TEMPS_JOUR_MODELE = { semaine: 60, mercredi: 90, weekend: 90 };
+const dureeTexte = (m) => (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''));
+function panneauTempsJour(v) {
+  const t = v.tempsJour;
+  if (!t) return `<div class="panneau"><h3>Temps par jour</h3><div class="rang entre"><span class="muet">Aucune limite par jour : seulement les jetons de la semaine.</span><button class="btn doux petit" data-a="pTempsJourOn">Fixer un temps par jour</button></div></div>`;
+  const choix = (j) => `<select class="champ" style="width:160px" data-in="pTempsJour" data-j="${j}"><option value="" ${t[j] === null ? 'selected' : ''}>Sans limite</option>${Array.from({ length: 17 }, (_, i) => i * 15).map((m) => `<option value="${m}" ${t[j] === m ? 'selected' : ''}>${m ? dureeTexte(m) : 'Pas d’ordinateur'}</option>`).join('')}</select>`;
+  return `<div class="panneau temps-jour"><h3>Temps par jour</h3><p class="muet" style="margin:0">Le plus qu’elle ou il peut prendre de jetons dans une journée. Le temps « à deux » ne compte pas.</p>
+    ${JOURS_PARENT.map(([j, nom]) => `<label class="rang entre" style="gap:6px 10px"><b>${nom}</b>${choix(j)}</label>`).join('')}
+    <div class="rang fin"><button class="btn doux petit" data-a="pTempsJourOff">Retirer le temps par jour</button></div></div>`;
 }
 
 // Plages horaires (espace parent) : par défaut aucune ; « Activer » propose un modèle à ajuster.
@@ -778,6 +805,8 @@ function apresRendu() {
   if (typeof clavApresRendu === 'function') clavApresRendu();
   if (typeof visitesApresRendu === 'function') visitesApresRendu();
   if (typeof apresRenduBureau === 'function') apresRenduBureau();
+  // Lettre surprise (courrier.js) : la notification à l'ouverture du bureau, la vidéo et les animations de la fenêtre.
+  if (typeof courrierApresRendu === 'function') { courrierApresRendu(); verifierSurprise(); }
 }
 function sauverToile(id) {
   const c = document.getElementById(id); if (!c) return;
@@ -840,7 +869,7 @@ async function lancer(t, sansPas) {
   if (t.type === 'logiciel' && !sansPas && D.catalogue.PREMIERS_PAS[t.ref] && !((S.profil.vus || {})[t.ref])) { S.voile = { type: 'premiersPas', t }; render(); return; }
   if (t.type === 'site') {
     noterBadge(t);
-    if (D.catalogue.SITES[t.ref].appli) { const r = await F.appliSite(t.ref); if (r && r.ok) { S.ouverture = { nom: t.nom, depuis: Date.now() }; render(); clearTimeout(S.minuteOuverture); S.minuteOuverture = setTimeout(finOuverture, 90000); return; } }
+    if (D.catalogue.SITES[t.ref].appli) { const r = await F.appliSite(t.ref); if (r && r.ok) { S.ouverture = { nom: t.nom, ref: t.ref, depuis: Date.now() }; render(); clearTimeout(S.minuteOuverture); S.minuteOuverture = setTimeout(finOuverture, 90000); return; } }
     return ouvrirSite(D.catalogue.SITES[t.ref].url, D.catalogue.SITES[t.ref].nom);
   }
   if (t.type === 'interne') return ouvrirVue(t.ref);
@@ -850,7 +879,7 @@ async function lancer(t, sansPas) {
     noterBadge(t);
     dire('C’est parti pour ' + t.nom + ' ! Il s’ouvre dans sa propre fenêtre.');
     // Certains logiciels (Scratch, Minecraft) mettent longtemps à apparaître : on le dit, au lieu de laisser croire que rien ne se passe.
-    S.ouverture = { nom: t.nom, depuis: Date.now() }; render();
+    S.ouverture = { nom: t.nom, ref: t.ref, depuis: Date.now() }; render();
     clearTimeout(S.minuteOuverture); S.minuteOuverture = setTimeout(finOuverture, 90000);
   }
   else dire((r && r.nom ? r.nom : t.nom) + ' n’est pas encore installé sur cet ordinateur. Demande à un adulte.');
@@ -869,8 +898,13 @@ function boutonPlus(cle, libre) {
 function finOuverture() { if (!S.ouverture) return; S.ouverture = null; clearTimeout(S.minuteOuverture); render(); }
 function vueOuverture() {
   if (!S.ouverture) return '';
-  return `<div class="voile"><div class="carte verre" style="width:min(460px,92vw);align-items:center;text-align:center"><div class="tourne"></div><h2>${esc(S.ouverture.nom)} s’ouvre…</h2>
-    <p class="muet" style="margin:0">Il apparaît dans sa propre fenêtre, par-dessus Flocon. Certains logiciels mettent jusqu’à une minute, surtout la première fois : patiente, ne clique pas plusieurs fois.</p>
+  const o = S.ouverture;
+  // La fenêtre est guettée par Flocon (main.js) : ce message part tout seul quand elle apparaît.
+  const texte = o.lent
+    ? `<p style="margin:0">Il met plus longtemps que d’habitude.</p><p class="muet" style="margin:0">Regarde dans la barre en bas de l’écran : s’il y est, clique dessus. Sinon, demande à un adulte.</p>`
+    : `<p style="margin:0">Ça peut prendre un moment, surtout la première fois. Ne clique pas plusieurs fois : ce message partira tout seul quand il sera là.</p>`;
+  return `<div class="voile"><div class="carte verre" style="width:min(460px,92vw);align-items:center;text-align:center"><div class="compagnon" style="width:96px;height:96px"><img src="${imgCompa('attend')}" alt=""></div>${o.lent ? '' : '<div class="tourne"></div>'}<h2>${esc(o.nom)} s’ouvre…</h2>
+    ${texte}
     <p class="muet" style="margin:0">Pour revenir ensuite à Flocon : clique sur son icône dans la barre en bas de l’écran.</p>
     <button class="btn doux" data-a="finOuverture">D’accord</button></div></div>`;
 }
@@ -918,13 +952,33 @@ async function commencer() {
   if (!vers[1] && a.intention && typeof INTENTION_VERS_CAT !== 'undefined' && INTENTION_VERS_CAT[a.intention]) ouvrirMenu(INTENTION_VERS_CAT[a.intention]);
   dire(a.libre.trim() ? 'Aujourd’hui, tu viens pour : ' + a.libre.trim() + '. Bonne séance !' : 'Bienvenue ! Bonne séance, ' + prenom() + '.');
   $('#mascotte').innerHTML = vueMascotte();
+  regardAuBureau();
 }
+
+// Transparence (lib/regard.js) : un adulte a ouvert l'Espace parent depuis sa dernière phrase ? Une petite phrase
+// neutre sur son bureau (colonne de droite), une fois par jour au plus, sans dire ce qui a été regardé.
+async function regardAuBureau() {
+  const avant = S.regardPhrase;
+  S.regardPhrase = null; // celle d'une séance précédente ne reste pas
+  if (window.REGARD && S.profil) {
+    try { if (typeof montrerCharger === 'function') await montrerCharger(); } catch (e) { /* signature inconnue : « Un adulte » */ }
+    const qui = typeof motMontrer === 'function' ? motMontrer() : '';
+    const t = REGARD.phrase(S.profil.regardParent, new Date(), qui);
+    if (t) {
+      S.regardPhrase = t;
+      S.profil.regardParent = REGARD.marquerDit(S.profil.regardParent, new Date());
+      await sauverProfil();
+    }
+  }
+  if ((avant || S.regardPhrase) && S.ecran === 'bureau' && typeof majDroite === 'function') majDroite(true);
+}
+function regardHtml() { return S.regardPhrase ? `<p class="regard-parent verre" role="status">${esc(S.regardPhrase)}</p>` : ''; }
 
 async function allerFin(temps) {
   // Ce qui attendait d'être enregistré (pense-bêtes, textes) part tout de suite.
   try { await sauverToutDeSuite(); } catch (e) { /* on part quand même */ }
   fermerSite();
-  S.fin = { choix: [], texte: '', temps: !!temps };
+  S.fin = { choix: [], texte: '', temps: !!temps }; S.regardPhrase = null;
   S.ecran = 'fin'; S.vue = null; fenReinit();
   await F.mode(true);
   render();
@@ -981,7 +1035,7 @@ const A = {
   },
   // accueil
   jetonsMoins: () => { S.accueil.jetons = Math.max(1, S.accueil.jetons - 1); render(); },
-  jetonsPlus: () => { S.accueil.jetons = Math.min(Math.min(S.config.maxParSeance, jetonsRestants()), S.accueil.jetons + 1); render(); },
+  jetonsPlus: () => { S.accueil.jetons = Math.min(Math.min(S.config.maxParSeance, jetonsAujourdhui()), S.accueil.jetons + 1); render(); },
   aDeux: () => demanderPin('À deux : code de l’adulte', (pin) => { S.accueil.aDeuxPin = pin; S.accueil.etape = 'intention'; render(); }),
   versIntention: () => { if (S.config.plage && !S.config.plage.ouverte) { render(); return; } S.accueil.aDeuxPin = null; S.accueil.etape = 'intention'; render(); },
   versTirelire: () => { S.accueil.etape = 'tirelire'; render(); },
@@ -1014,24 +1068,8 @@ const A = {
   conseilSuivant: () => { S.bulle = null; if (S.conseilDemande) S.conseil++; S.conseilDemande = true; $('#mascotte').innerHTML = vueMascotte(); },
   jaiFini: () => allerFin(false),
   // exposés
-  creerExpose: async () => {
-    const sujet = (S.vue.sujet || '').trim(); if (!sujet) return toast('Écris d’abord ton sujet.');
-    const f = sujet.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + Date.now().toString(36) + '.json';
-    const doc = { sujet, pourQuand: (S.vue.quand || '').trim(), cree: new Date().toISOString(), etapes: [] };
-    await F.ecrireDoc('exposes', f, doc);
-    S.docs.exposes = await F.listerDocs('exposes');
-    S.vue = { ref: 'exposes', fichier: f, etape: 0 }; render();
-  },
-  ouvrirExpose: (d) => { S.vue = { ref: 'exposes', fichier: d.f, etape: 0 }; const x = S.docs.exposes.find((e) => e.fichier === d.f); if (x && x.etapes) { const k = x.etapes.findIndex((e) => !e || !e.fait); S.vue.etape = k < 0 ? 5 : k; } render(); },
-  etapeExpose: (d) => { S.vue.etape = Number(d.i); render(); },
-  etapeFaite: async () => {
-    const x = S.docs.exposes.find((e) => e.fichier === S.vue.fichier); const i = S.vue.etape;
-    x.etapes[i] = Object.assign({}, x.etapes[i], { fait: !(x.etapes[i] && x.etapes[i].fait) });
-    const { fichier, ...contenu } = x; await F.ecrireDoc('exposes', fichier, contenu);
-    if (x.etapes[i].fait) { dire('Une étape de faite pour ton exposé.'); if (i < 5) S.vue.etape = i + 1; }
-    render();
-  },
-  outilExpose: (d) => { if (d.type === 'site') lancer({ type: 'site', ref: d.ref }); else if (d.type === 'interne') ouvrirVue(d.ref); else lancer({ type: 'logiciel', ref: d.ref, nom: d.nom || ({ writer: 'Writer', impress: 'Impress', krita: 'Krita', audacity: 'Audacity', stopmotion: 'Stop Motion Studio' })[d.ref] || d.ref }); },
+  // creerExpose, ouvrirExpose, etapeExpose, etapeFaite, documentWord : dans exposes.js.
+  outilExpose: (d) => { if (!outilOuvert(d.type, d.ref)) { dire('Ça, ce sera au niveau ' + niveauOutil(d.type, d.ref) + ' de ton permis.'); return; } if (d.type === 'site') lancer({ type: 'site', ref: d.ref }); else if (d.type === 'interne') ouvrirVue(d.ref); else lancer({ type: 'logiciel', ref: d.ref, nom: d.nom || ({ writer: 'Writer', impress: 'Impress', krita: 'Krita', audacity: 'Audacity', stopmotion: 'Stop Motion Studio' })[d.ref] || d.ref }); },
   dossierExposes: () => F.ouvrirDossier('exposes'),
   // carnets
   ajouterQuestion: async () => { const q = (S.vue.q || '').trim(); if (!q) return; S.docs.pourquoi.questions.unshift({ q, r: '', date: new Date().toISOString() }); S.vue.q = ''; await ecrireCarnet('pourquoi', 'grand-pourquoi.json'); render(); },
@@ -1099,7 +1137,7 @@ const A = {
       S.profil.quiz[x.id] = { meilleur: Math.max(p.meilleur || 0, bons), le: new Date().toISOString() };
       const L = D.catalogue.ECRANS;
       if (bons === x.questions.length) dire(`Sans faute : les ${x.questions.length} réponses sont justes.`);
-      if (S.vue.ref === 'ecrans' && L.every((y) => scoreDe(y.id) === y.questions.length) && !S.profil.badgeEcrans) { S.profil.badgeEcrans = new Date().toISOString(); toast('Nouveau badge : « Écrans malins » ★★★', 6000); }
+      if (S.vue.ref === 'ecrans' && L.every((y) => scoreDe(y.id) === y.questions.length) && !S.profil.badgeEcrans) { S.profil.badgeEcrans = new Date().toISOString(); toast('Les six leçons sont faites : tu peux les relire quand tu veux.', 6000); }
       sauverProfil();
     }
     render();
@@ -1113,8 +1151,10 @@ const A = {
     S.vue = { ref: 'cahier', fichier }; render(); const z = document.querySelector('[data-in="texteCorps"]'); if (z) z.focus();
   },
   ouvrirTexte: (d) => { S.vue = { ref: 'cahier', fichier: d.f }; render(); },
+  // « En faire un livre » (Mon cahier) : le projet guidé « Mon livre », dans la même fenêtre ; le texte est enregistré avant.
+  ouvrirLivre: async () => { await sauverToutDeSuite(); S.vue = { ref: 'projet', id: 'livre' }; render(); },
   texteImprimer: async () => { await sauverTexteMaintenant(); const r = await F.documentTexte(S.vue.fichier, 'imprimer'); toast(r && r.ok ? 'Ton texte part à l’imprimante.' : 'L’impression n’a pas marché.', 5000); },
-  texteWriter: async () => { await sauverTexteMaintenant(); const r = await F.documentTexte(S.vue.fichier, 'ouvrir'); toast(!(r && r.ok) ? 'Le document n’a pas pu être créé.' : r.garde ? 'Ton document a été retouché dans Writer : je l’ouvre tel quel.' : 'Ton texte s’ouvre dans Writer, pour la mise en page.', 6000); },
+  texteWriter: async () => { if (!outilOuvert('logiciel', 'writer')) return; await sauverTexteMaintenant(); const r = await F.documentTexte(S.vue.fichier, 'ouvrir'); toast(!(r && r.ok) ? 'Le document n’a pas pu être créé.' : r.garde ? 'Ton document a été retouché dans Writer : je l’ouvre tel quel.' : 'Ton texte s’ouvre dans Writer, pour la mise en page.', 6000); },
   mettreCodeJournal: () => choisirCodeJournal(),
   enleverCodeJournal: async () => { delete S.profil.codeJournal; await sauverProfil(); render(); toast('Ton journal n’a plus de code secret.'); },
   // Code oublié : un adulte l'efface avec son code, sans lire le journal.
@@ -1123,12 +1163,19 @@ const A = {
   pinAnnuler: () => { S.voile = null; render(); },
   fermerVoile: () => { S.voile = null; render(); },
   espaceParent: () => demanderPin('Espace parent', async (pin) => {
+    // Transparence : à sa prochaine séance, elle verra qu'un adulte est passé ici (lib/regard.js). Rien d'autre n'est noté.
+    if (window.REGARD) {
+      try { if (typeof montrerCharger === 'function') await montrerCharger(); } catch (e) { /* rien */ }
+      const montrees = typeof MO !== 'undefined' && MO.d && window.MONTRER ? MONTRER.pourParent(MO.d).length : 0;
+      S.profil.regardParent = REGARD.noter(S.profil.regardParent, new Date(), montrees > 0);
+      sauverProfil();
+    }
     const steam = await F.jeuxSteam();
     // Le panneau ne montre que les sites ajoutés : ceux de Flocon sont toujours permis.
     const cat = new Set(Object.values(D.catalogue.SITES).flatMap((s) => s.domaines));
     const sitesActuels = (S.config.sites || []).map((d) => String(d).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '')).filter((d) => d && !cat.has(d));
-    S.voile = { type: 'parent', pin, steam: Array.isArray(steam) ? steam : [], jeux: (S.config.jeux || []).slice(), jetonsSemaine: S.config.jetonsSemaine, maxParSeance: S.config.maxParSeance, niveau: niveau(), ajouter: 0, sites: sitesActuels.join('\n'), interdits: (S.config.interdits || []).join('\n'), nouveauPin: '', plages: S.config.plages ? JSON.parse(JSON.stringify(S.config.plages)) : null };
-    { const v = S.voile; const sitesL = String(v.sites).split(/\s+/).map((x) => x.trim()).filter(Boolean); v.depart = { niveau: Number(v.niveau), jetonsSemaine: Number(v.jetonsSemaine), maxParSeance: Number(v.maxParSeance), jeux: v.jeux.slice(), sites: sitesL, interdits: (S.config.interdits || []).slice(), plages: v.plages ? JSON.parse(JSON.stringify(v.plages)) : null }; }
+    S.voile = { type: 'parent', pin, steam: Array.isArray(steam) ? steam : [], jeux: (S.config.jeux || []).slice(), jetonsSemaine: S.config.jetonsSemaine, maxParSeance: S.config.maxParSeance, niveau: niveau(), ajouter: 0, sites: sitesActuels.join('\n'), interdits: (S.config.interdits || []).join('\n'), nouveauPin: '', plages: S.config.plages ? JSON.parse(JSON.stringify(S.config.plages)) : null, tempsJour: S.config.tempsJour ? Object.assign({}, S.config.tempsJour) : null, aidesWindows: S.config.aidesWindows === true };
+    { const v = S.voile; const sitesL = String(v.sites).split(/\s+/).map((x) => x.trim()).filter(Boolean); v.depart = { niveau: Number(v.niveau), jetonsSemaine: Number(v.jetonsSemaine), maxParSeance: Number(v.maxParSeance), jeux: v.jeux.slice(), sites: sitesL, interdits: (S.config.interdits || []).slice(), plages: v.plages ? JSON.parse(JSON.stringify(v.plages)) : null, tempsJour: v.tempsJour ? Object.assign({}, v.tempsJour) : null, aidesWindows: v.aidesWindows }; }
     F.adresseParent().then((r) => { if (S.voile && S.voile.type === 'parent') { S.voile.adresses = r.adresses; render(); } }).catch(() => {});
     render();
   }),
@@ -1143,6 +1190,8 @@ const A = {
   pPlagesOff: () => { S.voile.plages = null; render(); },
   pPlageLibre: (d) => { const p = S.voile.plages; p[d.j] = p[d.j] ? null : Object.assign({}, PLAGES_MODELE[d.j]); render(); },
   pVacances: () => { S.voile.plages.vacances = !S.voile.plages.vacances; render(); },
+  pTempsJourOn: () => { S.voile.tempsJour = Object.assign({}, TEMPS_JOUR_MODELE); render(); },
+  pTempsJourOff: () => { S.voile.tempsJour = null; render(); },
   humeur: (d) => { S.accueil.humeur = S.accueil.humeur === d.h ? null : d.h; render(); },
   fermerFlocon: () => F.fermer(),
   mission: async (d) => { S.profil.missions = Object.assign({}, S.profil.missions, { [d.k]: !(S.profil.missions || {})[d.k] }); await sauverProfil(); render(); },
@@ -1156,25 +1205,26 @@ const A = {
   evType: (d) => { S.vue.type = d.t; render(); },
   ajouterEv: async () => { const t = (S.vue.titre || '').trim(); if (!t || !S.vue.date) return toast('Écris ce qui se passe et choisis la date.'); S.docs.agenda.evenements.push({ id: 'e' + Date.now().toString(36), date: S.vue.date, titre: t, type: S.vue.type || 'Autre' }); S.vue.titre = ''; await ecrireCarnet('agenda', 'agenda.json'); render(); },
   supprimerEv: async (d) => { S.docs.agenda.evenements = S.docs.agenda.evenements.filter((e) => e.id !== d.id); await ecrireCarnet('agenda', 'agenda.json'); render(); },
-  documentWord: async () => { const r2 = await F.documentExpose(S.vue.fichier); toast(!(r2 && r2.ok) ? 'Le document n’a pas pu être créé.' : r2.garde ? 'Ton document a été retouché dans Writer : je l’ouvre tel quel, sans l’écraser.' : 'Ton document s’ouvre dans Writer, avec tes dernières notes. Il est rangé dans « Mes exposés ».', 6000); },
   imprimerOeuvre: async (d) => { const o = S.docs.creations[Number(d.i)]; const r2 = await F.imprimer(o.chemin); toast(r2 && r2.ok ? 'La fenêtre d’impression s’ouvre.' : 'Impossible d’imprimer ce fichier.'); },
   pJeu: (d) => { const j = S.voile.jeux; const k = j.findIndex((x) => x.id === d.id); if (k >= 0) j.splice(k, 1); else j.push({ id: d.id, nom: d.nom }); render(); },
   pEnregistrer: async () => {
     const v = S.voile;
     const ch = { niveau: Number(v.niveau), jetonsSemaine: Number(v.jetonsSemaine), maxParSeance: Number(v.maxParSeance), jeux: v.jeux, sites: String(v.sites).split(/\s+/).map((x) => x.trim()).filter(Boolean), interdits: String(v.interdits || '').split(/\r?\n/).map((x) => x.trim().replace(/^.*[\\/]/, '')).filter((x) => /\.exe$/i.test(x)) };
     ch.plages = v.plages || null;
+    if ('tempsJour' in v) ch.tempsJour = v.tempsJour || null;
+    if ('aidesWindows' in v) ch.aidesWindows = v.aidesWindows === true;
     if (v.plages && ['semaine', 'mercredi', 'weekend'].some((j) => v.plages[j] && !(v.plages[j].de < v.plages[j].a))) { toast('Plages horaires : l’heure de fin doit être après l’heure de début.', 6000); return; }
     if (Number(v.ajouter) > 0) ch.ajouterJetons = Number(v.ajouter);
     if (v.nouveauPin && String(v.nouveauPin).length >= 4) ch.nouveauPin = String(v.nouveauPin);
     // N'envoyer que ce qui a changé : si le panneau a été rouvert avant que le gardien ait appliqué
     // un premier enregistrement, des valeurs encore anciennes ne doivent pas l'annuler.
     const depart = v.depart || {};
-    ['niveau', 'jetonsSemaine', 'maxParSeance', 'jeux', 'sites', 'interdits', 'plages'].forEach((k) => { if (k in depart && JSON.stringify(depart[k]) === JSON.stringify(ch[k])) delete ch[k]; });
+    ['niveau', 'jetonsSemaine', 'maxParSeance', 'jeux', 'sites', 'interdits', 'plages', 'tempsJour', 'aidesWindows'].forEach((k) => { if (k in depart && JSON.stringify(depart[k]) === JSON.stringify(ch[k])) delete ch[k]; });
     await F.parent({ pin: v.pin, changements: ch });
     // En attendant le gardien, l'interface montre déjà les nouvelles valeurs. Sauf le niveau : c'est sonder() qui le
     // voit changer quand le gardien l'a appliqué, et applique alors les règles du permis (changementNiveau) une seule
     // fois, sans aller-retour entre l'ancien et le nouveau niveau.
-    ['jetonsSemaine', 'maxParSeance', 'jeux', 'interdits', 'plages'].forEach((k) => { if (k in ch) S.config[k] = ch[k]; });
+    ['jetonsSemaine', 'maxParSeance', 'jeux', 'interdits', 'plages', 'tempsJour', 'aidesWindows'].forEach((k) => { if (k in ch) S.config[k] = ch[k]; });
     if ('sites' in ch) S.config.sites = Array.from(new Set((S.config.sites || []).filter((d) => D.catalogue && Object.values(D.catalogue.SITES).some((x) => x.domaines.includes(d))).concat(ch.sites)));
     S.voile = null; render(); toast('C’est noté : les réglages s’appliquent dans la minute.', 6000);
   }
@@ -1186,17 +1236,17 @@ const SAISIES = {
   nomCompa: (v) => { S.profil.compagnon.nom = v; majBouton(!!v.trim()); },
   nomCompaStyle: (v) => { S.profil.compagnon.nom = v; sauverPlusTard(sauverProfil, 'profil'); },
   libre: (v) => { S.accueil.libre = v; majBouton(!!(S.accueil.intention || v.trim())); },
-  nouveauSujet: (v) => { S.vue.sujet = v; }, nouveauQuand: (v) => { S.vue.quand = v; },
   nouveauTexte: (v) => { S.vue.titre = v; },
   texteTitre: (v) => { const x = S.docs.textes.find((e) => e.fichier === S.vue.fichier); x.titre = v; sauverTexte(); },
   texteCorps: (v) => { const x = S.docs.textes.find((e) => e.fichier === S.vue.fichier); x.texte = v; sauverTexte(); const n = String(v).trim().split(/\s+/).filter(Boolean).length; const et = document.querySelector('.cahier .entete .etiquette'); if (et) et.textContent = n + ' mot' + (n > 1 ? 's' : ''); },
-  noteExpose: (v) => { const x = S.docs.exposes.find((e) => e.fichier === S.vue.fichier); const i = S.vue.etape; x.etapes[i] = Object.assign({}, x.etapes[i], { notes: v }); sauverPlusTard(() => { const { fichier, ...c } = x; return F.ecrireDoc('exposes', fichier, c); }, 'exposes:' + x.fichier); },
   nouvelleQuestion: (v) => { S.vue.q = v; },
   reponse: (v, el) => { S.docs.pourquoi.questions[Number(el.dataset.i)].r = v; sauverPlusTard(() => ecrireCarnet('pourquoi', 'grand-pourquoi.json'), 'pourquoi'); },
   livreTitre: (v) => { S.vue.n = Object.assign({}, S.vue.n, { titre: v }); }, livreAuteur: (v) => { S.vue.n = Object.assign({}, S.vue.n, { auteur: v }); }, livreAvis: (v) => { S.vue.n = Object.assign({}, S.vue.n, { avis: v }); },
   pageJournal: (v) => { S.vue.texte = v; },
   fierteTexte: (v) => { S.fin.texte = v; },
   pPlage: (v, el) => { const p = S.voile.plages; if (p && p[el.dataset.j]) p[el.dataset.j][el.dataset.k] = v; },
+  pTempsJour: (v, el) => { const t = S.voile.tempsJour; if (t) t[el.dataset.j] = v === '' ? null : Number(v); },
+  pAides: (v, el) => { S.voile.aidesWindows = !!el.checked; },
   pJetons: (v) => { S.voile.jetonsSemaine = v; }, pMax: (v) => { S.voile.maxParSeance = v; }, pAjout: (v) => { S.voile.ajouter = v; }, pSites: (v) => { S.voile.sites = v; }, pInterdits: (v) => { S.voile.interdits = v; }, evDate: (v) => { S.vue.date = v; }, evTitre: (v) => { S.vue.titre = v; }, pNouveauPin: (v) => { S.voile.nouveauPin = v.replace(/\D/g, ''); }
 };
 function majBouton(ok) { const b = document.querySelector('[data-a="atelierSuiv"],[data-a="commencer"]'); if (b) b.disabled = !ok; }
@@ -1246,6 +1296,8 @@ async function demarrer() {
   F.surFenetreQuittee(() => { if (S.ouverture && Date.now() - S.ouverture.depuis > 800) finOuverture(); });
   F.surSiteRefuse(() => toast('Cette page n’est pas dans la liste autorisée : elle ne s’ouvre pas.', 5000));
   if (F.surAppliFermee) F.surAppliFermee((r) => { dire(`${r.nom} n’est pas prévu sur ton ordinateur, alors je l’ai fermé. Si tu en as besoin, demande à un adulte.`); $('#mascotte').innerHTML = vueMascotte(); });
+  if (F.surLogicielOuvert) F.surLogicielOuvert((r) => { if (S.ouverture && (!S.ouverture.ref || !r || !r.ref || r.ref === S.ouverture.ref)) finOuverture(); });
+  if (F.surLogicielLent) F.surLogicielLent(() => { if (!S.ouverture || S.ouverture.lent) return; S.ouverture.lent = true; clearTimeout(S.minuteOuverture); S.minuteOuverture = setTimeout(finOuverture, 120000); render(); });
   F.surLogicielEchec((r) => { finOuverture(); dire(`${r.nom} n’a pas réussi à s’ouvrir. Ce n’est pas ta faute : demande à un adulte de regarder (il trouvera des indices dans le journal de Flocon).`); });
   F.surTelechargement((r) => toast(r.ok ? `C’est enregistré : « ${r.nom} » est rangé dans Mes créations.` : `« ${r.nom} » ne peut pas être enregistré ici : seules tes créations (images, sons, musiques, projets) le peuvent.`, 7000));
   const reprise = seanceAReprendre();
@@ -1256,6 +1308,7 @@ async function demarrer() {
     S.ecran = 'bureau'; S.rubrique = ordreRubriques()[0].id;
     await F.mode(false);
     dire('On reprend ta séance là où tu l’avais laissée.');
+    regardAuBureau();
   }
   render();
   setInterval(sonder, 15000);

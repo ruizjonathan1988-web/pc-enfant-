@@ -1,0 +1,108 @@
+'use strict';
+// « Lettre surprise » : un courrier qu'un parent dépose pour son enfant (une lettre, une pièce jointe vidéo qui
+// « se débloque » quand la lettre part à l'imprimante). Rien de propre à une fête ici : tout le contenu vient du
+// dossier déposé par le parent, en lecture seule pour l'enfant :
+//   C:\ProgramData\Flocon\surprise\<prénom de l'enfant>\  (ou \tous\ pour tous les enfants)
+//     surprise.json  et, facultatif, video.mp4
+// Ce module est pur (pas d'Electron) : il est testé dans tests/surprise.test.js.
+
+const path = require('path');
+const fs = require('fs');
+
+const TEXTES = ['expediteur', 'destinataires', 'objet', 'pieceJointe', 'buee', 'messageFin', 'messageEchec', 'ps'];
+const DEFAUTS = {
+  titreNotification: 'Nouveau courrier !',
+  pieceJointe: 'Pièce jointe',
+  messageFin: 'Envoyé ! Va voir l’imprimante.',
+  messageEchec: 'L’imprimante dort : demande à un grand de l’allumer.',
+  boutonImprimer: 'Imprimer'
+};
+
+const jourValide = (j) => typeof j === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j);
+// Date du jour, heure locale du PC, au format AAAA-MM-JJ.
+function jourLocal(d) {
+  const x = d || new Date();
+  return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+}
+const texte = (v, max) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, max) : '');
+
+// Lit et nettoie surprise.json. Renvoie null si le fichier est inutilisable (dates absentes, pas de lettre).
+function normaliser(brut) {
+  if (!brut || typeof brut !== 'object') return null;
+  if (!jourValide(brut.debut) || !jourValide(brut.fin) || brut.fin < brut.debut) return null;
+  const lettre = (Array.isArray(brut.lettre) ? brut.lettre : [brut.lettre]).map((p) => texte(p, 2000)).filter(Boolean).slice(0, 40);
+  if (!lettre.length) return null;
+  const s = {
+    id: texte(brut.id, 80) || ('surprise-' + brut.debut),
+    debut: brut.debut,
+    fin: brut.fin,
+    titreNotification: texte(brut.titreNotification, 60) || DEFAUTS.titreNotification,
+    boutonImprimer: texte(brut.boutonImprimer, 40) || DEFAUTS.boutonImprimer,
+    lettre,
+    signature: (Array.isArray(brut.signature) ? brut.signature : [brut.signature]).map((p) => texte(p, 200)).filter(Boolean).slice(0, 6),
+    panneaux: (Array.isArray(brut.panneaux) ? brut.panneaux : []).map((p) => texte(p, 60)).filter(Boolean).slice(0, 4),
+    // Secondes entre l'arrivée sur le bureau et la notification (pour laisser le temps de s'installer) : 0 à 600.
+    attente: Number.isFinite(Number(brut.attente)) && brut.attente !== null && brut.attente !== '' ? Math.max(0, Math.min(600, Math.round(Number(brut.attente)))) : 1
+  };
+  TEXTES.forEach((k) => { s[k] = texte(brut[k], k === 'buee' ? 400 : 300) || DEFAUTS[k] || ''; });
+  return s;
+}
+
+// La surprise est-elle à montrer aujourd'hui ? (bornes comprises)
+function active(s, d) { if (!s) return false; const j = jourLocal(d); return j >= s.debut && j <= s.fin; }
+
+// Le dossier à lire : celui de l'enfant (par son prénom, puis son compte), sinon « tous ».
+function dossierPour(base, prenom, compte) {
+  const noms = [prenom, compte, 'tous'].filter((n) => typeof n === 'string' && n.trim() && !/[\\/:*?"<>|]|\.\./.test(n));
+  for (const n of noms) {
+    const d = path.join(base, n.trim());
+    if (fs.existsSync(path.join(d, 'surprise.json'))) return d;
+  }
+  return null;
+}
+
+// Tout ce que l'interface reçoit : la surprise nettoyée, et le chemin de la vidéo s'il y en a une.
+function charger(base, prenom, compte, lireJson) {
+  const d = dossierPour(base, prenom, compte); if (!d) return null;
+  const s = normaliser(lireJson(path.join(d, 'surprise.json'), null)); if (!s) return null;
+  const v = path.join(d, 'video.mp4');
+  s.video = fs.existsSync(v) ? v : null;
+  return s;
+}
+
+const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// Un paragraphe peut avoir des retours à la ligne : ils sont gardés.
+const para = (p, cls) => `<p${cls ? ` class="${cls}"` : ''}>${esc(p).replace(/\n/g, '<br>')}</p>`;
+
+// Le corps de la lettre, identique à l'écran et sur papier.
+function corpsLettre(s) {
+  return s.lettre.map((p) => para(p)).join('')
+    + (s.signature.length ? `<p class="signature">${s.signature.map(esc).join('<br>')}</p>` : '')
+    + (s.ps ? para(s.ps, 'ps') : '');
+}
+function enTete(s) {
+  return `<div class="entete-lettre"><b>De :</b> ${esc(s.expediteur)}${s.destinataires ? ` &nbsp;·&nbsp; <b>À :</b> ${esc(s.destinataires)}` : ''}<br><b>Objet :</b> ${esc(s.objet)}</div>`;
+}
+
+// La page A4 imprimée : la lettre complète, sans la pièce jointe. policeUrl : la police cursive, de préférence en
+// data URL (une police en file:// n'est pas toujours posée au moment d'imprimer).
+function lettreA4(s, policeUrl) {
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(s.objet)}</title><style>
+@font-face{font-family:"Lettre Cursive";src:url("${esc(policeUrl)}") format("woff2");font-weight:100 400}
+@page{size:A4;margin:18mm 20mm}
+html,body{margin:0}
+body{font-family:"Lettre Cursive","Segoe Script",cursive;font-weight:300;color:#1F2A5A;font-size:14pt;line-height:2.05}
+.entete-lettre{font-family:"Segoe UI",Arial,sans-serif;font-size:10.5pt;color:#6A5F55;border-bottom:1px dashed #cfc3b6;padding-bottom:3mm;margin-bottom:7mm}
+.entete-lettre b{color:#3A2E25}
+p{margin:0 0 4mm}
+.signature{margin-top:7mm}
+.ps{font-size:12pt;color:#4A5584;margin-top:6mm}
+</style></head><body>${enTete(s)}${corpsLettre(s)}</body></html>`;
+}
+
+// Une « imprimante » qui ne sort pas de papier (fichier PDF, OneNote, fax…) : avec elle, l'impression « réussit »
+// sans feuille, et les personnages seraient libérés pour rien. On la traite comme une imprimante absente.
+const VIRTUELLES = /(print to pdf|imprimer au format pdf|microsoft xps|xps document|onenote|\bfax\b|pdf ?creator|pdf24|cutepdf|bullzip|send to|envoyer vers)/i;
+function imprimanteVirtuelle(nom) { return !nom || VIRTUELLES.test(String(nom)); }
+
+module.exports = { imprimanteVirtuelle, normaliser, active, jourLocal, dossierPour, charger, corpsLettre, enTete, lettreA4, DEFAUTS };

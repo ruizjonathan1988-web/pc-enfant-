@@ -22,24 +22,31 @@ const ECOLE = [
 const ECO = { prets: null };
 const faitE = (id) => !!((S.profil.ecole || {})[id]);
 const nbEcole = () => ECOLE.filter((x) => faitE(x.id)).length;
+// Ni étoiles ni total (principe de Flocon : pas de score) : chaque jeu dit seulement s'il est déjà fait ou à découvrir.
+const etatEcole = (id) => faitE(id) ? 'Déjà fait' : 'À découvrir';
+// La liste courte, pour « Mon permis » : le nom de chaque jeu et où elle en est.
+function ecoleListeCourte() {
+  return `<ul class="ecole-courte">${ECOLE.map((x) => `<li class="${faitE(x.id) ? 'fait' : ''}" data-id="${x.id}"><span class="e" aria-hidden="true">${esc(x.e)}</span>${esc(x.titre)} <span class="etat">${etatEcole(x.id)}</span></li>`).join('')}</ul>`;
+}
 
 function vueEcole() {
   const v = S.vue; const m = ECOLE.find((x) => x.id === v.id);
   if (!m) {
     const n = nbEcole();
-    return `<div class="section ecole">${entete('L’école de l’ordinateur', `<span class="etiquette">${n} sur ${ECOLE.length} ★</span>`)}
-      <div class="panneau affiche-ecole"><div class="grow"><h3>${n === ECOLE.length ? 'Tous tes premiers pas sont faits.' : 'Apprends à te servir de l’ordinateur, en jouant'}</h3><p class="muet" style="margin:4px 0 0">${n === ECOLE.length ? 'Montre ton permis à un adulte : tu es prête pour le niveau 2.' : 'Dix petits jeux de deux minutes. Chaque jeu réussi te donne une étoile sur ton permis.'}</p></div><div class="grande-e">${n === ECOLE.length ? '🎓' : '🖱️'}</div></div>
-      <div class="grille-ecole">${ECOLE.map((x, i) => `<button class="carte-ecole ${faitE(x.id) ? 'fait' : ''}" data-a="ecoleJeu" data-id="${x.id}"><span class="num">${faitE(x.id) ? '★' : i + 1}</span><span class="e">${esc(x.e)}</span><b>${esc(x.titre)}</b></button>`).join('')}</div></div>`;
+    return `<div class="section ecole">${entete('L’école de l’ordinateur')}
+      <div class="panneau affiche-ecole"><div class="grow"><h3>${n === ECOLE.length ? 'Tous tes premiers pas sont faits.' : 'Apprends à te servir de l’ordinateur, en jouant'}</h3><p class="muet" style="margin:4px 0 0">${n === ECOLE.length ? 'Montre ton permis à un adulte : tu es prête pour le niveau 2. Tu peux rejouer quand tu veux.' : 'Des petits jeux de deux minutes, dans l’ordre que tu veux. Tu peux rejouer ceux que tu as déjà faits.'}</p></div><div class="grande-e">🖱️</div></div>
+      <div class="grille-ecole">${ECOLE.map((x, i) => `<button class="carte-ecole ${faitE(x.id) ? 'fait' : ''}" data-a="ecoleJeu" data-id="${x.id}"><span class="num">${faitE(x.id) ? '✓' : i + 1}</span><span class="e">${esc(x.e)}</span><b>${esc(x.titre)}</b><span class="etat">${etatEcole(x.id)}</span></button>`).join('')}</div></div>`;
   }
   const i = ECOLE.indexOf(m); const suivant = ECOLE[i + 1];
   return `<div class="section ecole">${entete(m.e + ' ' + m.titre, `<span class="etiquette">${i + 1} sur ${ECOLE.length}</span>`)}
     <div class="consigne-ecole"><span class="givre">❄️</span><div><p class="texte-defi" style="font-size:var(--t-l)">${esc(m.intro)}</p><p class="muet" style="margin:6px 0 0">💡 ${esc(m.astuce)}</p></div></div>
     <div class="aire-ecole" id="ecole-aire" data-jeu="${m.id}">${aireHtml(m.id)}</div>
-    <div class="rang entre"><span class="muet" id="ecole-score"></span><span class="rang">${v.reussi ? `${suivant ? `<button class="btn" data-a="ecoleJeu" data-id="${suivant.id}">Jeu suivant : ${esc(suivant.titre)} →</button>` : '<button class="btn" data-a="ecoleListe">Voir mes étoiles 🎓</button>'}` : '<button class="btn doux" data-a="ecoleRejouer">Recommencer</button>'}</span></div></div>`;
+    <div class="rang entre"><span class="muet" id="ecole-score"></span><span class="rang">${v.reussi ? `${suivant ? `<button class="btn" data-a="ecoleJeu" data-id="${suivant.id}">Jeu suivant : ${esc(suivant.titre)} →</button>` : '<button class="btn" data-a="ecoleListe">Revenir à la liste des jeux</button>'}` : '<button class="btn doux" data-a="ecoleRejouer">Recommencer</button>'}</span></div></div>`;
 }
 function aireHtml(id) {
   const v = S.vue;
-  if (v.reussi) return `<div class="bravo-ecole">${pluieDeFlocons(30)}<span class="grande-e">⭐</span><h3>Réussi ! Une étoile de plus sur ton permis.</h3></div>`;
+  // Jeu fini : on dit ce qu'elle sait faire maintenant, sans étoile ni « Bravo » (la classe garde son ancien nom).
+  if (v.reussi) { const m = ECOLE.find((x) => x.id === id) || {}; return `<div class="bravo-ecole"><span class="grande-e">${esc(m.e || '✓')}</span><h3>C’est fait : ${esc(m.titre || '')}.</h3><p class="muet">Ce geste te servira partout sur l’ordinateur.</p></div>`; }
   if (id === 'clic') return '<button class="cible-flocon" id="eco-flocon" aria-label="Flocon">❄️</button>';
   if (id === 'double') return `<div class="cadeaux">${['🧸', '🚀', '🦄', '🎨', '📚'].map((x, k) => `<button class="cadeau" data-k="${k}" data-dans="${x}">🎁</button>`).join('')}</div><p class="muet centre" id="eco-aide"></p>`;
   if (id === 'glisser') {

@@ -19,8 +19,19 @@
     'interne:animation': ['film', 'vidéo', 'cinéma', 'stop motion', 'animation', 'dessin animé', 'tourner'],
     'interne:coloriages': ['colorier', 'coloriage', 'mandala', 'peindre', 'pixel', 'perles', 'feutres'],
     'interne:cubes': ['lego', 'brique', 'cube', 'construire', 'construction', '3d', 'trois d', 'imprimante'],
-    'interne:mains': ['bricolage', 'bricoler', 'ciseaux', 'défi', 'fabriquer', 'carton'],
-    'interne:quadrillage': ['quadrillage', 'modèle', 'recopier', 'carreaux', 'dessin'],
+    // Anciens noms gardés en mots-clés : « Mes mains » (Bricolage), « Au quadrillage », « Une idée ? », « Écrans malins »,
+    // « Du papier à l'écran » (Animer mes dessins), « Mes jeux vidéo » (Créer un jeu).
+    'interne:mains': ['bricolage', 'bricoler', 'ciseaux', 'défi', 'fabriquer', 'carton', 'mes mains', 'mains'],
+    'interne:quadrillage': ['quadrillage', 'au quadrillage', 'modèle', 'recopier', 'carreaux', 'dessin'],
+    // « Dessiner » regroupe Dessin (Tux Paint), Peinture (MyPaint) et Atelier de peinture (Krita), qui restent cherchables.
+    'interne:dessiner': ['dessiner', 'dessin', 'peindre', 'pinceau', 'crayon', 'gribouiller'],
+    'interne:idee': ['idée', 'une idée', 'quoi faire', 'ennui', 'ennuie', 'activité', 'inspiration'],
+    'interne:ecrans': ['écrans malins', 'écran', 'écrans', 'piège', 'pièges', 'sécurité', 'danger', 'arnaque', 'publicité'],
+    'projet:papier': ['du papier à l’écran', 'papier', 'animer', 'animer un dessin'],
+    'projet:livre': ['mon livre', 'livret', 'illustrer', 'brochure', 'en faire un livre'],
+    'site:arcade': ['mes jeux vidéo', 'jeu vidéo', 'jeux vidéo', 'makecode', 'arcade', 'coder', 'programmer'],
+    // « Apprendre pas à pas » : Blockly Games (son ancien nom), dans la section « Coder » de « Je crée ».
+    'site:blockly': ['blockly', 'blockly games', 'coder', 'code', 'programmer', 'programmation', 'blocs', 'labyrinthe'],
     'site:songmaker': ['musique', 'chanson', 'son', 'piano', 'note', 'notes', 'mélodie', 'composer'],
     'site:incredibox': ['beat', 'rythme', 'rap', 'chanter'],
     'interne:histoires': ['histoire', 'livre jeu', 'aventure', 'conte', 'choix'],
@@ -49,7 +60,7 @@
     'cat:jeux': ['jeu', 'jeux', 'jouer', 'jouet', 'game', 'games'],
     'logiciel:minecraft': ['minecraft', 'mine', 'blocs'],
     'logiciel:scratch': ['programmer', 'code', 'coder', 'inventer un jeu', 'chat'],
-    'logiciel:tuxpaint': ['dessiner', 'peinture', 'tux', 'tuxpaint', 'tux paint'],
+    'logiciel:tuxpaint': ['dessin', 'dessiner', 'peinture', 'tux', 'tuxpaint', 'tux paint'],
     'logiciel:writer': ['word', 'traitement de texte', 'libreoffice', 'mise en page'],
     'logiciel:calculatrice': ['calcul', 'calculette', 'compter'],
     'logiciel:camera': ['photo', 'selfie', 'caméra'],
@@ -58,8 +69,9 @@
     'interne:minuteur': ['chrono', 'chronomètre', 'sablier', 'temps'],
     'interne:permis': ['permis', 'niveau', 'autonomie'],
     'interne:photos': ['photo', 'foto', 'appareil photo', 'image'],
-    'interne:musique': ['musique', 'chanson'],
-    'interne:films': ['film', 'regarder'],
+    // Rubrique « Je regarde et j'écoute » : Mes photos, Ma musique, Mes films.
+    'interne:musique': ['musique', 'chanson', 'écouter'],
+    'interne:films': ['film', 'regarder', 'regardé'],
     'interne:ecole': ['souris', 'apprendre l’ordinateur', 'clic'],
     // « imprimer » : on imprime ses fichiers depuis ses dossiers (pas l'imprimante 3D de l'Atelier 3D).
     'interne:dossiers': ['dossier', 'fichier', 'ranger', 'imprimer', 'impression', 'clé usb', 'usb', 'clé'],
@@ -67,14 +79,29 @@
     'site:terre': ['terre', 'carte', 'pays', 'globe'],
     'site:etoiles': ['ciel', 'planète', 'espace', 'astronomie']
   };
+  // Les anciens noms des applis (renommées dans la 1.8) : tapé en entier, même mal écrit, un ancien nom remet
+  // l'appli en tête (« mes mains » → Bricolage, alors que « mains » ressemble aussi à « Minuteur »).
+  const ANCIENS_NOMS = {
+    'interne:mains': ['Mes mains'], 'interne:quadrillage': ['Au quadrillage'], 'interne:idee': ['Une idée', 'Je m’ennuie'],
+    'interne:ecrans': ['Écrans malins'], 'projet:papier': ['Du papier à l’écran'], 'site:arcade': ['Mes jeux vidéo'],
+    'interne:dessiner': ['Dessin et peinture'], 'site:blockly': ['Blockly Games']
+  };
   // Les applis où l'on regarde ou écoute passent derrière celles où l'on crée, à égalité de mot
   // (« musique » : Mélodies avant Ma musique ; « film » : Mon film avant Mes films), et MakeCode Arcade, qui vient
   // après Scratch, passe derrière Mon film pour « vidéo ».
-  const RECULS = { 'interne:musique': 0.2, 'interne:films': 0.2, 'site:arcade': 0.2 };
+  // « Animer mes dessins » passe derrière Mon film pour « dessin animé », et Bricolage derrière l'Atelier 3D pour « brik ».
+  const RECULS = { 'interne:musique': 0.2, 'interne:films': 0.2, 'site:arcade': 0.2, 'projet:papier': 0.35, 'interne:mains': 0.16 };
   // Écart ajouté selon l'endroit où le mot est trouvé : le nom passe devant un mot-clé, qui passe devant la description.
   const PENALITE = { nom: 0, cle: 0.15, sous: 0.3 };
   // Petits mots qu'on ignore dans la requête (« ma bd », « le journal »).
-  const VIDES = new Set(['ma', 'mon', 'mes', 'le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'un', 'une', 'je', 'j', 'veux', 'a', 'au', 'et', 'pour']);
+  const VIDES = new Set(['ma', 'mon', 'mes', 'me', 'm', 'le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'un', 'une', 'je', 'j', 'veux', 'a', 'au', 'et', 'pour']);
+  // La forme « sonore » d'une phrase sans ses petits mots (pour comparer une requête à un ancien nom).
+  const sonPhrase = (t) => { const m = mots(t).filter(([w]) => !VIDES.has(w)); return (m.length ? m : mots(t)).map(([, p]) => p).join(' '); };
+  let ANCIENS_SONS = null; // préparé à la première recherche
+  function anciensPour(requete) {
+    if (!ANCIENS_SONS) { ANCIENS_SONS = new Map(); Object.keys(ANCIENS_NOMS).forEach((k) => ANCIENS_NOMS[k].forEach((n) => { const s = sonPhrase(n); if (!ANCIENS_SONS.has(s)) ANCIENS_SONS.set(s, []); ANCIENS_SONS.get(s).push(k); })); }
+    return ANCIENS_SONS.get(sonPhrase(requete)) || [];
+  }
   // Au-delà de cet écart (par mot tapé) derrière le premier, un résultat n'est plus « proche » : on ne le montre pas.
   const PROCHE = 0.6;
   const MAX_RESULTATS = 12;
@@ -174,7 +201,10 @@
     if (!motsQ.length) motsQ = mots(requete);
     if (!motsQ.length) return { trouve: false, exact: false, titre: '', apps: [], creations: [] };
     // prio (négatif = devant) départage deux résultats presque à égalité (« desin » : Mes dessins avant Dessin).
-    const notes = (entrees || []).map((e, i) => { const n = noter(motsQ, motsEntree(e), RECULS[e.cle]); return { e, i, total: n.total + 0.01 * (e.prio || 0), ok: n.ok }; })
+    // Un ancien nom, ou le nom actuel en deux mots ou plus (« animer mes dessins »), tapé en entier : l'appli passe en tête.
+    const son = sonPhrase(requete);
+    const anciens = anciensPour(requete).concat(son.includes(' ') ? (entrees || []).filter((e) => (e._son || (e._son = sonPhrase(e.nom))) === son).map((e) => e.cle) : []);
+    const notes = (entrees || []).map((e, i) => { const n = noter(motsQ, motsEntree(e), RECULS[e.cle]); return { e, i, total: n.total + 0.01 * (e.prio || 0) - (anciens.includes(e.cle) ? 1 : 0), ok: n.ok || anciens.includes(e.cle) }; })
       .sort((a, b) => a.total - b.total || a.i - b.i);
     const bons = notes.filter((x) => x.ok);
     const crea = (creations || []).map((c, i) => { if (!c._mots) c._mots = { nom: preparer(c.titre) }; const n = noter(motsQ, c._mots, 0); return { c, i, total: n.total, ok: n.ok }; })
@@ -190,5 +220,5 @@
     return { trouve: false, exact: false, titre: 'Tu cherchais peut-être :', apps: notes.slice(0, 4).map((x) => x.e), creations: crea };
   }
 
-  return { chercher, normaliser, phonetique, distance, MOTS_CLES };
+  return { chercher, normaliser, phonetique, distance, MOTS_CLES, ANCIENS_NOMS };
 });

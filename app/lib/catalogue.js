@@ -16,8 +16,10 @@ const LOGICIELS = {
   gcompris: { nom: 'GCompris', manuel: 'depuis gcompris.net (le paquet winget n’installe que l’outil des enseignants)', menuExact: true, chemins: [PF + '\\GCompris-Qt\\bin\\gcompris-qt.exe', PF + '\\GCompris\\bin\\gcompris-qt.exe', PF + '\\KDE\\GCompris\\bin\\gcompris-qt.exe'], menu: 'GCompris' },
   magneto: { nom: 'Magnétophone', windows11: true, chemins: [], menus: ['Magnétophone', 'Enregistreur audio', 'Enregistreur vocal', 'Sound Recorder'] },
   krita: { nom: 'Krita', chemins: [PF + '\\Krita (x64)\\bin\\krita.exe', PF + '\\Krita\\bin\\krita.exe'], menu: 'Krita' },
-  writer: { nom: 'LibreOffice Writer', chemins: [PF + '\\LibreOffice\\program\\swriter.exe'], menu: 'LibreOffice Writer' },
-  impress: { nom: 'LibreOffice Impress', chemins: [PF + '\\LibreOffice\\program\\simpress.exe'], menu: 'LibreOffice Impress' },
+  // LibreOffice (Writer, Impress) : à partir du niveau 3 du permis, partout (menu, exposés, projets). Avant, on
+  // écrit dans « Mon cahier ». niveau : lu par niveauOutil (app.js) pour les boutons hors du menu.
+  writer: { nom: 'LibreOffice Writer', chemins: [PF + '\\LibreOffice\\program\\swriter.exe'], menu: 'LibreOffice Writer', niveau: 3 },
+  impress: { nom: 'LibreOffice Impress', chemins: [PF + '\\LibreOffice\\program\\simpress.exe'], menu: 'LibreOffice Impress', niveau: 3 },
   audacity: { nom: 'Audacity', chemins: [PF + '\\Audacity 4\\bin\\Audacity4.exe', PF + '\\Audacity\\Audacity.exe'], menu: 'Audacity' },
   calculatrice: { nom: 'Calculatrice', chemins: ['%SystemRoot%\\System32\\calc.exe'], menu: 'Calculatrice' },
   camera: { nom: 'Caméra', uri: 'microsoft.windows.camera:' },
@@ -92,36 +94,43 @@ const I = {
 // type : logiciel | site | interne
 const RUBRIQUES = [
   { id: 'creer', nom: 'Je crée', tuiles: [
-    { type: 'interne', ref: 'idee', nom: 'Une idée ?', sous: 'Quand je ne sais pas quoi faire', icone: I.etoile, couleur: '#F2B33D' },
+    { type: 'interne', ref: 'idee', nom: 'Une idée d\u2019activité', sous: 'Quand je ne sais pas quoi faire', icone: I.etoile, couleur: '#F2B33D' },
     { type: 'interne', ref: 'galerie', nom: 'Mes dessins', sous: 'Mes dessins, mes créations et la première en famille', icone: I.photo, couleur: '#E0457B' },
     { type: 'logiciel', ref: 'scratch', nom: 'Scratch', sous: 'Jeux et animations', icone: I.code, couleur: '#F28C28' },
     { type: 'interne', ref: 'animation', nom: 'Mon film', sous: 'Mon studio d\u2019animation', icone: I.film, couleur: '#E0457B' },
-    { type: 'logiciel', ref: 'tuxpaint', nom: 'Dessin', sous: 'Tux Paint', icone: I.pinceau, couleur: '#FF7A45' },
+    // « Dessiner » (vueDessiner, bureau.js) : la porte du dessin reste un raccourci du bureau et un résultat de la
+    // recherche, mais n'est plus dans le menu : la section « Dessiner » de « Je crée » montre ses outils à plat
+    // (SECTIONS_MENU). regroupe : pas dans le menu, mais la recherche la trouve (tuilesRegroupees, app.js).
+    { type: 'interne', ref: 'dessiner', nom: 'Dessiner', sous: 'Colorier, dessiner, peindre, reproduire un modèle', icone: I.pinceau, couleur: '#E8692A', regroupe: 'section-dessiner' },
+    { type: 'logiciel', ref: 'tuxpaint', nom: 'Dessin libre', sous: 'Tux Paint', icone: I.pinceau, couleur: '#FF7A45' },
     { type: 'logiciel', ref: 'mypaint', nom: 'Peinture', sous: 'MyPaint, des vrais pinceaux', icone: I.pinceau, couleur: '#E8692A', niveau: 2 },
     { type: 'logiciel', ref: 'krita', nom: 'Atelier de peinture', sous: 'Krita, pour aller plus loin', icone: I.pinceau, couleur: '#C2410C', niveau: 3 },
     { type: 'site', ref: 'incredibox', nom: 'Mes beats', sous: 'Incredibox', icone: I.beat, couleur: '#7C5CFA' },
     { type: 'site', ref: 'songmaker', nom: 'Mélodies', sous: 'Song Maker', icone: I.note, couleur: '#2B7BD6' },
-    { type: 'interne', ref: 'quadrillage', nom: 'Au quadrillage', sous: 'Recopier un modèle case par case', icone: I.palette, couleur: '#3E6FD8' },
+    { type: 'interne', ref: 'quadrillage', nom: 'Dessin au quadrillage', sous: 'Recopier un modèle case par case', icone: I.palette, couleur: '#3E6FD8' },
     { type: 'interne', ref: 'coloriages', nom: 'Coloriages', sous: 'Magiques, mandalas, pixels', icone: I.palette, couleur: '#F2B33D' },
     { type: 'interne', ref: 'cubes', nom: 'Atelier 3D', sous: 'Des cubes, puis en vrai', icone: I.cube, couleur: '#2FA36B', niveau: 2 },
-    { type: 'site', ref: 'arcade', nom: 'Mes jeux vidéo', sous: 'MakeCode Arcade, après Scratch', icone: I.code, couleur: '#3949AB', niveau: 3 },
-    { type: 'interne', ref: 'mains', nom: 'Mes mains', sous: 'Des défis loin de l\u2019écran', icone: I.ciseaux, couleur: '#F28C28' },
+    // Blockly Games (déplacé depuis « J'apprends ») : le premier pas de la section « Coder », avant Scratch.
+    { type: 'site', ref: 'blockly', nom: 'Apprendre pas à pas', sous: 'Blockly Games : coder pas à pas', icone: I.code, couleur: '#F28C28' },
+    { type: 'site', ref: 'arcade', nom: 'Créer un jeu', sous: 'MakeCode Arcade, après Scratch', icone: I.code, couleur: '#3949AB', niveau: 3 },
+    { type: 'interne', ref: 'mains', nom: 'Bricolage', sous: 'Des défis loin de l\u2019écran', icone: I.ciseaux, couleur: '#F28C28' },
     { type: 'logiciel', ref: 'magneto', nom: 'Ma voix', sous: 'Le Magnétophone', icone: I.micro, couleur: '#5B3FD6' },
     { type: 'logiciel', ref: 'audacity', nom: 'Studio son', sous: 'Audacity, pour monter', icone: I.micro, couleur: '#3F2BA8', niveau: 3 },
     { type: 'logiciel', ref: 'camera', nom: 'Photomaton', sous: 'La caméra', icone: I.camera, couleur: '#13A39F' },
     { type: 'projet', ref: 'radio', nom: 'Ma radio', sous: 'Une émission à faire écouter', icone: I.micro, couleur: '#B0471B' },
-    { type: 'projet', ref: 'livre', nom: 'Mon livre', sous: 'Écrire, illustrer, imprimer', icone: I.livre, couleur: '#2FA36B' },
-    { type: 'projet', ref: 'papier', nom: 'Du papier à l\u2019écran', sous: 'Mes dessins prennent vie', icone: I.pinceau, couleur: '#7C5CFA' }
+    // « Mon livre » se fait depuis « Mon cahier » (« En faire un livre ») ; la recherche le trouve encore.
+    { type: 'projet', ref: 'livre', nom: 'Mon livre', sous: 'Écrire, illustrer, imprimer', icone: I.livre, couleur: '#2FA36B', regroupe: 'cahier' },
+    { type: 'projet', ref: 'papier', nom: 'Animer mes dessins', sous: 'Du papier à l\u2019écran', icone: I.pinceau, couleur: '#7C5CFA' }
   ] },
   { id: 'ecrire', nom: 'J\u2019écris', tuiles: [
     { type: 'interne', ref: 'histoires', nom: 'Histoire à choix', sous: 'Le lecteur décide de la suite', icone: I.carte, couleur: '#7C5CFA' },
     { type: 'interne', ref: 'bd', nom: 'Ma BD', sous: 'Au crayon, puis en album', icone: I.bulle, couleur: '#E0457B' },
-    { type: 'interne', ref: 'cahier', nom: 'Mon cahier', sous: 'Histoires et lettres', icone: I.texte, couleur: '#1F5FA8' },
-    { type: 'logiciel', ref: 'writer', nom: 'Mise en page', sous: 'LibreOffice Writer', icone: I.texte, couleur: '#174A85', niveau: 2 }
+    { type: 'interne', ref: 'cahier', nom: 'Mon cahier', sous: 'Histoires, lettres, et en faire un livre', icone: I.texte, couleur: '#1F5FA8' },
+    { type: 'interne', ref: 'journal', nom: 'Mon journal', sous: 'Rien que pour moi', icone: I.coeur, couleur: '#D4537E' },
+    { type: 'logiciel', ref: 'writer', nom: 'Mise en page', sous: 'LibreOffice Writer', icone: I.texte, couleur: '#174A85', niveau: 3 }
   ] },
   { id: 'lire', nom: 'Mes lectures', tuiles: [
     { type: 'interne', ref: 'carnetLecture', nom: 'Mon carnet de lecture', sous: 'Les livres que j’ai lus', icone: I.livre, couleur: '#B0471B' },
-    { type: 'interne', ref: 'journal', nom: 'Mon journal', sous: 'Rien que pour moi', icone: I.coeur, couleur: '#D4537E' },
     { type: 'interne', ref: 'livresAudio', nom: 'Mes livres audio', sous: 'À écouter sur mon casque', icone: I.casque, couleur: '#5B3FD6' }
   ] },
   { id: 'decouvrir', nom: 'Je découvre', tuiles: [
@@ -139,9 +148,10 @@ const RUBRIQUES = [
     { type: 'interne', ref: 'fiches', nom: 'Mes fiches', sous: 'Réviser maths, français, sciences', icone: I.livre, couleur: '#1F5FA8' },
     { type: 'interne', ref: 'revisions', nom: 'Je révise', sous: 'Quelques cartes par jour', icone: I.carte, couleur: '#1F5FA8' },
     { type: 'logiciel', ref: 'gcompris', nom: 'Jeux pour apprendre', sous: 'GCompris : maths, lecture, sciences', icone: I.chapeau, couleur: '#2FA36B' },
-    { type: 'site', ref: 'blockly', nom: 'Blockly Games', sous: 'Après Scratch : coder pas à pas', icone: I.code, couleur: '#F28C28' },
     { type: 'projet', ref: 'ia', nom: 'J\u2019apprends à l\u2019ordinateur', sous: 'Comprendre l\u2019IA, à deux', icone: I.cube, couleur: '#7C5CFA' },
+    { type: 'interne', ref: 'ecole', nom: 'L\u2019école de l\u2019ordi', sous: 'Souris, clavier, fenêtres', icone: I.ecran, couleur: '#2FA36B' },
     { type: 'interne', ref: 'clavier', nom: 'Taper au clavier', sous: 'Les dix doigts, pas à pas', icone: I.texte, couleur: '#13A39F' },
+    { type: 'interne', ref: 'ecrans', nom: 'Internet sans piège', sous: 'Bien utiliser Internet et les écrans', icone: I.coeur, couleur: '#7C5CFA' },
     { type: 'site', ref: 'lama', nom: 'Classe du Lama', sous: 'Jeux de français et maths', icone: I.lama, couleur: '#E0457B' },
     { type: 'site', ref: 'khan', nom: 'Khan Academy', sous: 'Leçons et exercices', icone: I.chapeau, couleur: '#2FA36B' },
     { type: 'site', ref: 'fondamentaux', nom: 'Les Fondamentaux', sous: 'Petits films pour comprendre', icone: I.film, couleur: '#E8892A' },
@@ -149,25 +159,66 @@ const RUBRIQUES = [
     { type: 'site', ref: 'calcul', nom: 'Calcul mental', sous: 'Calculatice', icone: I.calcul, couleur: '#5B3FD6' }
   ] },
   { id: 'jeux', nom: 'Mes jeux', tuiles: [] }, // rempli par le parent
-  { id: 'medias', nom: 'Photos et musique', tuiles: [
+  { id: 'medias', nom: 'Je regarde et j\u2019écoute', tuiles: [
     { type: 'interne', ref: 'photos', nom: 'Mes photos', sous: 'Et l’appareil photo', icone: I.photo, couleur: '#13A39F' },
     { type: 'interne', ref: 'musique', nom: 'Ma musique', sous: 'Et mon casque', icone: I.casque, couleur: '#7C5CFA' },
     { type: 'interne', ref: 'films', nom: 'Mes films', sous: 'Choisis avec un adulte', icone: I.film, couleur: '#E0457B' }
   ] },
   { id: 'outils', nom: 'Mes outils', tuiles: [
-    { type: 'interne', ref: 'ecrans', nom: 'Écrans malins', sous: 'Bien utiliser Internet et les écrans', icone: I.coeur, couleur: '#7C5CFA' },
     { type: 'logiciel', ref: 'calculatrice', nom: 'Calculatrice', sous: 'Comme une vraie', icone: I.calcul, couleur: '#56607A' },
     { type: 'interne', ref: 'minuteur', nom: 'Minuteur', sous: 'Pour me chronométrer', icone: I.minuteur, couleur: '#E8892A' },
     { type: 'site', ref: 'dicoado', nom: 'Dictionnaire', sous: 'Dicoado', icone: I.dico, couleur: '#1F5FA8' },
     { type: 'interne', ref: 'dossiers', nom: 'Mes dossiers', sous: 'Tout ce que je fabrique', icone: I.dossier, couleur: '#F2B33D' },
     { type: 'interne', ref: 'agenda', nom: 'Mon agenda', sous: 'Ce qui m\u2019attend', icone: I.agenda, couleur: '#E0457B' },
     { type: 'interne', ref: 'semaine', nom: 'Ma semaine', sous: 'Le bilan du dimanche', icone: I.graphe, couleur: '#2FA36B' },
-    { type: 'interne', ref: 'ecole', nom: 'L\u2019école de l\u2019ordi', sous: 'Souris, clavier, fenêtres', icone: I.ecran, couleur: '#2FA36B' },
     { type: 'interne', ref: 'permis', nom: 'Mon permis', sous: 'Gagner en autonomie', icone: I.permis, couleur: '#1F5FA8' },
     { type: 'logiciel', ref: 'explorateur', nom: 'Explorateur', sous: 'Tous mes fichiers', icone: I.dossier, couleur: '#56607A', niveau: 2 }
   ] },
   { id: 'style', nom: 'Mon style', tuiles: [] }
 ];
+
+// Le menu « en paragraphes » : dans chaque rubrique du menu (bureau.js, CATS_MENU), les applis rangées en petites
+// sections, toutes visibles à plat sur la même page (pas de porte qui mène à une autre porte). Clés « type:ref ».
+// titre null : une section sans titre (« Une idée d'activité » en haut de « Je crée »). autres : true reçoit les
+// applis de la rubrique qui ne sont dans aucune section (les jeux choisis par l'adulte, une appli ajoutée plus tard).
+// Une rubrique absente d'ici (ou une appli non rangée sans section « autres ») : une dernière section sans titre.
+const SECTIONS_MENU = {
+  creer: [
+    { titre: null, tuiles: ['interne:idee'] },
+    { titre: 'Dessiner', tuiles: ['interne:coloriages', 'logiciel:tuxpaint', 'logiciel:mypaint', 'logiciel:krita', 'interne:quadrillage', 'interne:galerie'] },
+    { titre: 'Musique et sons', tuiles: ['site:incredibox', 'site:songmaker', 'logiciel:magneto', 'logiciel:audacity', 'projet:radio'] },
+    { titre: 'Faire un film', tuiles: ['interne:animation', 'projet:papier', 'logiciel:camera'] },
+    { titre: 'Coder', sous: 'Inventer des jeux et des animations', tuiles: ['site:blockly', 'logiciel:scratch', 'site:arcade'] },
+    { titre: 'Construire et bricoler', tuiles: ['interne:cubes', 'interne:mains'] }
+  ],
+  ecrire: [
+    { titre: null, tuiles: ['interne:bd', 'interne:histoires', 'interne:cahier', 'interne:journal', 'logiciel:writer'] }
+  ],
+  decouvrir: [
+    { titre: 'Encyclopédies', tuiles: ['site:vikidia', 'site:wikimini'] },
+    { titre: 'L\u2019actualité et le monde', tuiles: ['site:unjour', 'site:terre', 'site:etoiles', 'site:vinz'] },
+    { titre: 'Internet', tuiles: ['logiciel:edge'] }
+  ],
+  apprendre: [
+    { titre: 'Réviser', tuiles: ['interne:fiches', 'interne:revisions', 'site:calcul', 'logiciel:gcompris'] },
+    { titre: 'Chercher et présenter', tuiles: ['interne:pourquoi', 'interne:exposes'] },
+    { titre: 'Apprendre l\u2019ordinateur', tuiles: ['projet:ia', 'interne:ecole', 'interne:clavier', 'interne:ecrans'] },
+    { titre: 'Vidéos pour apprendre', tuiles: ['site:lumni', 'site:fondamentaux', 'site:khan', 'site:lama'] }
+  ],
+  jeux: [
+    { titre: 'Mes jeux', tuiles: ['logiciel:minecraft'], autres: true }
+  ],
+  // « Je regarde et j'écoute » : une rubrique à elle (avant, une section « Photos et musique » de « Je joue »).
+  medias: [
+    { titre: null, tuiles: ['interne:photos', 'interne:musique', 'interne:films'] }
+  ],
+  outils: [
+    { titre: 'Organiser', tuiles: ['interne:agenda', 'interne:semaine', 'bureau:pensebete'] },
+    { titre: 'Outils', tuiles: ['logiciel:calculatrice', 'interne:minuteur', 'site:dicoado'] },
+    { titre: 'Mes fichiers', tuiles: ['interne:dossiers', 'logiciel:explorateur', 'bureau:corbeille'] },
+    { titre: 'Mon ordinateur', tuiles: ['interne:permis', 'bureau:perso'] }
+  ]
+};
 
 // Premiers pas : trois gestes, montrés la première fois qu'on ouvre un logiciel, puis plus jamais.
 const PREMIERS_PAS = {
@@ -215,7 +266,7 @@ const PROJETS = {
     ['Dessine les illustrations', 'Sur papier puis en photo, ou directement dans MyPaint.'],
     ['Mets en page', 'Une image et son texte par page, dans LibreOffice Writer.'],
     ['Imprime en livret', 'Fichier, Imprimer, puis choisis « Brochure » : tu n\u2019as plus qu\u2019à plier et agrafer.']
-  ], outils: [['logiciel', 'writer', 'Écrire'], ['logiciel', 'mypaint', 'Dessiner']] },
+  ], outils: [['interne', 'cahier', 'Mon cahier'], ['logiciel', 'writer', 'Mettre en page'], ['logiciel', 'mypaint', 'Dessiner']] },
   ia: { titre: 'J\u2019apprends à l\u2019ordinateur', chapo: 'Une intelligence artificielle ne sait que ce qu\u2019on lui a montré. Pour le comprendre, entraîne la tienne. La première fois, fais-le avec un adulte : le site est en anglais.', etapes: [
     ['Ouvre Teachable Machine', 'Un projet d\u2019images : la caméra va servir d\u2019yeux à l\u2019ordinateur.'],
     ['Crée trois catégories', 'Pierre, Feuille, Ciseaux. Ce sont les seules choses que ta machine pourra reconnaître.'],
@@ -224,7 +275,7 @@ const PROJETS = {
     ['Piège-la', 'La main de quelqu\u2019un d\u2019autre, la pénombre, un autre fond, ton pied… Qu\u2019est-ce qui rate ? Pourquoi ?'],
     ['Note ce que tu as découvert', 'Dans ton Grand Pourquoi. Par exemple : « Elle se trompe quand on lui montre ce qu\u2019elle n\u2019a jamais vu. »']
   ], outils: [['site', 'teachable', 'Teachable Machine'], ['interne', 'pourquoi', 'Mon Grand Pourquoi']] },
-  papier: { titre: 'Du papier à l\u2019écran', chapo: 'Tes dessins sur papier deviennent des images en couleur ou des films.', etapes: [
+  papier: { titre: 'Animer mes dessins', chapo: 'Tes dessins sur papier deviennent des images en couleur ou des films.', etapes: [
     ['Dessine sur papier', 'Avec un feutre bien noir, des traits nets.'],
     ['Prends-le en photo', 'Bien à plat, à la lumière du jour, sans ombre.'],
     ['Importe tes photos', 'Branche l\u2019appareil et va dans Mes photos.'],
@@ -279,8 +330,8 @@ PERMIS.forEach((p) => { if (GUIDES_PERMIS[p.n]) p.guides = GUIDES_PERMIS[p.n]; }
 // Ce que chaque niveau change sur le bureau de Flocon (affiché dans « Mon permis » et annoncé au passage de niveau).
 const BUREAU_PERMIS = {
   1: ['Une fenêtre à la fois, toujours en grand.', 'Le menu « Bonjour », rangé selon tes envies.', 'Tes icônes, tes pense-bêtes, ton fond d’écran et la corbeille.'],
-  2: ['Tu déplaces tes fenêtres et tu changes leur taille (une à la fois).', 'De nouvelles applis : l’Atelier 3D, la Peinture, la Mise en page et l’Explorateur de fichiers.'],
-  3: ['Le vrai menu, comme sur tous les ordinateurs : épinglées, « Toutes les applis », recherche.', 'Plusieurs fenêtres en même temps.', 'Internet, avec ses vrais onglets, seulement sur tes sites.'],
+  2: ['Tu déplaces tes fenêtres et tu changes leur taille (une à la fois).', 'De nouvelles applis : l’Atelier 3D, la Peinture et l’Explorateur de fichiers.'],
+  3: ['Le vrai menu, comme sur tous les ordinateurs : épinglées, « Toutes les applis », recherche.', 'Plusieurs fenêtres en même temps.', 'Internet, avec ses vrais onglets, seulement sur tes sites.', 'La Mise en page (LibreOffice Writer) pour tes textes : avant, tout s’écrit dans « Mon cahier ».'],
   4: ['Tu fermes Flocon toi-même, avec la croix de la barre des tâches.', 'Quand ton temps est fini, tu as cinq minutes pour terminer tranquillement.']
 };
 // Les missions du bureau : faites pour de vrai, vues toutes seules par le bureau (bureau.js, fenetres.js,
@@ -341,4 +392,4 @@ function urlAutorisee(url, domaines) {
   return domaines.some((d) => h === d || h.endsWith('.' + d));
 }
 
-module.exports = { LOGICIELS, SITES, RUBRIQUES, EXPOSE_ETAPES, PREMIERS_PAS, IDEES, PROJETS, PERMIS, INTENTIONS, ICONES: I, domainesAutorises, sitesAjoutes, urlAutorisee };
+module.exports = { LOGICIELS, SITES, RUBRIQUES, SECTIONS_MENU, EXPOSE_ETAPES, PREMIERS_PAS, IDEES, PROJETS, PERMIS, INTENTIONS, ICONES: I, domainesAutorises, sitesAjoutes, urlAutorisee };

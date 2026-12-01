@@ -9,6 +9,8 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write   # seulement pour pousser le film du robot sur la branche à part « captures-test »
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +22,18 @@ jobs:
         run: node tests/recherche.test.js
       - name: Contrastes du bureau (texte lisible, au moins 4,5:1)
         run: node tests/contrastes.test.js
+      - name: Montrer à Papa (rien de montré tout seul, pas de compteur, la note revient sur le bureau)
+        run: node tests/montrer.test.js
+      - name: Lis-moi (phrases, mots, voix françaises locales)
+        run: node tests/lisme.test.js
+      - name: Logiciels extérieurs (menu Démarrer, fenêtres, attente bornée)
+        run: node tests/logiciels-ouverts.test.js
+      - name: Réglages parent (temps par jour, aides de Windows, transparence une fois par jour)
+        env:
+          FLOCON_DEV: '1'
+        run: node tests/reglages.test.js
+      - name: Lettre surprise (dossier du parent, dates, lettre A4)
+        run: node tests/surprise.test.js
       - name: Outils du robot (Playwright, sans navigateur)
         run: npm install --no-save --no-audit --no-fund --prefix tests/windows playwright-core@1
       - name: Fabriquer le paquet (comme la release)
@@ -37,6 +51,18 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path captures | Out-Null
           Copy-Item (Join-Path $env:TEMP 'flocon-installation.log') captures -ErrorAction SilentlyContinue
+      # Le film de la lettre surprise pris sur cette machine (images du robot), posé sur une branche à part,
+      # jamais fusionnée, pour pouvoir le regarder sans télécharger l'artefact.
+      - name: Film du robot (branche captures-test)
+        if: always() && github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -d captures/interface/film-* >/dev/null 2>&1 || exit 0
+          f="$RUNNER_TEMP/film"; rm -rf "$f"; mkdir -p "$f"; cp -r captures/interface/film-* "$f"/
+          cd "$f" && git init -q && git checkout -q -b captures-test && git add . && git -c user.name=robot -c user.email=robot@flocon commit -qm "Film du robot ($GITHUB_REF_NAME, $GITHUB_SHA)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" captures-test || echo "film non envoyé"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

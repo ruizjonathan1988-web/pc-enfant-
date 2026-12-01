@@ -37,8 +37,44 @@ const lettres = (g) => [...new Set(GABARITS[g].zones.join(' ').split(' '))];
 const versUrlFichier = (p) => 'file:///' + String(p).replace(/\\/g, '/').replace(/^\//, '').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:');
 function album() { return (S.docs.bd || []).find((x) => x.fichier === S.vue.fichier); }
 function planche() { const a = album(); return a && a.planches[S.vue.planche]; }
-function sauverAlbum() { const a = album(); if (!a) return; a.modifie = new Date().toISOString(); const { fichier, ...c } = a; clearTimeout(BD.minuterie); BD.minuterie = setTimeout(() => F.ecrireDoc('bd', fichier, c), 500); }
-async function sauverAlbumMaintenant() { clearTimeout(BD.minuterie); const a = album(); if (a) { const { fichier, ...c } = a; await F.ecrireDoc('bd', fichier, c); } }
+// Annuler / Rétablir : les états successifs des planches de l'album ouvert, gardés le temps de la séance.
+// « fusion » regroupe les petites modifications d'affilée (les lettres d'une bulle) en une seule étape.
+const BD_HISTO = { fichier: null, avant: [], apres: [], dernier: null, temps: 0, fusion: null, etat: 'enregistre' };
+function bdHistoPret(a) { if (a && BD_HISTO.fichier !== a.fichier) Object.assign(BD_HISTO, { fichier: a.fichier, avant: [], apres: [], dernier: JSON.stringify(a.planches), temps: 0, fusion: null, etat: 'enregistre' }); }
+const BD_ETATS = { enregistre: '✓ Enregistré', modifie: '● Pas encore enregistré', enregistrement: 'Enregistrement…' };
+function bdEtat(e) { BD_HISTO.etat = e; const el = document.querySelector('.section.bd .barre-outil-etat'); if (el) { el.className = 'barre-outil-etat ' + e; el.textContent = BD_ETATS[e]; } }
+function bdEcrire() {
+  const a = album(); if (!a) return; a.modifie = new Date().toISOString(); const { fichier, ...c } = a; clearTimeout(BD.minuterie); bdEtat('modifie');
+  BD.minuterie = setTimeout(async () => { bdEtat('enregistrement'); let ok = true; try { ok = (await F.ecrireDoc('bd', fichier, c)) !== false; } catch (e) { ok = false; }
+    if (album() && album().fichier === fichier) bdEtat(ok ? 'enregistre' : 'modifie'); if (!ok) toast('Je n’ai pas pu enregistrer ta BD. Réessaie dans un moment.'); }, 500);
+}
+function sauverAlbum(fusion) {
+  const a = album(); if (!a) return; bdHistoPret(a); const H = BD_HISTO; const j = JSON.stringify(a.planches); const t = Date.now();
+  if (j !== H.dernier) {
+    if (!(fusion && H.fusion === fusion && t - H.temps < 1500)) { H.avant.push(H.dernier); if (H.avant.length > 60) H.avant.shift(); }
+    H.apres = []; H.dernier = j; H.temps = t; H.fusion = fusion || null;
+  }
+  bdEcrire();
+}
+async function sauverAlbumMaintenant() { clearTimeout(BD.minuterie); const a = album(); if (a) { const { fichier, ...c } = a; await F.ecrireDoc('bd', fichier, c); bdEtat('enregistre'); } }
+// Après Annuler / Rétablir : la planche ou la case choisie peut ne plus exister.
+function bdApresHisto(a) {
+  const v = S.vue; if (v.planche !== undefined && !a.planches[v.planche]) { delete v.planche; v.casesel = undefined; }
+  const p = planche(); const c = p && p.cases && v.casesel !== undefined ? p.cases[v.casesel] : null;
+  if (p && p.cases && !c) v.casesel = undefined;
+  if (!c || !(c.bulles || [])[v.bullesel]) v.bullesel = undefined;
+  if (!c || !(c.persos || [])[v.persosel]) v.persosel = undefined;
+  BD.aSupprimer = null; bdEcrire(); render();
+}
+// Taille réelle d'une case sur la feuille A4 imprimée (186×273 mm utiles, 6 mm entre les cases).
+function bdCaseMm(g, l) {
+  const z = GABARITS[g].zones.map((r) => r.split(' ')); const R = z.length, C = z[0].length;
+  const cw = (186 - 6 * (C - 1)) / C, ch = (273 - 6 * (R - 1)) / R;
+  const nr = z.filter((r) => r.includes(l)).length; const nc = Math.max(...z.map((r) => r.filter((x) => x === l).length));
+  return { w: nc * cw + (nc - 1) * 6, h: nr * ch + (nr - 1) * 6 };
+}
+// La taille simple qui va avec un découpage : 6 cases → Petit, 4 cases → Moyen, une grande case → Grand.
+const bdTailleDuGabarit = (g) => ({ g1: 'g', g2: 'm', g3b: 'm', g4: 'm' }[g] || 'p');
 const planchePapier = (g) => ({ type: 'cases', gabarit: g, cases: lettres(g).map(() => ({ img: null, bulles: [] })) });
 
 // Une planche en HTML : utilisée à l'écran et pour le PDF (mêmes règles CSS).
@@ -81,7 +117,7 @@ const CSS_PLANCHE = `.planche{display:grid;gap:3.5%;padding:4%;background:#fff;a
 
 function vueBD() {
   const v = S.vue;
-  if (v.fichier && album()) return v.planche !== undefined && planche() ? vuePlancheBD(album(), planche()) : vueAlbumBD(album());
+  if (v.fichier && album()) { bdHistoPret(album()); return v.planche !== undefined && planche() ? vuePlancheBD(album(), planche()) : vueAlbumBD(album()); }
   const l = (S.docs.bd || []).slice().sort((a, b) => String(b.modifie || '').localeCompare(String(a.modifie || '')));
   if (v.vides) return `<div class="section bd">${entete('Ma BD')}${vuePlanchesVides()}</div>`;
   return `<div class="section bd">${entete('Ma BD')}
@@ -124,14 +160,29 @@ function vuePlanchesVides() {
   .atelier-vides .vides-apercu .planche{box-shadow:var(--ombre-l);border-radius:4px}
   .atelier-vides .vides-outils{display:flex;flex-direction:column;gap:var(--e-3)}
   @media (max-width:900px){.atelier-vides .vides-grand{grid-template-columns:90px 1fr}.atelier-vides .vides-outils{grid-column:1/-1}}`; document.head.appendChild(st); })();
+// « Je bloque » : quelques pistes courtes, selon l'endroit où elle en est. Elles ne font pas la BD à sa place.
+function bdPistes() {
+  const v = S.vue; const p = planche();
+  if (!p) return ['Raconte ton histoire à voix haute en trois phrases : le début, le problème, la fin.', 'Pars d’un personnage que tu connais bien, et mets-le face à un petit problème.', 'Imprime une planche vide et commence au crayon : on peut toujours gommer.', 'Regarde une BD que tu aimes : combien de cases sur une page ? Que se passe-t-il dans la première ?'];
+  if (p.type === 'photo') return ['Relis ta planche : chaque case montre-t-elle une seule action ?', 'Il manque une suite ? Imprime une planche vide et dessine ce qui arrive après.', 'Fais lire ta planche à quelqu’un sans rien expliquer : comprend-il ?'];
+  const c = v.casesel !== undefined ? p.cases[v.casesel] : null;
+  if (!c) return ['Commence par la première case : où est ton personnage, que fait-il ?', 'Une case, une action. Si tout ne tient pas, garde la suite pour la case d’après.', 'Tu peux laisser une case pour plus tard et passer à la suivante.'];
+  if (!c.img && !(c.persos || []).length) return ['Choisis d’abord le décor : dehors, dedans, de jour, de nuit ?', 'Dessine des bonshommes bâtons : les détails viendront après.', 'Prends en photo une figurine, un Lego ou ton dessin sur papier.', 'Rien ne vient ? Mets une bulle « Récit » qui dit où l’on est, et le dessin suivra.'];
+  return ['Que dit ou que pense ton personnage à ce moment-là ? Une phrase courte suffit.', 'Lis tes bulles à voix haute : si c’est long, coupe.', 'Un bruit peut remplacer une phrase : un « PAF ! » en dit beaucoup.', 'Que doit-il arriver dans la case suivante pour que l’on ait envie de tourner la page ?'];
+}
+function bdBloqueHtml() { return BD.bloque ? `<div class="panneau bd-bloque"><div class="rang entre"><h3>Des pistes pour avancer</h3><button class="btn doux petit" data-a="bdBloque">Fermer</button></div><ul>${bdPistes().map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; }
+function bdBarre(titre, imprimer, extra) {
+  return barreOutil({ lisme: true, titre, annuler: 'bdAnnuler', retablir: 'bdRetablir', imprimer, etat: BD_HISTO.etat, bloque: 'bdBloque', extra }) + bdBloqueHtml();
+}
 function vueAlbumBD(a) {
-  return `<div class="section bd">${entete(a.titre, `<button class="btn doux petit" data-a="bdVides">🖨 Planches vides</button><button class="btn petit" data-a="bdImprimerAlbum" ${a.planches.length ? '' : 'disabled'}>🖨 Imprimer l’album</button>`)}
+  return `<div class="section bd">${bdBarre(a.titre, 'bdImprimerAlbum', `<button class="btn doux petit" data-a="bdVides">Planches vides</button><button class="btn doux petit" data-a="bdFeuille">Mes personnages à imprimer</button>`)}
     ${S.vue.vides ? vuePlanchesVides() : ''}
+    <div class="panneau bd-titre-album"><label><b>Le titre de ta BD</b> <input class="champ" data-in="bdTitre" maxlength="60" value="${esc(a.titre)}"></label></div>
     <div class="panneau"><h3>Ta méthode</h3><ol class="methode methode-ligne">${METHODE_BD.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
     <div class="grille-albums planches">${a.planches.map((p, i) => `<div class="carte-album"><button data-a="bdPlanche" data-i="${i}"><div class="mini">${plancheHtml(p)}</div><b>Planche ${i + 1}</b><span class="muet">${p.type === 'photo' ? 'dessinée sur papier' : 'composée à l’écran'}</span></button><span class="ordre"><button class="btn doux petit" data-a="bdBougerPlanche" data-i="${i}" data-d="-1">◀</button><button class="btn doux petit" data-a="bdBougerPlanche" data-i="${i}" data-d="1">▶</button></span></div>`).join('')}
       <div class="ajout-planche"><b>Ajouter une planche</b><button class="btn" data-a="bdPhotoPlanche">📷 Photographier ma planche dessinée</button><span class="muet">ou composer à l’écran :</span><div class="gabarits petits">${Object.entries(GABARITS).map(([k, x]) => `<button data-a="bdAjouter" data-g="${k}" title="${esc(x.nom)}"><div class="mini">${plancheHtml(planchePapier(k))}</div></button>`).join('')}</div></div>
     </div>
-    ${BD.cam && BD.cam.planche ? vueCamBD('Pose ta planche bien à plat, éclairée, et remplis l’écran avec elle.') : ''}</div>`;
+    ${BD.cam && BD.cam.planche ? vueCamBD('Pose ta planche bien à plat, éclairée, et remplis l’écran avec elle.') : ''}${BD.feuille ? bdFeuilleHtml() : ''}</div>`;
 }
 function vueCamBD(conseil) {
   return `<div class="voile-bd"><div class="panneau cam-bd"><h3>📷 Photo</h3><p class="muet" style="margin:0">${esc(conseil)}</p>
@@ -139,18 +190,27 @@ function vueCamBD(conseil) {
     <div class="rang"><button class="btn grand" data-a="bdClic">Clic !</button><button class="btn doux" data-a="bdCamFermer">Annuler</button></div></div></div>`;
 }
 function vuePlancheBD(a, p) {
-  const v = S.vue; const i = v.planche;
-  if (p.type === 'photo') return `<div class="section bd">${entete(a.titre + ' · planche ' + (i + 1), '<button class="btn doux petit" data-a="bdEffacerPlanche">🗑 Enlever la planche</button>')}<div class="zone-planche seule">${plancheHtml(p)}</div></div>`;
+  const v = S.vue; const i = v.planche; const n = a.planches.length;
+  const extra = `<span class="bd-nav"><button class="btn doux petit" data-a="bdPlancheNav" data-d="-1" ${i > 0 ? '' : 'disabled'} aria-label="Planche précédente">◀</button><span class="muet">Planche ${i + 1} sur ${n}</span><button class="btn doux petit" data-a="bdPlancheNav" data-d="1" ${i < n - 1 ? '' : 'disabled'} aria-label="Planche suivante">▶</button></span>
+    <button class="btn doux petit" data-a="bdImprimerAlbum">Imprimer tout l’album</button>
+    <button class="btn doux petit" data-a="bdEffacerPlanche">${BD.aSupprimer === 'p' + i ? 'Sûr ? Touche encore' : '🗑 Enlever la planche'}</button>`;
+  const barre = bdBarre(a.titre + ' · planche ' + (i + 1), 'bdImprimerPlanche', extra);
+  if (p.type === 'photo') return `<div class="section bd">${barre}<div class="zone-planche seule">${plancheHtml(p)}</div></div>`;
   const cs = v.casesel; const c = cs !== undefined ? p.cases[cs] : null; const b = c && v.bullesel !== undefined ? c.bulles[v.bullesel] : null;
   const images = BD.picker || [];
-  return `<div class="section bd">${entete(a.titre + ' · planche ' + (i + 1), `<button class="btn doux petit" data-a="bdEffacerPlanche">${BD.aSupprimer === 'p' + i ? 'Sûr ?' : '🗑 Enlever la planche'}</button>`)}
+  const q = c && c.persos ? c.persos[v.persosel] : null;
+  const cm = q && q.ar ? Math.round(((q.l / 100) * bdCaseMm(p.gabarit, lettres(p.gabarit)[cs]).w / q.ar) / 10 * 2) / 2 : null;
+  return `<div class="section bd">${barre}
     <div class="atelier-bd"><div class="zone-planche" id="bd-planche">${plancheHtml(p, { edition: true })}</div>
       <div class="panneau outils-bd">${c ? `<h3>Case ${cs + 1}</h3>
         <div class="rang wrap"><button class="btn doux" data-a="bdCamCase">📷 Photo</button><button class="btn doux" data-a="bdImages">🖼 Images et décors</button><button class="btn doux" data-a="bdDessiner">✏️ Dessiner</button>${c.img ? '<button class="btn doux petit" data-a="bdSansImage">Enlever l’image</button>' : ''}</div>
         ${BD.picker ? bdPickerHtml(images) : ''}
-        <h3>Personnages</h3><div class="rang wrap"><button class="btn doux ${BD.banque ? 'on' : ''}" data-a="bdBanque">🧍 Mes personnages</button></div>
+        <h3>Personnages</h3><div class="rang wrap"><button class="btn doux ${BD.banque ? 'on' : ''}" data-a="bdBanque">🧍 Mes personnages</button><button class="btn doux petit" data-a="bdFeuille">🖨 Les imprimer</button></div>
+        ${q ? `<div class="bd-perso-reglages"><div class="rang wrap"><b>Taille</b>${Object.entries(BD_TAILLES_PERSO).map(([k, t]) => `<button class="puce ${q.t === k ? 'on' : ''}" data-a="bdPersoTailleFixe" data-k="${k}" title="${esc(t.sous)}">${t.nom}</button>`).join('')}
+            <button class="btn doux petit" data-a="bdPersoTaille" data-d="-1" aria-label="Un peu plus petit">−</button><button class="btn doux petit" data-a="bdPersoTaille" data-d="1" aria-label="Un peu plus grand">+</button></div>
+          <p class="muet" style="margin:0;font-size:var(--t-s)">Petit va avec les planches de 6 cases, Moyen avec 4 cases, Grand avec une grande case.${cm ? ` Sur la feuille imprimée : environ ${String(cm).replace('.', ',')} cm de haut.` : ''}</p>
+          <div class="rang wrap"><button class="btn doux petit" data-a="bdPersoRetourner">⇆ Retourner</button><button class="btn doux petit" data-a="bdPersoDevant">Devant</button><button class="btn doux petit" data-a="bdPersoEnlever">Enlever</button></div><p class="muet" style="margin:0">Glisse le personnage avec la souris.</p></div>` : ''}
         ${BD.banque ? bdBanqueHtml() : ''}
-        ${c.persos && c.persos[v.persosel] ? `<div class="rang wrap"><b>Personnage</b><button class="btn doux petit" data-a="bdPersoTaille" data-d="-1" aria-label="Plus petit">−</button><button class="btn doux petit" data-a="bdPersoTaille" data-d="1" aria-label="Plus grand">+</button><button class="btn doux petit" data-a="bdPersoRetourner">⇆ Retourner</button><button class="btn doux petit" data-a="bdPersoDevant">Devant</button><button class="btn doux petit" data-a="bdPersoEnlever">Enlever</button></div><p class="muet" style="margin:0">Glisse le personnage avec la souris.</p>` : ''}
         ${c.img && outilsPlus('bd') ? `<div class="rang"><b>Cadrage</b><button class="btn doux petit" data-a="bdZoom" data-d="-1" aria-label="Dézoomer">−</button><span class="muet" id="bd-zoom">${Math.round(bdCadrage(c).z * 100)} %</span><button class="btn doux petit" data-a="bdZoom" data-d="1" aria-label="Zoomer">+</button><button class="btn doux petit" data-a="bdRecentrer">Recentrer</button></div><p class="muet" style="margin:0">Zoome, puis glisse l’image dans la case pour choisir ce qu’on voit.</p>` : ''}
         <h3>Bulles</h3><div class="rang wrap">${Object.entries(TYPES_BULLES).map(([k, n]) => `<button class="puce" data-a="bdBulle" data-t="${k}">+ ${n}</button>`).join('')}${outilsPlus('bd') ? `<button class="puce ${BD.effets ? 'on' : ''}" data-a="bdEffets">+ Bruitage</button>` : ''}${boutonPlus('bd')}</div>
         ${BD.effets ? `<div class="rang wrap">${BD_EFFETS.map(([t, col], k) => `<button class="puce bd-effet-choix" style="color:${col}" data-a="bdEffet" data-k="${k}">${esc(t)}</button>`).join('')}</div>` : ''}
@@ -285,7 +345,25 @@ function bdRecadrer(c) {
 async function bdAjouterPersoCase(chemin, flocon) {
   const p = planche(); if (!p || S.vue.casesel === undefined) return;
   const c = p.cases[S.vue.casesel]; c.persos = c.persos || [];
-  c.persos.push({ img: chemin, x: 28 + (c.persos.length * 9) % 30, y: 18, l: 42, flip: false, flocon: !!flocon }); S.vue.persosel = c.persos.length - 1; S.vue.bullesel = undefined; sauverAlbum();
+  const t = await bdTailleImage(versUrlFichier(chemin));
+  const q = { img: chemin, x: 28 + (c.persos.length * 9) % 30, y: 18, l: 42, flip: false, flocon: !!flocon, ar: t.w / t.h };
+  bdTaillePerso(q, p, S.vue.casesel, BD.taillePerso || bdTailleDuGabarit(p.gabarit));
+  q.x = Math.max(0, Math.round(50 - q.l / 2 + (c.persos.length * 9) % 24 - 8));
+  c.persos.push(q); S.vue.persosel = c.persos.length - 1; S.vue.bullesel = undefined; sauverAlbum();
+}
+// Petit / Moyen / Grand : la hauteur réelle sur la feuille (la même que pour « Imprimer mes personnages »),
+// réduite si besoin pour tenir dans la case. Rend vrai si le personnage a dû être réduit.
+function bdTaillePerso(q, p, i, k) {
+  const T = BD_TAILLES_PERSO[k]; const cm = bdCaseMm(p.gabarit, lettres(p.gabarit)[i]); const ar = q.ar || 0.7;
+  let h = T.h, w = h * ar; if (w > T.wmax) { w = T.wmax; h = w / ar; }
+  let reduit = false;
+  if (h > cm.h * 0.92) { h = cm.h * 0.92; w = h * ar; reduit = true; }
+  if (w > cm.w * 0.92) { w = cm.w * 0.92; h = w / ar; reduit = true; }
+  q.l = Math.round((w / cm.w) * 1000) / 10; q.t = k;
+  // On le garde dans la case : en haut si besoin, pour que ses pieds ne sortent pas.
+  const hPct = (h / cm.h) * 100; q.y = Math.max(0, Math.min(q.y === undefined ? 18 : q.y, Math.round(96 - hPct)));
+  if (q.x + q.l > 100) q.x = Math.max(0, Math.round(100 - q.l));
+  return reduit;
 }
 
 // ---------- Dessiner (dans une case, ou un personnage sur fond transparent) ----------
@@ -450,7 +528,13 @@ Object.assign(A, {
   bdBanque: async () => { if (BD.banque) { BD.banque = null; render(); return; } await bdChargerBanque(); BD.banqueMsg = true; BD.picker = null; render(); },
   bdMsgOk: () => { BD.banqueMsg = false; render(); },
   bdPoserPerso: async (d) => { await bdAjouterPersoCase(d.c, d.f === '1'); render(); },
-  bdPersoTaille: (d) => { const q = planche().cases[S.vue.casesel].persos[S.vue.persosel]; q.l = Math.max(10, Math.min(150, q.l + Number(d.d) * 6)); sauverAlbum(); render(); },
+  bdPersoTaille: (d) => { const q = planche().cases[S.vue.casesel].persos[S.vue.persosel]; q.l = Math.max(8, Math.min(150, Math.round(q.l + Number(d.d) * 4))); delete q.t; sauverAlbum(); render(); },
+  bdPersoTailleFixe: async (d) => {
+    const p = planche(); const q = p.cases[S.vue.casesel].persos[S.vue.persosel];
+    if (!q.ar) { const t = await bdTailleImage(versUrlFichier(q.img)); q.ar = t.w / t.h; }
+    BD.taillePerso = d.k; const reduit = bdTaillePerso(q, p, S.vue.casesel, d.k); sauverAlbum(); render();
+    if (reduit) toast('Cette case est trop petite pour cette taille : ton personnage est réduit pour tenir dedans.', 5000);
+  },
   bdPersoRetourner: () => { const q = planche().cases[S.vue.casesel].persos[S.vue.persosel]; q.flip = !q.flip; sauverAlbum(); render(); },
   bdPersoDevant: () => { const l = planche().cases[S.vue.casesel].persos; const [q] = l.splice(S.vue.persosel, 1); l.push(q); S.vue.persosel = l.length - 1; sauverAlbum(); render(); },
   bdPersoEnlever: () => { planche().cases[S.vue.casesel].persos.splice(S.vue.persosel, 1); S.vue.persosel = undefined; sauverAlbum(); render(); },
@@ -467,11 +551,11 @@ Object.assign(A, {
     BD.nouveau = null; await bdChargerBanque(); BD.banqueMsg = false; await bdAjouterPersoCase(r.chemin, false); render(); toast(`${r.nom} est dans « Mes personnages ».`);
   },
   bdPersoVariante: (d) => { bdOuvrirDessin('perso', { chemin: d.c, nom: d.n + ' (ma version)', flocon: true }); },
-  bdFeuille: async () => { if (!BD.banque) await bdChargerBanque(); BD.feuille = { choix: [], taille: 'm', mode: 'decoupe' }; render(); },
+  bdFeuille: async () => { if (!BD.banque) await bdChargerBanque(); const p = planche(); BD.feuille = { choix: [], taille: BD.taillePerso || (p && p.gabarit ? bdTailleDuGabarit(p.gabarit) : 'm'), mode: 'decoupe' }; render(); },
   bdFeuilleOnglet: (d) => { BD.feuille.onglet = d.k; render(); },
   bdOngletFlocon: (d) => { BD.ongletFlocon = d.k; render(); },
   bdFeuilleChoix: (d) => { const l = BD.feuille.choix; const i = l.indexOf(d.c); if (i >= 0) l.splice(i, 1); else l.push(d.c); render(); },
-  bdFeuilleTaille: (d) => { BD.feuille.taille = d.k; render(); },
+  bdFeuilleTaille: (d) => { BD.feuille.taille = d.k; BD.taillePerso = d.k; render(); },
   bdFeuilleMode: (d) => { BD.feuille.mode = d.k; render(); },
   bdFeuilleFermer: () => { BD.feuille = null; render(); },
   bdFeuilleImprimer: async () => { await bdFeuillePdf(); BD.feuille = null; render(); }
@@ -597,7 +681,16 @@ Object.assign(A, {
     await F.ecrireDoc('bd', fichier, { titre, planches: [], cree: new Date().toISOString(), modifie: new Date().toISOString() });
     S.docs.bd = await F.listerDocs('bd'); S.vue = { ref: 'bd', fichier }; render();
   },
-  bdOuvrir: (d) => { S.vue = { ref: 'bd', fichier: d.f }; render(); },
+  bdOuvrir: (d) => { BD.picker = null; BD.banque = null; BD.bloque = false; BD.aSupprimer = null; S.vue = { ref: 'bd', fichier: d.f }; render(); },
+  bdBloque: () => { BD.bloque = !BD.bloque; render(); },
+  bdAnnuler: () => { const a = album(); if (!a) return; bdHistoPret(a); const H = BD_HISTO; if (!H.avant.length) { toast('Rien à annuler.'); return; } clearTimeout(BD.minuterie); H.apres.push(H.dernier); H.dernier = H.avant.pop(); H.fusion = null; a.planches = JSON.parse(H.dernier); bdApresHisto(a); },
+  bdRetablir: () => { const a = album(); if (!a) return; bdHistoPret(a); const H = BD_HISTO; if (!H.apres.length) { toast('Rien à rétablir.'); return; } H.avant.push(H.dernier); H.dernier = H.apres.pop(); H.fusion = null; a.planches = JSON.parse(H.dernier); bdApresHisto(a); },
+  bdPlancheNav: (d) => { const a = album(); const j = S.vue.planche + Number(d.d); if (j < 0 || j >= a.planches.length) return; A.bdPlanche({ i: j }); },
+  bdImprimerPlanche: async () => {
+    const a = album(); const p = planche(); if (!p) return; await sauverAlbumMaintenant();
+    const r = await F.fairePdf((a.titre || 'Ma BD') + ' - planche ' + (S.vue.planche + 1), pageImpression(a.titre, [p], {}), { imprimer: true });
+    toast(r && r.ok ? 'Ta planche part à l’imprimante. Elle est aussi dans Mes créations, en PDF.' : 'Je n’ai pas pu préparer la planche.', 6000);
+  },
   bdSupprimer: async (d) => {
     if (BD.aSupprimer !== d.f) { BD.aSupprimer = d.f; render(); setTimeout(() => { if (BD.aSupprimer === d.f) { BD.aSupprimer = null; render(); } }, 4000); return; }
     BD.aSupprimer = null; await F.effacerDoc('bd', d.f); S.docs.bd = await F.listerDocs('bd'); render();
@@ -614,12 +707,12 @@ Object.assign(A, {
     const r = await F.fairePdf('Planches de BD vides', pageImpression('', planchesVides(), { vide: true }), { imprimer: true });
     toast(r && r.ok ? 'La fenêtre de l’imprimante s’ouvre. À tes crayons !' : 'Je n’ai pas pu préparer les planches.', 6000);
   },
-  bdPlanche: (d) => { S.vue.planche = Number(d.i); S.vue.casesel = undefined; S.vue.bullesel = undefined; S.vue.persosel = undefined; BD.picker = null; BD.banque = null; render(); },
-  bdAjouter: (d) => { const a = album(); a.planches.push(planchePapier(d.g)); sauverAlbum(); S.vue.planche = a.planches.length - 1; S.vue.casesel = 0; render(); },
+  bdPlanche: (d) => { BD.aSupprimer = null; S.vue.planche = Number(d.i); S.vue.casesel = undefined; S.vue.bullesel = undefined; S.vue.persosel = undefined; BD.picker = null; BD.banque = null; render(); },
+  bdAjouter: (d) => { const a = album(); a.planches.push(planchePapier(d.g)); sauverAlbum(); S.vue.planche = a.planches.length - 1; S.vue.casesel = 0; S.vue.bullesel = undefined; S.vue.persosel = undefined; BD.picker = null; BD.banque = null; render(); },
   bdBougerPlanche: (d) => { const a = album(); const i = Number(d.i), j = i + Number(d.d); if (j < 0 || j >= a.planches.length) return; [a.planches[i], a.planches[j]] = [a.planches[j], a.planches[i]]; sauverAlbum(); render(); },
   bdEffacerPlanche: () => {
-    const k = 'p' + S.vue.planche; if (BD.aSupprimer !== k) { BD.aSupprimer = k; render(); return; }
-    BD.aSupprimer = null; album().planches.splice(S.vue.planche, 1); sauverAlbum(); delete S.vue.planche; render();
+    const k = 'p' + S.vue.planche; if (BD.aSupprimer !== k) { BD.aSupprimer = k; render(); setTimeout(() => { if (BD.aSupprimer === k) { BD.aSupprimer = null; render(); } }, 4000); return; }
+    BD.aSupprimer = null; album().planches.splice(S.vue.planche, 1); sauverAlbum(); delete S.vue.planche; S.vue.casesel = undefined; S.vue.bullesel = undefined; S.vue.persosel = undefined; render(); toast('Planche enlevée. « Annuler » la remet.');
   },
   bdPhotoPlanche: () => { BD.cam = { planche: true }; render(); },
   bdCamCase: () => { BD.cam = { cas: S.vue.casesel }; render(); },
@@ -638,7 +731,7 @@ Object.assign(A, {
     BD.picker = (cr || []).filter((f) => f.type === 'image').map((f) => Object.assign(f, { groupe: 'moi' })).concat((ph || []).map((f) => Object.assign(f, { groupe: 'moi' })), (de || []).filter((f) => f.origine === 'flocon').map((f) => Object.assign(f, { groupe: 'flocon' })), (de || []).filter((f) => f.origine === 'mes').map((f) => Object.assign(f, { groupe: 'mes' }))); BD.banque = null; render();
   },
   bdChoisirImage: (d) => { const c = planche().cases[S.vue.casesel]; c.img = d.c; c.imgFlocon = d.f === '1'; delete c.cadrage; BD.picker = null; sauverAlbum(); render(); },
-  bdSansImage: () => { planche().cases[S.vue.casesel].img = null; sauverAlbum(); render(); },
+  bdSansImage: () => { const c = planche().cases[S.vue.casesel]; c.img = null; delete c.imgFlocon; delete c.cadrage; sauverAlbum(); render(); },
   bdBulle: (d) => { const c = planche().cases[S.vue.casesel]; c.bulles.push({ type: d.t, texte: '', x: d.t === 'recit' ? 3 : 10 + (c.bulles.length * 12) % 50, y: d.t === 'recit' ? 3 : 8 + (c.bulles.length * 14) % 50 }); S.vue.bullesel = c.bulles.length - 1; sauverAlbum(); render(); const t = document.querySelector('[data-in="bdTexteBulle"]'); if (t) t.focus(); },
   bdZoom: (d) => { const c = planche().cases[S.vue.casesel]; const k = bdCadrage(c); k.z = Math.max(1, Math.min(3, Math.round((k.z + Number(d.d) * 0.25) * 100) / 100)); c.cadrage = k; sauverAlbum(); render(); },
   bdRecentrer: () => { planche().cases[S.vue.casesel].cadrage = { z: 1, x: 50, y: 50 }; sauverAlbum(); render(); },
@@ -649,19 +742,36 @@ Object.assign(A, {
   bdPointe: (d) => { planche().cases[S.vue.casesel].bulles[S.vue.bullesel].queue = d.q; sauverAlbum(); render(); },
   bdEnleverBulle: () => { planche().cases[S.vue.casesel].bulles.splice(S.vue.bullesel, 1); S.vue.bullesel = undefined; sauverAlbum(); render(); },
   bdImprimerAlbum: async () => {
-    const a = album(); await sauverAlbumMaintenant();
+    const a = album();
+    if (!a.planches.length) { if (!S.vue.vides) A.bdVides(); toast('Ton album n’a pas encore de planche. Imprime des planches vides pour dessiner, ou ajoute une planche.', 7000); return; }
+    await sauverAlbumMaintenant();
     const r = await F.fairePdf(a.titre || 'Ma BD', pageImpression(a.titre, a.planches, { couverture: true, credit: bdToutDeMoi(a) }), { imprimer: true });
     toast(r && r.ok ? 'Ton album part à l’imprimante, et il est aussi dans Mes créations.' : 'Je n’ai pas pu fabriquer l’album.', 6000);
   }
 });
 Object.assign(SAISIES, {
   bdNouveau: (v) => { S.vue.titre = v; },
-  bdTexteBulle: (v) => { const b = planche().cases[S.vue.casesel].bulles[S.vue.bullesel]; b.texte = v; sauverAlbum(); const el = document.querySelector(`[data-bulle="${S.vue.casesel}-${S.vue.bullesel}"]`); if (el) el.textContent = v || '…'; }
+  bdTitre: (v) => { const a = album(); if (a) { a.titre = v.trim() || 'Ma BD'; bdEcrire(); const h = document.querySelector('.section.bd .barre-outil h2'); if (h) h.textContent = a.titre; } },
+  bdTexteBulle: (v) => { const b = planche().cases[S.vue.casesel].bulles[S.vue.bullesel]; b.texte = v; sauverAlbum('texte' + S.vue.casesel + '-' + S.vue.bullesel); const el = document.querySelector(`[data-bulle="${S.vue.casesel}-${S.vue.bullesel}"]`); if (el) el.textContent = v || '…'; }
+});
+// Clavier : Ctrl+Z / Ctrl+Y pour annuler et rétablir, Suppr pour enlever la bulle ou le personnage choisi
+// (pas pendant qu'elle écrit dans un champ : là, le clavier garde son rôle habituel).
+document.addEventListener('keydown', (e) => {
+  const v = S.vue; if (!v || v.ref !== 'bd' || !v.fichier || !album() || document.getElementById('bd-dessin') || BD.nouveau || BD.feuille || BD.cam) return;
+  const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); A.bdAnnuler(); }
+  else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); A.bdRetablir(); }
+  else if ((k === 'delete' || k === 'backspace') && planche() && v.casesel !== undefined) {
+    const c = planche().cases && planche().cases[v.casesel]; if (!c) return;
+    if (v.bullesel !== undefined && c.bulles[v.bullesel]) { e.preventDefault(); A.bdEnleverBulle(); }
+    else if (v.persosel !== undefined && (c.persos || [])[v.persosel]) { e.preventDefault(); A.bdPersoEnlever(); }
+  }
 });
 const fermerVueAvantBD = A.fermerVue;
 A.fermerVue = async (d) => {
   if (S.vue && S.vue.ref === 'bd' && S.vue.fichier) {
-    couperCamBD(); BD.picker = null; BD.banque = null; BD.nouveau = null; BD.feuille = null; bdFermerDessin(); await sauverAlbumMaintenant();
+    couperCamBD(); BD.picker = null; BD.banque = null; BD.nouveau = null; BD.feuille = null; BD.bloque = false; BD.aSupprimer = null; bdFermerDessin(); await sauverAlbumMaintenant();
     if (S.vue.planche !== undefined) { delete S.vue.planche; S.vue.casesel = undefined; render(); return; }
     S.vue = { ref: 'bd' }; S.docs.bd = await F.listerDocs('bd'); render(); return;
   }
