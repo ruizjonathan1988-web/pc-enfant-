@@ -98,4 +98,9 @@ p{margin:0 0 4mm}
 </style></head><body>${enTete(s)}${corpsLettre(s)}</body></html>`;
 }
 
-module.exports = { normaliser, active, jourLocal, dossierPour, charger, corpsLettre, enTete, lettreA4, DEFAUTS };
+// Une « imprimante » qui ne sort pas de papier (fichier PDF, OneNote, fax…) : avec elle, l'impression « réussit »
+// sans feuille, et les personnages seraient libérés pour rien. On la traite comme une imprimante absente.
+const VIRTUELLES = /(print to pdf|imprimer au format pdf|microsoft xps|xps document|onenote|\bfax\b|pdf ?creator|pdf24|cutepdf|bullzip|send to|envoyer vers)/i;
+function imprimanteVirtuelle(nom) { return !nom || VIRTUELLES.test(String(nom)); }
+
+module.exports = { imprimanteVirtuelle, normaliser, active, jourLocal, dossierPour, charger, corpsLettre, enTete, lettreA4, DEFAUTS };

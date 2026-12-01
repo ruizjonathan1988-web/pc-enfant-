@@ -76,3 +76,10 @@ const base = {
   assert.ok(h.includes('"Lettre Cursive"'), 'police nommée entre guillemets (pas le mot-clé cursive)');
   console.log('lettre A4 : ok');
 }
+
+// 5. Imprimantes sans papier : traitées comme une imprimante absente.
+{
+  ['Microsoft Print to PDF', 'Microsoft XPS Document Writer', 'OneNote (Desktop)', 'Fax', 'PDF24', '', null].forEach((n) => assert.ok(S.imprimanteVirtuelle(n), 'virtuelle : ' + n));
+  ['HP DeskJet 2700 series', 'Canon TS5100 series', 'EPSON ET-2810 Series', 'Brother HL-L2350DW'].forEach((n) => assert.ok(!S.imprimanteVirtuelle(n), 'vraie : ' + n));
+  console.log('imprimantes : ok');
+}

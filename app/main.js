@@ -532,9 +532,12 @@ poser('imprimerSurprise', async () => {
     w.webContents.session.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file|data):/.test(d.url) }));
     await w.loadFile(tmp);
     await new Promise((r) => setTimeout(r, 300)); // la police cursive : chargée avec la page, on laisse le temps de la poser
+    // Pas d'imprimante par défaut, ou une imprimante sans papier (PDF, OneNote…) : échec, les personnages restent coincés.
+    const def = (await w.webContents.getPrintersAsync()).find((p) => p.isDefault);
+    if (!def || SURPRISE.imprimanteVirtuelle(def.name) || SURPRISE.imprimanteVirtuelle(def.displayName)) return { ok: false, raison: def ? 'imprimante sans papier : ' + def.name : 'pas d’imprimante par défaut' };
     return await new Promise((resolve) => {
       // Sans imprimante (ou imprimante éteinte et sans file d'attente), Chromium répond ok = false.
-      w.webContents.print({ silent: true, printBackground: true, pageSize: 'A4', margins: { marginType: 'default' } }, (ok, raison) => resolve(ok ? { ok: true } : { ok: false, raison: String(raison || '') }));
+      w.webContents.print({ silent: true, deviceName: def.name, printBackground: true, pageSize: 'A4', margins: { marginType: 'default' } }, (ok, raison) => resolve(ok ? { ok: true } : { ok: false, raison: String(raison || '') }));
     });
   } catch (e) { return { ok: false, raison: e.message }; }
   finally { setTimeout(() => { try { w.destroy(); } catch (e) { /* rien */ } try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } }, 3000); }

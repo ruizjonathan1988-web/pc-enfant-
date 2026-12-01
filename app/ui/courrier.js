@@ -35,9 +35,22 @@ function verifierSurprise() {
     n.innerHTML = `<span class="enveloppe" aria-hidden="true"></span><span><b>${esc(s.titreNotification)}</b><span>De : ${esc(s.expediteur)}</span></span>`;
     n.onclick = () => { n.remove(); ouvrirCourrier(); };
     requestAnimationFrame(() => n.classList.add('montree'));
+    tinter();
     x.notifiee = new Date().toISOString(); try { sauverProfil(); } catch (e) { /* le profil sera enregistré au prochain geste */ }
     render(); // le raccourci apparaît sur le bureau
   }, 1200);
+}
+// Un « ding » doux, une seule fois, avec la notification (deux notes, très court, volume bas).
+function tinter() {
+  try {
+    const ctx = new AudioContext();
+    [[880, 0], [1320, 0.16]].forEach(([f, t]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.6);
+      o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.65);
+    });
+    setTimeout(() => ctx.close(), 1200);
+  } catch (e) { /* pas de son : tant pis */ }
 }
 function ouvrirCourrier() { const n = document.getElementById('notif-surprise'); if (n) n.remove(); ouvrirEntree('interne:courrier'); }
 
