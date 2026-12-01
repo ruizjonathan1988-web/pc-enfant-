@@ -88,7 +88,7 @@ function vueCourrier() {
       <div class="pj-tete"><b>📎 Pièce jointe : ${esc(s.pieceJointe)}</b><span class="muet pj-etat">${etat}</span>
         <span class="pj-barre ${fini ? 'ok' : ''}"><i style="width:${pc}%"></i></span><b class="pj-pc">${pc} %</b></div>
       ${pj}
-      ${v.echec && v.phase !== 'libere' ? `<p class="pj-echec" role="alert">${esc(s.messageEchec)}</p>` : ''}
+      ${v.echec && v.phase !== 'libere' ? `<p class="pj-echec" role="alert">${esc(s.messageEchec)}</p>${v.raison ? `<p class="muet" style="margin:0;text-align:center;font-size:12px">Pour l’adulte : ${esc(v.raison)}</p>` : ''}` : ''}
       <div class="rang" style="justify-content:center">${bouton}</div>
     </div>
   </div>`;
@@ -152,7 +152,7 @@ async function imprimerCourrier() {
     const x = suiviSurprise(); x.imprimee = new Date().toISOString(); sauverProfil();
     setTimeout(() => { if (S.vue && S.vue.ref === 'courrier') { S.vue.phase = 'libere'; S.vue.pc = 100; S.vue.n = surprise().buee.length; render(); } }, 4300);
   } else {
-    S.vue.phase = 'bloquee'; S.vue.echec = true; render();
+    S.vue.phase = 'bloquee'; S.vue.echec = true; S.vue.raison = (r && r.raison) || ''; render();
   }
 }
 

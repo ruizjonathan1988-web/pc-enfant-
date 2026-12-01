@@ -88,5 +88,10 @@ const base = {
 {
   ['Microsoft Print to PDF', 'Microsoft XPS Document Writer', 'OneNote (Desktop)', 'Fax', 'PDF24', '', null].forEach((n) => assert.ok(S.imprimanteVirtuelle(n), 'virtuelle : ' + n));
   ['HP DeskJet 2700 series', 'Canon TS5100 series', 'EPSON ET-2810 Series', 'Brother HL-L2350DW'].forEach((n) => assert.ok(!S.imprimanteVirtuelle(n), 'vraie : ' + n));
+  const pdf = { name: 'Microsoft Print to PDF', isDefault: true }, hp = { name: 'HP DeskJet 2700 series', isDefault: false }, canon = { name: 'Canon TS5100', isDefault: false };
+  assert.strictEqual(S.choisirImprimante([pdf, hp, canon]), hp, 'défaut virtuelle : la première vraie');
+  assert.strictEqual(S.choisirImprimante([pdf, hp, Object.assign({}, canon, { isDefault: true })]).name, 'Canon TS5100', 'la vraie par défaut d’abord');
+  assert.strictEqual(S.choisirImprimante([pdf, { name: 'OneNote (Desktop)' }]), null, 'que des virtuelles : aucune');
+  assert.strictEqual(S.choisirImprimante([]), null);
   console.log('imprimantes : ok');
 }

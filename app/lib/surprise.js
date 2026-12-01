@@ -107,5 +107,12 @@ p{margin:0 0 4mm}
 // sans feuille, et les personnages seraient libérés pour rien. On la traite comme une imprimante absente.
 const VIRTUELLES = /(print to pdf|imprimer au format pdf|microsoft xps|xps document|onenote|\bfax\b|pdf ?creator|pdf24|cutepdf|bullzip|send to|envoyer vers)/i;
 function imprimanteVirtuelle(nom) { return !nom || VIRTUELLES.test(String(nom)); }
+// L'imprimante à utiliser : celle par défaut si c'est une vraie, sinon la première vraie imprimante de la liste.
+// (Sous Windows, l'imprimante par défaut se règle compte par compte : dans la session de l'enfant, c'est souvent
+// encore « Microsoft Print to PDF », même quand la vraie imprimante est installée.)
+function choisirImprimante(liste) {
+  const l = (Array.isArray(liste) ? liste : []).filter((p) => p && p.name && !imprimanteVirtuelle(p.name) && !imprimanteVirtuelle(p.displayName || p.name));
+  return l.find((p) => p.isDefault) || l[0] || null;
+}
 
-module.exports = { imprimanteVirtuelle, normaliser, active, jourLocal, dossierPour, charger, corpsLettre, enTete, lettreA4, DEFAUTS };
+module.exports = { imprimanteVirtuelle, choisirImprimante, normaliser, active, jourLocal, dossierPour, charger, corpsLettre, enTete, lettreA4, DEFAUTS };

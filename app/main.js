@@ -539,8 +539,9 @@ async function imprimerLettre(s) {
     await w.loadFile(tmp);
     await new Promise((r) => setTimeout(r, 300)); // la police cursive : chargée avec la page, on laisse le temps de la poser
     // Pas d'imprimante par défaut, ou une imprimante sans papier (PDF, OneNote…) : échec, les personnages restent coincés.
-    const def = (await w.webContents.getPrintersAsync()).find((p) => p.isDefault);
-    if (!def || SURPRISE.imprimanteVirtuelle(def.name) || SURPRISE.imprimanteVirtuelle(def.displayName)) return { ok: false, raison: def ? 'imprimante sans papier : ' + def.name : 'pas d’imprimante par défaut' };
+    const toutes = await w.webContents.getPrintersAsync();
+    const def = SURPRISE.choisirImprimante(toutes);
+    if (!def) return { ok: false, raison: toutes.length ? 'aucune vraie imprimante pour ce compte (' + toutes.map((p) => p.name).join(', ') + ')' : 'aucune imprimante pour ce compte' };
     return await new Promise((resolve) => {
       // Sans imprimante (ou imprimante éteinte et sans file d'attente), Chromium répond ok = false.
       w.webContents.print({ silent: true, deviceName: def.name, printBackground: true, pageSize: 'A4', margins: { marginType: 'default' } }, (ok, raison) => resolve(ok ? { ok: true } : { ok: false, raison: String(raison || '') }));
