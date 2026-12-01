@@ -28,6 +28,12 @@ const base = {
   assert.strictEqual(sans.messageEchec, S.DEFAUTS.messageEchec);
   assert.strictEqual(sans.id, 'surprise-2026-12-01');
   assert.strictEqual(sans.attente, 1, 'notification presque tout de suite par défaut');
+  assert.strictEqual(sans.libererSansImprimante, false, 'par défaut, il faut une vraie impression');
+  assert.strictEqual(sans.dureeSortie, 4); assert.strictEqual(sans.cri, '');
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { dureeSortie: 25, cri: 'Au secours !' })).dureeSortie, 25);
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { dureeSortie: 500 })).dureeSortie, 90, 'au plus 90 s');
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { libererSansImprimante: true })).libererSansImprimante, true);
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { libererSansImprimante: 'oui' })).libererSansImprimante, false, 'seulement true');
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 30 })).attente, 30);
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 99999 })).attente, 600, 'au plus 10 minutes');
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 'n’importe quoi' })).attente, 1);
@@ -85,5 +91,17 @@ const base = {
 {
   ['Microsoft Print to PDF', 'Microsoft XPS Document Writer', 'OneNote (Desktop)', 'Fax', 'PDF24', '', null].forEach((n) => assert.ok(S.imprimanteVirtuelle(n), 'virtuelle : ' + n));
   ['HP DeskJet 2700 series', 'Canon TS5100 series', 'EPSON ET-2810 Series', 'Brother HL-L2350DW'].forEach((n) => assert.ok(!S.imprimanteVirtuelle(n), 'vraie : ' + n));
+  const pdf = { name: 'Microsoft Print to PDF', isDefault: true }, hp = { name: 'HP DeskJet 2700 series', isDefault: false }, canon = { name: 'Canon TS5100', isDefault: false };
+  assert.strictEqual(S.choisirImprimante([pdf, hp, canon]), hp, 'défaut virtuelle : la première vraie');
+  assert.strictEqual(S.choisirImprimante([pdf, hp, Object.assign({}, canon, { isDefault: true })]).name, 'Canon TS5100', 'la vraie par défaut d’abord');
+  assert.strictEqual(S.choisirImprimante([pdf, { name: 'OneNote (Desktop)' }]), null, 'que des virtuelles : aucune');
+  assert.strictEqual(S.choisirImprimante([]), null);
+  // Le PC de Jon : Adobe PDF, une vieille D810 sur LPT1, la HP en Wi-Fi, Print to PDF (par défaut), OneNote.
+  const pc = [{ name: 'Adobe PDF' }, { name: 'D810' }, { name: 'HP6FCD96 (HP ENVY 4500 series)' }, { name: 'Microsoft Print to PDF', isDefault: true }, { name: 'OneNote (Desktop)' }];
+  assert.ok(S.imprimanteVirtuelle('Adobe PDF'));
+  assert.strictEqual(S.choisirImprimante(pc).name, 'HP6FCD96 (HP ENVY 4500 series)', 'la marque connue passe devant la D810');
+  assert.strictEqual(S.choisirImprimante(pc, 'HP ENVY').name, 'HP6FCD96 (HP ENVY 4500 series)', 'imprimante choisie par le parent');
+  assert.strictEqual(S.choisirImprimante(pc, 'D810').name, 'D810');
+  assert.strictEqual(S.choisirImprimante(pc, 'introuvable').name, 'HP6FCD96 (HP ENVY 4500 series)', 'nom inconnu : on retombe sur le choix automatique');
   console.log('imprimantes : ok');
 }

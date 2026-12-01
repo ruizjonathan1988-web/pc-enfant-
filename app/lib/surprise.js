@@ -41,6 +41,17 @@ function normaliser(brut) {
     lettre,
     signature: (Array.isArray(brut.signature) ? brut.signature : [brut.signature]).map((p) => texte(p, 200)).filter(Boolean).slice(0, 6),
     panneaux: (Array.isArray(brut.panneaux) ? brut.panneaux : []).map((p) => texte(p, 60)).filter(Boolean).slice(0, 4),
+    // Vrai : la pièce jointe se débloque au clic sur Imprimer même sans imprimante (le parent a déjà posé la lettre
+    // imprimée à côté de l'imprimante). La lettre part quand même si une vraie imprimante répond.
+    libererSansImprimante: brut.libererSansImprimante === true,
+    // Ce que les personnages crient en boucle tant qu'ils sont coincés (voix française du PC), sauf si le parent a
+    // déposé son propre enregistrement (son.mp3, son.m4a ou son.wav à côté de la vidéo).
+    cri: texte(brut.cri, 80),
+    // Un bout du nom de l'imprimante à utiliser (par exemple « HP ENVY ») : utile quand le compte de l'enfant a
+    // « Microsoft Print to PDF » par défaut, ou plusieurs imprimantes installées.
+    imprimante: texte(brut.imprimante, 80),
+    // Durée de la sortie après l'impression, en secondes (2 à 90) : le temps que la feuille sorte vraiment.
+    dureeSortie: Number.isFinite(Number(brut.dureeSortie)) && brut.dureeSortie !== null && brut.dureeSortie !== '' ? Math.max(2, Math.min(90, Math.round(Number(brut.dureeSortie)))) : 4,
     // Secondes entre l'arrivée sur le bureau et la notification (pour laisser le temps de s'installer) : 0 à 600.
     attente: Number.isFinite(Number(brut.attente)) && brut.attente !== null && brut.attente !== '' ? Math.max(0, Math.min(600, Math.round(Number(brut.attente)))) : 1
   };
@@ -67,6 +78,7 @@ function charger(base, prenom, compte, lireJson) {
   const s = normaliser(lireJson(path.join(d, 'surprise.json'), null)); if (!s) return null;
   const v = path.join(d, 'video.mp4');
   s.video = fs.existsSync(v) ? v : null;
+  s.son = ['son.mp3', 'son.m4a', 'son.wav'].map((n) => path.join(d, n)).find((f) => fs.existsSync(f)) || null;
   return s;
 }
 
@@ -102,7 +114,20 @@ p{margin:0 0 4mm}
 
 // Une « imprimante » qui ne sort pas de papier (fichier PDF, OneNote, fax…) : avec elle, l'impression « réussit »
 // sans feuille, et les personnages seraient libérés pour rien. On la traite comme une imprimante absente.
-const VIRTUELLES = /(print to pdf|imprimer au format pdf|microsoft xps|xps document|onenote|\bfax\b|pdf ?creator|pdf24|cutepdf|bullzip|send to|envoyer vers)/i;
+const VIRTUELLES = /(print to pdf|adobe pdf|foxit|nitro pdf|imprimer au format pdf|microsoft xps|xps document|onenote|\bfax\b|pdf ?creator|pdf24|cutepdf|bullzip|send to|envoyer vers)/i;
 function imprimanteVirtuelle(nom) { return !nom || VIRTUELLES.test(String(nom)); }
+// L'imprimante à utiliser : celle par défaut si c'est une vraie, sinon la première vraie imprimante de la liste.
+// (Sous Windows, l'imprimante par défaut se règle compte par compte : dans la session de l'enfant, c'est souvent
+// encore « Microsoft Print to PDF », même quand la vraie imprimante est installée.)
+// voulue : un bout du nom choisi par le parent dans surprise.json (« imprimante »), prioritaire s'il existe.
+// Sinon : la vraie imprimante par défaut, puis une imprimante d'une marque connue (une vieille imprimante sur LPT1
+// restée installée ne passe pas devant), puis la première vraie.
+const MARQUES = /\b(hp|canon|epson|brother|samsung|lexmark|xerox|kyocera|ricoh|oki|dell|konica|sharp|pantum)\b/i;
+function choisirImprimante(liste, voulue) {
+  const l = (Array.isArray(liste) ? liste : []).filter((p) => p && p.name && !imprimanteVirtuelle(p.name) && !imprimanteVirtuelle(p.displayName || p.name));
+  const v = String(voulue || '').trim().toLowerCase();
+  const nom = (p) => (p.name + ' ' + (p.displayName || '')).toLowerCase();
+  return (v && l.find((p) => nom(p).includes(v))) || l.find((p) => p.isDefault) || l.find((p) => MARQUES.test(nom(p))) || l[0] || null;
+}
 
-module.exports = { imprimanteVirtuelle, normaliser, active, jourLocal, dossierPour, charger, corpsLettre, enTete, lettreA4, DEFAUTS };
+module.exports = { imprimanteVirtuelle, choisirImprimante, normaliser, active, jourLocal, dossierPour, charger, corpsLettre, enTete, lettreA4, DEFAUTS };

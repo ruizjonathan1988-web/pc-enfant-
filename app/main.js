@@ -510,7 +510,7 @@ function surpriseLue() {
 function surprisePublique() {
   try {
     const s = surpriseLue(); if (!s) return null;
-    return Object.assign({}, s, { video: s.video ? versUrl(s.video) : null, actif: SURPRISE.active(s, new Date()), aujourdhui: SURPRISE.jourLocal() });
+    return Object.assign({}, s, { video: s.video ? versUrl(s.video) : null, son: s.son ? versUrl(s.son) : null, actif: SURPRISE.active(s, new Date()), aujourdhui: SURPRISE.jourLocal() });
   } catch (e) { return null; }
 }
 // Imprimer la lettre : directement sur l'imprimante par défaut, sans la fenêtre de Windows (c'est le jeu : la lettre
@@ -519,6 +519,12 @@ function surprisePublique() {
 // et la page préparée est gardée dans global.__floconDerniereImpression pour que le robot la vérifie.
 poser('imprimerSurprise', async () => {
   const s = surpriseLue(); if (!s) return { ok: false, raison: 'pas de lettre' };
+  const r = await imprimerLettre(s);
+  // Option du parent : la lettre est déjà prête à côté de l'imprimante, la surprise ne dépend pas de la machine.
+  if (!r.ok && s.libererSansImprimante) return { ok: true, sansImpression: true, raison: r.raison };
+  return r;
+});
+async function imprimerLettre(s) {
   const html = SURPRISE.lettreA4(s, 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, 'ui', 'fonts', 'playwrite-fr-trad.woff2')).toString('base64'));
   if (process.env.FLOCON_CAMERA_FACTICE === '1') {
     global.__floconDerniereImpression = html;
@@ -533,15 +539,16 @@ poser('imprimerSurprise', async () => {
     await w.loadFile(tmp);
     await new Promise((r) => setTimeout(r, 300)); // la police cursive : chargée avec la page, on laisse le temps de la poser
     // Pas d'imprimante par défaut, ou une imprimante sans papier (PDF, OneNote…) : échec, les personnages restent coincés.
-    const def = (await w.webContents.getPrintersAsync()).find((p) => p.isDefault);
-    if (!def || SURPRISE.imprimanteVirtuelle(def.name) || SURPRISE.imprimanteVirtuelle(def.displayName)) return { ok: false, raison: def ? 'imprimante sans papier : ' + def.name : 'pas d’imprimante par défaut' };
+    const toutes = await w.webContents.getPrintersAsync();
+    const def = SURPRISE.choisirImprimante(toutes, s.imprimante);
+    if (!def) return { ok: false, raison: toutes.length ? 'aucune vraie imprimante pour ce compte (' + toutes.map((p) => p.name).join(', ') + ')' : 'aucune imprimante pour ce compte' };
     return await new Promise((resolve) => {
       // Sans imprimante (ou imprimante éteinte et sans file d'attente), Chromium répond ok = false.
       w.webContents.print({ silent: true, deviceName: def.name, printBackground: true, pageSize: 'A4', margins: { marginType: 'default' } }, (ok, raison) => resolve(ok ? { ok: true } : { ok: false, raison: String(raison || '') }));
     });
   } catch (e) { return { ok: false, raison: e.message }; }
   finally { setTimeout(() => { try { w.destroy(); } catch (e) { /* rien */ } try { fs.unlinkSync(tmp); } catch (e) { /* rien */ } }, 3000); }
-});
+}
 
 poser('init', () => {
   const ds = dossiers();
