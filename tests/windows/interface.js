@@ -1884,6 +1884,17 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     (async () => { while (etat.actif) { try { const b = await page.screenshot({ type: 'jpeg', quality: 72 }); fs.writeFileSync(path.join(d, String(i++).padStart(4, '0') + '.jpg'), b); temps.push(Date.now() - t0); } catch (e) { await pause(100); } } })();
     return () => { etat.actif = false; fs.writeFileSync(path.join(d, 'temps.json'), JSON.stringify(temps)); };
   }
+  await etape('Courrier : « Papa » par défaut, elle peut toujours lui écrire, l’icône est sur son bureau', async () => {
+    fs.rmSync(path.join(BASE, 'surprise'), { recursive: true, force: true });
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    await page.waitForSelector('[data-ico="courrier"]');
+    await page.locator('[data-ico="courrier"]').dblclick();
+    await clic(fen('interne:courrier') + ' [data-a="balEcrire"]');
+    assert.deepStrictEqual(await page.locator('[data-in="balA"] option').allInnerTexts(), ['Papa'], 'elle écrit à Papa');
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+    // Les étapes de la lettre surprise qui suivent se jouent sans adulte choisi : l'icône ne vient alors que de la surprise.
+    await page.evaluate(() => { S.profil.courrierParents = []; sauverProfil(); }); await pause(800);
+  });
   await etape('Lettre surprise : rien hors des dates', async () => {
     deposer('2000-01-01', '2000-01-31');
     await lancer(); await page.waitForSelector('.bureau-flocon');

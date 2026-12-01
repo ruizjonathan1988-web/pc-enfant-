@@ -86,10 +86,14 @@
   }
   const reponseA = (d, idEnvoyee) => normaliser(d).lettres.find((x) => x.sens === 'recu' && x.repondA === idEnvoyee) || null;
   // Les destinataires possibles : les expéditeurs des lettres reçues (le plus récent d'abord, sans doublon).
-  function correspondants(d) {
-    const v = []; normaliser(d).lettres.forEach((x) => { if (x.sens === 'recu' && x.de && !v.includes(x.de)) v.push(x.de); });
+  // « parents » : les adultes à qui elle peut toujours écrire (« Papa »), choisis dans l'Espace parent, en premier.
+  function correspondants(d, parents) {
+    const v = []; const ajouter = (n) => { n = ligne(n, 80); if (n && !v.includes(n)) v.push(n); };
+    nomsParents(parents).forEach(ajouter);
+    normaliser(d).lettres.forEach((x) => { if (x.sens === 'recu') ajouter(x.de); });
     return v;
   }
+  const nomsParents = (p) => (Array.isArray(p) ? p : String(p == null ? '' : p).split(',')).map((n) => ligne(n, 40)).filter(Boolean).slice(0, 4);
   const recues = (d) => normaliser(d).lettres.filter((x) => x.sens === 'recu');
   const envoyees = (d) => normaliser(d).lettres.filter((x) => x.sens === 'envoye');
   // Les réponses du parent pas encore annoncées sur le bureau.
@@ -123,5 +127,5 @@
     return r;
   }
 
-  return { FICHIER, MAX_TEXTE, partage, ajouterReponse, importer, vide, normaliser, trouver, garderSurprise, marquerLibere, marquerLu, marquerNotifiee, envoyer, repondre, reponseA, correspondants, recues, envoyees, aNotifier, nonLues };
+  return { FICHIER, MAX_TEXTE, nomsParents, partage, ajouterReponse, importer, vide, normaliser, trouver, garderSurprise, marquerLibere, marquerLu, marquerNotifiee, envoyer, repondre, reponseA, correspondants, recues, envoyees, aNotifier, nonLues };
 });

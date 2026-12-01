@@ -75,3 +75,11 @@ console.log('relecture : ok');
   assert.strictEqual(C.partage(b).lettres[0].reponse.de, 'Père Noël', 'le téléphone voit qu’elle a sa réponse');
   console.log('téléphone : ok');
 }
+
+// « Papa » : toujours dans la liste, en premier, même sans lettre reçue.
+assert.deepStrictEqual(C.correspondants(C.vide(), ['Papa']), ['Papa']);
+assert.deepStrictEqual(C.nomsParents('Papa, Maman ,,'), ['Papa', 'Maman']);
+{ const d = C.garderSurprise(C.vide(), { id: 's', expediteur: 'Père Noël', lettre: ['Bonjour'] });
+  assert.deepStrictEqual(C.correspondants(d, ['Papa']), ['Papa', 'Père Noël']);
+  assert.deepStrictEqual(C.correspondants(d, []), ['Père Noël'], 'sans adulte choisi'); }
+console.log('papa : ok');
