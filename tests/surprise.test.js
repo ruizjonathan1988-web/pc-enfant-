@@ -37,6 +37,10 @@ const base = {
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 30 })).attente, 30);
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 99999 })).attente, 600, 'au plus 10 minutes');
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 'n’importe quoi' })).attente, 1);
+  assert.strictEqual(sans.reparation, null, 'pas de réparation par défaut');
+  const rep = S.normaliser(Object.assign({}, base, { reparation: { id: 'accents', titre: 'Mise à jour', texte: 'Je remets les lettres.', fin: 'Réparé !' } })).reparation;
+  assert.deepStrictEqual(rep, { id: 'accents', titre: 'Mise à jour', texte: 'Je remets les lettres.', fin: 'Réparé !' });
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { reparation: { titre: 'sans id' } })).reparation, null, 'une réparation a besoin d’un id');
   console.log('nettoyage : ok');
 }
 

@@ -2003,6 +2003,20 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     await appli.evaluate(() => { global.__floconImpression = 'ok'; });
     await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
   });
+  await etape('Lettre surprise : la « mise à jour » remet les lettres en place, une seule fois, puis ouvre la boîte', async () => {
+    deposer(jour(-1), jour(1), 1, { id: 'robot-sans-imprimante', libererSansImprimante: true, reparation: { id: 'robot-accents', titre: 'Mise à jour de ton ordinateur', texte: 'Les personnages ont mélangé les lettres.', fin: 'Tout est réparé !' } });
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    await page.waitForSelector('#reparation .rep-lettre span.casse', { timeout: 15000 });
+    assert.ok(/Ã/.test(await page.textContent('#reparation .rep-lettre')), 'les accents apparaissent d’abord abîmés');
+    await page.waitForSelector('#reparation .rep-etat:has-text("Réparation terminée")', { timeout: 20000 });
+    assert.ok(!/Ã/.test(await page.textContent('#reparation .rep-lettre')) && /Chère Testine/.test(await page.textContent('#reparation .rep-lettre')), 'puis remis en place');
+    assert.ok(profil().reparations && profil().reparations['robot-accents'], 'notée dans son profil');
+    await clic('#rep-ouvrir');
+    await page.waitForSelector(fen('interne:courrier') + ' .lettre-manuscrite:has-text("Chère Testine")');
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+    await lancer(); await page.waitForSelector('.bureau-flocon'); await pause(4000);
+    assert.strictEqual(await page.locator('#reparation').count(), 0, 'une seule fois');
+  });
   fs.rmSync(path.join(BASE, 'surprise'), { recursive: true, force: true });
   if (filmEnCours) filmEnCours();
   await etape('Espace parent : refaire l’atelier', async () => {

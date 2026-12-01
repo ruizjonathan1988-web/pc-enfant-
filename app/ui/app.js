@@ -807,7 +807,7 @@ function apresRendu() {
   if (typeof visitesApresRendu === 'function') visitesApresRendu();
   if (typeof apresRenduBureau === 'function') apresRenduBureau();
   // Lettre surprise (courrier.js) : la notification à l'ouverture du bureau, la vidéo et les animations de la fenêtre.
-  if (typeof courrierApresRendu === 'function') { courrierApresRendu(); verifierSurprise(); verifierReponses(); }
+  if (typeof courrierApresRendu === 'function') { balMigrer(); courrierApresRendu(); verifierReparation(); verifierSurprise(); verifierReponses(); }
 }
 function sauverToile(id) {
   const c = document.getElementById(id); if (!c) return;

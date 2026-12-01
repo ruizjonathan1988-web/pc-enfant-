@@ -28,7 +28,7 @@ function courrierSurBureau() {
 
 // ---------- la notification (une seule fois) ----------
 function verifierSurprise() {
-  const s = surprise(); if (!s || S.ecran !== 'bureau' || COUR.notifVue) return;
+  const s = surprise(); if (!s || S.ecran !== 'bureau' || COUR.notifVue || document.getElementById('reparation')) return;
   const x = suiviSurprise(); if (x.notifiee) return;
   COUR.notifVue = true;
   setTimeout(() => {
@@ -336,5 +336,56 @@ Object.assign(SAISIES, {
   balPReponse: (v, el) => { if (S.voile && S.voile.bal) S.voile.bal.brouillons[el.dataset.id] = v; },
   balPSigne: (v, el) => { if (S.voile && S.voile.bal) S.voile.bal.signes[el.dataset.id] = v; }
 });
-// Au démarrage : la boîte est lue, pour l'icône du bureau et les réponses à annoncer.
+// Au démarrage : la boîte est lue, pour l'icône du bureau et les réponses à annoncer. Une lettre surprise déjà
+// annoncée avant la boîte aux lettres (versions 1.8) y est rangée, libérée si elle a été imprimée.
+// (Appelé après chaque rendu, une fois que le profil et la boîte sont là.)
+function balMigrer() {
+  if (BAL.migre || !BAL.d || !S.profil || !D) return;
+  BAL.migre = true;
+  const s = surprise(); const x = s && S.profil.surprises && S.profil.surprises[s.id];
+  if (s && x && x.notifiee && !COURRIER.trouver(BAL.d, 'surprise:' + s.id)) {
+    let d = COURRIER.garderSurprise(BAL.d, s);
+    if (x.imprimee) d = COURRIER.marquerLu(COURRIER.marquerLibere(d, s.id), 'surprise:' + s.id);
+    balChanger(d).then(() => render()).catch(() => {});
+  }
+}
 balCharger().then(() => { if (S.ecran === 'bureau') render(); }).catch(() => {});
+
+// ---------- la « mise à jour » qui remet les lettres en place ----------
+// Le texte abîmé est calculé comme une lettre UTF-8 lue de travers (« Père » → « PÃ¨re ») ; chaque caractère
+// abîmé reprend sa place, un par un, pendant que la barre avance. Une seule fois par réparation (son « id »).
+const abime = (c) => { try { return /[^\x00-\x7F]/.test(c) ? unescape(encodeURIComponent(c)) : c; } catch (e) { return c; } };
+function verifierReparation() {
+  const s = surprise(); const r = s && s.reparation; if (!r || S.ecran !== 'bureau' || COUR.repVue) return;
+  const faites = (S.profil.reparations || {}); if (faites[r.id]) return;
+  COUR.repVue = true;
+  setTimeout(() => {
+    if (S.ecran !== 'bureau') { COUR.repVue = false; return; }
+    S.profil.reparations = Object.assign({}, S.profil.reparations, { [r.id]: new Date().toISOString() });
+    try { sauverProfil(); } catch (e) { /* rien */ }
+    const echantillon = [s.lettre[0], s.lettre[1], (s.signature || []).join(' ')].filter(Boolean).join('\n').slice(0, 420);
+    const chars = [...echantillon];
+    const v = document.createElement('div'); v.id = 'reparation'; v.className = 'reparation';
+    v.innerHTML = `<div class="rep-carte"><div class="rep-tete"><span class="rep-roue" aria-hidden="true">⚙️</span><b>${esc(r.titre)}</b></div>
+      <p class="rep-texte">${esc(r.texte)}</p>
+      <div class="rep-lettre lettre-manuscrite">${chars.map((c, i) => c === '\n' ? '<br>' : `<span data-i="${i}" class="${abime(c) !== c ? 'casse' : ''}">${esc(abime(c))}</span>`).join('')}</div>
+      <div class="rep-barre"><i></i></div><p class="rep-etat muet">Réparation des lettres… <b>0 %</b></p>
+      <div class="rep-bas"></div></div>`;
+    document.body.appendChild(v);
+    const casses = [...v.querySelectorAll('.rep-lettre span.casse')];
+    const total = Math.max(1, casses.length); let k = 0;
+    const barre = v.querySelector('.rep-barre i'), etat = v.querySelector('.rep-etat b');
+    const pas = () => {
+      if (k < casses.length) { const sp = casses[k]; sp.textContent = chars[Number(sp.dataset.i)]; sp.classList.remove('casse'); sp.classList.add('repare'); k++; }
+      const pc = Math.round(k / total * 100); barre.style.width = pc + '%'; etat.textContent = pc + ' %';
+      if (k < casses.length) setTimeout(pas, Math.max(90, 5200 / total));
+      else setTimeout(() => {
+        v.querySelector('.rep-etat').innerHTML = '<b>Réparation terminée !</b>'; v.querySelector('.rep-roue').classList.add('arretee');
+        v.querySelector('.rep-bas').innerHTML = `<p>${esc(r.fin)}</p><div class="rang" style="justify-content:center"><button class="btn" id="rep-ouvrir">📬 Ouvrir ma boîte aux lettres</button><button class="btn doux" id="rep-fermer">Plus tard</button></div>`;
+        v.querySelector('#rep-ouvrir').onclick = () => { v.remove(); ouvrirCourrier('surprise:' + s.id); };
+        v.querySelector('#rep-fermer').onclick = () => v.remove();
+      }, 500);
+    };
+    setTimeout(pas, 1600);
+  }, 1500);
+}

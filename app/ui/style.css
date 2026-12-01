@@ -1184,3 +1184,19 @@ body.menu-flocon #site{visibility:hidden}
 .bal-texte{min-height:240px;resize:vertical;font-size:20px;line-height:40px;padding:0 12px;background:repeating-linear-gradient(transparent 0 39px,#EADFD3 39px 40px);background-attachment:local}
 .bal-p-item{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:rgba(255,255,255,.6)}
 .bal-p-texte{font-size:16px}
+
+/* La « mise à jour » qui remet les lettres en place (courrier.js) */
+.reparation{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(40,30,25,.55);animation:rep-voile .4s}
+@keyframes rep-voile{from{opacity:0}}
+.rep-carte{width:min(760px,92vw);max-height:90vh;overflow:auto;background:#FFFBF5;border-radius:20px;padding:22px 28px;box-shadow:0 24px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:12px}
+.rep-tete{display:flex;align-items:center;gap:12px;font-size:22px}
+.rep-roue{display:inline-block;font-size:30px;animation:rep-roue 1.4s linear infinite}.rep-roue.arretee{animation:none}
+@keyframes rep-roue{to{transform:rotate(360deg)}}
+.rep-texte{margin:0;font-size:17px;line-height:1.5}
+.rep-lettre{background:#fff;border-radius:12px;padding:12px 18px;font-size:18px;line-height:1.9}
+.rep-lettre .casse{color:#C8102E;background:rgba(200,16,46,.08);border-radius:3px}
+.rep-lettre .repare{color:#2E9B57;animation:rep-ok .8s}
+@keyframes rep-ok{0%{background:rgba(46,155,87,.35)}100%{background:transparent}}
+.rep-barre{height:10px;border-radius:99px;background:#F1E6DC;overflow:hidden}.rep-barre i{display:block;height:100%;width:0;background:#2E9B57;transition:width .2s}
+.rep-etat{margin:0;text-align:center}
+.rep-bas p{font-size:17px;line-height:1.5;margin:0 0 10px}
