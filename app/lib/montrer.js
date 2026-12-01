@@ -76,11 +76,13 @@
   }
 
   // ---- par le téléphone (tableau parent) ----
+  // Le téléphone ne voit pas la clé (elle contient le chemin du fichier) : seulement une empreinte courte.
+  const ref = (k) => { let h = 0x811c9dc5; for (const c of String(k)) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return 'm' + h.toString(36); };
   // Ce qu'elle publie pour le parent : les 20 dernières créations montrées, avec son mot et la réponse.
   function partage(d, maintenant) {
     const r = normaliser(d);
     return { version: 1, le: new Date(maintenant || Date.now()).toISOString(), signature: r.signature,
-      montrees: r.montrees.slice(0, 20).map((x) => ({ cle: x.cle, titre: x.titre, genre: x.genre, le: x.le, mot: x.mot || '', img: x.img && /^file:/i.test(x.img) ? x.img : '', video: !!x.video,
+      montrees: r.montrees.slice(0, 20).map((x) => ({ ref: ref(x.cle), titre: x.titre, genre: x.genre, le: x.le, mot: x.mot || '', img: x.img && /^file:/i.test(x.img) ? x.img : '', video: !!x.video,
         reponse: x.reponse ? { texte: x.reponse.texte, signe: x.reponse.signe, le: x.reponse.le } : null })) };
   }
   // Une réponse écrite au téléphone, ajoutée à la liste déposée par le tableau parent (les 100 dernières).
@@ -97,9 +99,9 @@
     let r = normaliser(d); let n = 0;
     (Array.isArray(liste) ? liste : []).forEach((y) => {
       if (!y || !y.id || !y.cle) return;
-      const x = r.montrees.find((m) => m.cle === y.cle); if (!x) return;
+      const x = r.montrees.find((m) => ref(m.cle) === y.cle || m.cle === y.cle); if (!x) return;
       if (x.reponse && (x.reponse.id === y.id || String(x.reponse.le) >= String(y.le))) return;
-      r = repondre(r, y.cle, y.texte, y.signe, y.le, y.id); n++;
+      r = repondre(r, x.cle, y.texte, y.signe, y.le, y.id); n++;
     });
     return { d: r, n };
   }
@@ -134,5 +136,5 @@
   }
   const libelle = (mot) => 'Montrer à ' + (mot || 'un adulte');
 
-  return { FICHIER, partage, ajouterReponse, importer, MAX_MONTREES, MAX_NOTES_BUREAU, MAX_TEXTE, vide, normaliser, cle, trouver, estMontree, montrer, retirer, repondre, ranger, signer, notesBureau, pourParent, motParent, libelle };
+  return { FICHIER, ref, partage, ajouterReponse, importer, MAX_MONTREES, MAX_NOTES_BUREAU, MAX_TEXTE, vide, normaliser, cle, trouver, estMontree, montrer, retirer, repondre, ranger, signer, notesBureau, pourParent, motParent, libelle };
 });

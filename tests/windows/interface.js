@@ -277,7 +277,9 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
   });
   await etape('Bureau : icônes, sélection, « Ouvrir », double-clic, retour au bureau', async () => {
     await page.waitForSelector('#bureau-icones [data-ico="bd"]');
-    assert.strictEqual(await page.locator('#bureau-icones [data-ico]').count(), 6, 'six icônes (l’Atelier 3D arrive au niveau 2)');
+    assert.strictEqual(await page.locator('#bureau-icones [data-ico]').count(), 7, 'sept icônes, dont le Courrier (l’Atelier 3D arrive au niveau 2)');
+    assert.strictEqual(await page.locator('#bureau-icones [data-ico="courrier"]').count(), 1, 'le Courrier : elle peut écrire à Papa');
+    assert.strictEqual(await page.locator('#bureau-icones [data-ico="cubes"]').count(), 0, 'pas encore l’Atelier 3D');
     await clic('[data-ico="bd"]'); await page.waitForSelector('[data-ico="bd"].sel');
     await clic('[data-ouvrir="bd"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'bd');
     await page.waitForSelector('#taches-centre .tb.actif[data-k="interne:bd"]');
@@ -761,7 +763,7 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     const m = copie().montrees.find((x) => x.titre === 'Explo récent');
     assert.ok(m && m.mot === 'Pour toi, Papa' && /^data:image\/jpeg;base64,/.test(m.vignette || ''), 'publiée avec son mot et une vignette');
     assert.ok(!JSON.stringify(copie()).includes('Mes créations'), 'le chemin de ses fichiers ne part pas');
-    fs.writeFileSync(path.join(BASE, 'enfants', 'test', 'montrer-reponses.json'), JSON.stringify([{ id: 'tel-robot-m', cle: m.cle, texte: 'Je l’accroche dans mon bureau !', signe: 'Papa', le: new Date(Date.now() + 1000).toISOString() }]));
+    fs.writeFileSync(path.join(BASE, 'enfants', 'test', 'montrer-reponses.json'), JSON.stringify([{ id: 'tel-robot-m', cle: m.ref, texte: 'Je l’accroche dans mon bureau !', signe: 'Papa', le: new Date(Date.now() + 1000).toISOString() }]));
     await lancer(); await page.waitForSelector('.bureau-flocon');
     await page.waitForSelector('#bureau-droite .montrer-note:has-text("Je l’accroche")', { timeout: 20000 });
     await clic('#bureau-droite [data-a="montrerRanger"]'); await page.waitForSelector('#bureau-droite .montrer-note', { state: 'detached' });

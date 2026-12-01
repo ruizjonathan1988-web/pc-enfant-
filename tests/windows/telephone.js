@@ -48,7 +48,7 @@ const post = (u, corps, jeton) => fetch(B + u, { method: 'POST', headers: Object
   // « Montrer à Papa » par le téléphone.
   const MCOPIE = path.join(DOSSIER, 'boite', compte.toLowerCase(), 'montrer.json');
   const MREP = path.join(DOSSIER, 'enfants', compte.toLowerCase(), 'montrer-reponses.json');
-  fs.writeFileSync(MCOPIE, JSON.stringify({ version: 1, signature: 'Papa', montrees: [{ cle: 'creations:robot', titre: 'Mon robot', genre: 'Dessin', le: new Date().toISOString(), mot: 'Il marche tout seul', vignette: 'data:image/jpeg;base64,AAAA', reponse: null }] }));
+  fs.writeFileSync(MCOPIE, JSON.stringify({ version: 1, signature: 'Papa', montrees: [{ ref: 'creations:robot', titre: 'Mon robot', genre: 'Dessin', le: new Date().toISOString(), mot: 'Il marche tout seul', vignette: 'data:image/jpeg;base64,AAAA', reponse: null }] }));
   const vu = (await (await fetch(B + '/api/montrer', { headers: { Authorization: 'Bearer ' + ok.jeton } })).json()).enfants.find((x) => x.compte === compte);
   assert.ok(vu && vu.montrees[0].mot === 'Il marche tout seul' && vu.montrees[0].vignette, 'sa création et son mot au téléphone');
   assert.strictEqual((await post('/api/montrer', { compte, cle: 'autre', texte: 'x' }, ok.jeton)).status, 404, 'pas de réponse à une création inconnue');

@@ -142,9 +142,9 @@ async function traiter(req, res) {
     return repondre(res, 200, { enfants: c.enfants.map((e) => {
       const f = C.pour(e.compte); const copie = lireJson(f.montrer, null) || {}; const att = lireJson(f.montrerReponses, []) || [];
       const montrees = (Array.isArray(copie.montrees) ? copie.montrees : []).slice(0, 20).map((x) => {
-        const derniere = att.filter((r) => r.cle === x.cle).pop();
+        const derniere = att.filter((r) => r.cle === x.ref).pop();
         const enAttente = derniere && (!x.reponse || String(derniere.le) > String(x.reponse.le)) ? { texte: derniere.texte, signe: derniere.signe, le: derniere.le, arrivee: false } : null;
-        return { cle: x.cle, titre: x.titre, genre: x.genre, le: x.le, mot: x.mot || '', video: !!x.video, vignette: /^data:image\/jpeg;base64,/.test(x.vignette || '') ? x.vignette : '',
+        return { cle: x.ref, titre: x.titre, genre: x.genre, le: x.le, mot: x.mot || '', video: !!x.video, vignette: /^data:image\/jpeg;base64,/.test(x.vignette || '') ? x.vignette : '',
           reponse: enAttente || (x.reponse ? Object.assign({ arrivee: true }, x.reponse) : null) };
       });
       return { compte: e.compte, prenom: e.prenom, signature: copie.signature || '', montrees };
@@ -155,7 +155,7 @@ async function traiter(req, res) {
     const c = config(); const e = E.trouver(c, corps.compte);
     if (!e) return repondre(res, 400, { erreur: 'demande' });
     const f = C.pour(e.compte); const copie = lireJson(f.montrer, null) || {};
-    if (!(copie.montrees || []).some((x) => x.cle === corps.cle)) return repondre(res, 404, { erreur: 'creation' });
+    if (!(copie.montrees || []).some((x) => x.ref === corps.cle)) return repondre(res, 404, { erreur: 'creation' });
     const l = MONTRER.ajouterReponse(lireJson(f.montrerReponses, []), { cle: corps.cle, texte: corps.texte, signe: corps.signe || copie.signature || 'Papa' });
     if (!l) return repondre(res, 400, { erreur: 'vide' });
     ecrireJson(f.montrerReponses, l);

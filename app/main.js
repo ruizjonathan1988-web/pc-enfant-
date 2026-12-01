@@ -673,11 +673,11 @@ poser('courrierReponses', () => lireJson(fichiers().reponses, []) || []);
 // dossier personnel), reprise de la copie précédente quand rien n'a changé.
 poser('montrerPartager', (copie) => {
   const f = fichiers().montrer; const avant = lireJson(f, null) || {};
-  const deja = new Map((avant.montrees || []).filter((x) => x && x.vignette).map((x) => [x.cle, x.vignette]));
+  const deja = new Map((avant.montrees || []).filter((x) => x && x.vignette).map((x) => [x.ref, x.vignette]));
   const chez = path.resolve(os.homedir()).toLowerCase();
   const l = (Array.isArray(copie && copie.montrees) ? copie.montrees : []).slice(0, 20).map((x) => {
     const y = Object.assign({}, x); delete y.vignette;
-    if (deja.has(x.cle)) y.vignette = deja.get(x.cle);
+    if (deja.has(x.ref)) y.vignette = deja.get(x.ref);
     else if (x.img) {
       try {
         const p = path.resolve(decodeURIComponent(new URL(x.img).pathname).replace(/^\/([A-Za-z]:)/, '$1'));
