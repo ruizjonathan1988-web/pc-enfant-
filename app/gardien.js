@@ -101,7 +101,10 @@ function verrous(sid, config) {
   const base = 'HKU\\' + sid;
   const cles = [
     [base + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'DisableTaskMgr', '1'],
-    [base + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'DisableRegistryTools', '1'],
+    // 2 et pas 1 : l'éditeur du Registre reste interdit (regedit est aussi dans DisallowRun), mais un programme
+    // peut encore LIRE le Registre en arrière-plan. Avec 1, REG.exe refuse même une lecture, et Incredibox
+    // (« Mes beats ») plante au démarrage : il lit HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid avec REG.exe.
+    [base + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'DisableRegistryTools', '2'],
     [base + '\\Software\\Policies\\Microsoft\\Windows\\System', 'DisableCMD', '1'],
     [base + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer', 'DisallowRun', '1']
   ];

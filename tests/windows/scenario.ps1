@@ -170,7 +170,8 @@ Etape 'Verrous réels dans le registre de Test (niveaux 1 et 3)' {
     $liste = { param($cle) @((Get-ItemProperty $cle).PSObject.Properties | Where-Object { $_.Name -match '^\d+$' } | ForEach-Object { $_.Value }) }
     & $poser 1
     Vrai ((Get-ItemProperty "$pol\System").DisableTaskMgr -eq 1) 'Gestionnaire des tâches non bloqué'
-    Vrai ((Get-ItemProperty "$pol\System").DisableRegistryTools -eq 1) 'éditeur du registre non bloqué'
+    # 2 : éditeur du Registre interdit, lecture en arrière-plan permise (Incredibox lit MachineGuid au démarrage).
+    Vrai ((Get-ItemProperty "$pol\System").DisableRegistryTools -eq 2) 'éditeur du registre non bloqué (attendu : 2)'
     Vrai ((Get-ItemProperty "Registry::HKEY_USERS\$sid\Software\Policies\Microsoft\Windows\System").DisableCMD -eq 1) 'invite de commandes non bloquée'
     Vrai ((Get-ItemProperty "$pol\Explorer").DisallowRun -eq 1) 'liste d''interdits inactive'
     $dr = & $liste "$pol\Explorer\DisallowRun"
