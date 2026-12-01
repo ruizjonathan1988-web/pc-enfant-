@@ -187,7 +187,7 @@ const ENVIE_VERS_CAT = { creer: ['creer'], lire: ['lire'], decouvrir: ['decouvri
 const INTENTION_VERS_CAT = { creer: 'creer', devoirs: 'apprendre', jouer: 'jeux', ecouter: 'medias', expose: 'apprendre', question: 'apprendre' };
 // Les tuiles propres au bureau (rangées dans « Mes outils »).
 const TUILES_BUREAU = [
-  { type: 'bureau', ref: 'dessins', nom: 'Mes dessins', sous: 'Mes dessins et mes créations', couleur: '#C9962E' },
+  { type: 'bureau', ref: 'dessins', nom: 'Mes dossiers', sous: 'Mes dessins, mes BD, mes films, tout ce que je crée', couleur: '#C9962E' },
   { type: 'bureau', ref: 'perso', nom: 'Personnaliser', sous: 'Compagnon, fond d’écran, couleur, autocollants', couleur: '#C96F86' },
   { type: 'bureau', ref: 'pensebete', nom: 'Pense-bête', sous: 'Une petite note sur mon bureau', couleur: '#C9962E' },
   { type: 'bureau', ref: 'corbeille', nom: 'Corbeille', sous: 'Ce que j’ai jeté', couleur: '#978F83' },
@@ -235,7 +235,7 @@ function categoriesMenu() {
 
 // Ouvrir une entrée (menu, icône, barre des tâches) : l'outil existant, tel quel, dans sa fenêtre.
 // Déjà ouverte : on la remet au premier plan. Sinon les règles du permis font de la place (fenetres.js).
-const CLES_EXPLO = ['bureau:dessins', 'interne:galerie', 'bureau:corbeille'];
+const CLES_EXPLO = ['bureau:dessins', 'interne:galerie', 'interne:dossiers', 'bureau:corbeille'];
 async function ouvrirEntree(k) {
   // « Mes jeux » (recherche) : le menu s'ouvre sur « Je joue », après la fin du clic (qui ferme le menu).
   if (k === 'cat:jeux') { setTimeout(() => montrerCategorie('jeux'), 0); return; }
@@ -411,7 +411,7 @@ function tachesCentreHtml() {
 
 // ---------- les icônes du bureau ----------
 const ICONES_BUREAU = [
-  { id: 'dessins', nom: 'Mes dessins', ic: 'dossier', k: 'bureau:dessins', place: [0, 0] },
+  { id: 'dessins', nom: 'Mes dossiers', ic: 'dossier', k: 'bureau:dessins', place: [0, 0] },
   { id: 'journal', nom: 'Mon journal', ic: 'journal', k: 'interne:journal', place: [0, 1] },
   { id: 'corbeille', nom: 'Corbeille', ic: 'corbeille', k: 'bureau:corbeille', place: [0, 3] },
   { id: 'bd', nom: 'Ma BD', ic: 'bd', k: 'interne:bd', place: [1, 0] },

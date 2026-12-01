@@ -1208,3 +1208,8 @@ body.menu-flocon #site{visibility:hidden}
 .montrer-mot-carte img{max-height:180px;max-width:100%;object-fit:contain;border-radius:12px;align-self:center}
 .montrer-mot-carte textarea{font-family:"Lettre Cursive","Patrick Hand",cursive;font-size:20px;line-height:1.6}
 .montrer-son-mot{margin:4px 0;font-style:italic}
+
+/* L'explorateur « Mes dossiers » : les vrais dossiers de Windows, sous les siens (explorateur.js) */
+.explo-windows{display:flex;flex-direction:column;gap:2px;margin-top:14px;padding-top:10px;border-top:1px solid rgba(0,0,0,.08)}
+.explo-windows small{font-size:12px;color:var(--doux,#7a7068);padding:0 10px 4px}
+.explo-windows button{font-size:14px !important;opacity:.9}
