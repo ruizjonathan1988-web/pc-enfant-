@@ -778,7 +778,9 @@ function exeDuLanceur(fichier) {
 }
 poser('appliSite', async (ref) => {
   const t0 = Date.now();
-  const a = (CAT.SITES[ref] || {}).appli; if (!a || process.platform !== 'win32') return { ok: false };
+  const a = (CAT.SITES[ref] || {}).appli;
+  noterLancement(`${ref} : demandé (${a ? 'application connue' : 'pas d’application'}, ${process.platform})`);
+  if (!a || process.platform !== 'win32') return { ok: false };
   const nom = CAT.SITES[ref].nom || ref;
   // Une copie posée par le parent sur le disque (ex. C:\Games\Incredibox…\Launcher.cmd) : cherchée sur deux niveaux.
   if (a.local) {
@@ -788,9 +790,10 @@ poser('appliSite', async (ref) => {
       if (prof > 0) for (const x of l.filter((y) => y.isDirectory())) { const r = trouver(path.join(d, x.name), prof - 1); if (r) return r; }
       return null;
     };
-    let dossiersAppli = []; try { dossiersAppli = fs.readdirSync(a.local.racine, { withFileTypes: true }).filter((x) => x.isDirectory() && a.local.dossier.test(x.name)).map((x) => path.join(a.local.racine, x.name)).sort().reverse(); } catch (e) { /* rien */ }
+    let dossiersAppli = []; try { dossiersAppli = fs.readdirSync(a.local.racine, { withFileTypes: true }).filter((x) => x.isDirectory() && a.local.dossier.test(x.name)).map((x) => path.join(a.local.racine, x.name)).sort().reverse(); } catch (e) { noterLancement(`${ref} : ${a.local.racine} illisible (${e.code || e.message})`); }
+    noterLancement(`${ref} : ${dossiersAppli.length ? 'dossiers trouvés : ' + dossiersAppli.join(' ; ') : 'aucun dossier dans ' + a.local.racine}`);
     for (const d of dossiersAppli) {
-      const c = trouver(d, 1); if (!c) continue;
+      const c = trouver(d, 1); if (!c) { noterLancement(`${ref} : pas de lanceur dans ${d}`); continue; }
       noterLancement(`${ref} : ${c}`);
       // Un lanceur .cmd ne peut pas passer par cmd.exe : sur la session de l'enfant, l'invite de commandes et les
       // fichiers .cmd sont bloqués (DisableCMD). On lit donc le .cmd pour y trouver le programme qu'il démarre.
@@ -823,6 +826,7 @@ poser('appliSite', async (ref) => {
     const sortie = await new Promise((ok) => { execFile('powershell.exe', ['-NoProfile', '-Command', cmd], { windowsHide: true, timeout: 20000 }, (e, so) => ok(String(so || ''))); });
     if (/ok/.test(sortie)) { noterLancement(`${ref} : Microsoft Store (${a.store})`); suivreLancement({ ref, nom }, t0); return { ok: true }; }
   }
+  noterLancement(`${ref} : aucune application trouvée, le site s’ouvre à la place`);
   return { ok: false };
 });
 poser('urlAutorisee', (u) => CAT.urlAutorisee(u, domaines()));
