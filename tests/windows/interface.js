@@ -764,10 +764,11 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     assert.ok(m && m.mot === 'Pour toi, Papa' && /^data:image\/jpeg;base64,/.test(m.vignette || ''), 'publiée avec son mot et une vignette');
     assert.ok(!JSON.stringify(copie()).includes('Mes créations'), 'le chemin de ses fichiers ne part pas');
     fs.writeFileSync(path.join(BASE, 'enfants', 'test', 'montrer-reponses.json'), JSON.stringify([{ id: 'tel-robot-m', cle: m.ref, texte: 'Je l’accroche dans mon bureau !', signe: 'Papa', le: new Date(Date.now() + 1000).toISOString() }]));
-    await lancer(); await page.waitForSelector('.bureau-flocon');
+    // Ce que son Flocon fait à l'ouverture de sa session et toutes les 30 secondes (sans relancer : la séance continue).
+    await page.evaluate(() => montrerImporter());
     await page.waitForSelector('#bureau-droite .montrer-note:has-text("Je l’accroche")', { timeout: 20000 });
     await clic('#bureau-droite [data-a="montrerRanger"]'); await page.waitForSelector('#bureau-droite .montrer-note', { state: 'detached' });
-    await lancer(); await page.waitForSelector('.bureau-flocon'); await pause(4000);
+    await page.evaluate(() => montrerImporter()); await pause(1500);
     assert.strictEqual(await page.locator('#bureau-droite .montrer-note').count(), 0, 'rangée, elle ne revient pas');
     fs.rmSync(path.join(BASE, 'enfants', 'test', 'montrer-reponses.json'), { force: true });
     await page.evaluate(async () => { await montrerChanger(MON().retirer(MO.d, MO.d.montrees[0].cle)); });
