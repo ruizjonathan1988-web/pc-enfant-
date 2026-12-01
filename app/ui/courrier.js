@@ -10,7 +10,7 @@
    Aucune note, aucun score, rien n'est envoyé : l'état tient dans son profil, sur le PC. */
 /* global S, D, F, A, esc, render, ouvrirEntree, sauverProfil, entete */
 
-const COUR = { video: null, minuteurs: [], notifVue: false };
+const COUR = { video: null, minuteurs: [], notifVue: false, son: null, cri: null };
 
 const surprise = () => (D && D.surprise && D.surprise.actif ? D.surprise : null);
 function suiviSurprise() {
@@ -69,7 +69,7 @@ function vueCourrier() {
   const buee = [...s.buee].map((c, i) => `<span class="${i < n ? 'vu' : ''}">${esc(c)}</span>`).join('');
   const panneaux = !s.video && s.panneaux.length ? `<div class="panneaux-pj">${s.panneaux.map((p) => `<span>${esc(p)}</span>`).join('')}</div>` : '';
   const pj = pc >= 99 || v.phase === 'libere'
-    ? `<div class="vitre ${v.phase === 'libere' ? 'libere' : ''} ${v.phase === 'sortie' ? 'sortie' : ''}">
+    ? `<div class="vitre ${v.phase === 'libere' ? 'libere' : ''} ${v.phase === 'sortie' ? 'sortie' : ''}" style="--sortie:${s.dureeSortie}s">
         <div class="vitre-lutins"><div id="courrier-video-place"></div>${panneaux}</div>
         <div class="vitre-buee" aria-hidden="true"></div>
         <p class="vitre-message" aria-label="${esc(s.buee)}">${buee}</p>
@@ -113,6 +113,8 @@ function courrierApresRendu() {
     zone.onscroll = () => { if (S.vue && S.vue.ref === 'courrier') S.vue.defil = zone.scrollTop; };
   }
   COUR.phase = v.phase;
+  // Les cris : seulement tant qu'ils sont coincés et que la fenêtre est au premier plan.
+  if (v.phase === 'bloquee' || v.phase === 'impression') crier(s); else taire();
   if (v.phase === 'charge' && !COUR.charge) {
     COUR.charge = setInterval(() => {
       if (!S.vue || S.vue.ref !== 'courrier') return arreterCourrier();
@@ -132,9 +134,32 @@ function courrierApresRendu() {
     }, (v.n || 0) ? 75 : 900);
   }
 }
+// ---------- les cris en boucle ----------
+function crier(s) {
+  if (s.son) {
+    if (!COUR.son) { COUR.son = new Audio(s.son); COUR.son.loop = true; COUR.son.volume = 0.8; }
+    if (COUR.son.paused) COUR.son.play().catch(() => {});
+    return;
+  }
+  if (!s.cri || COUR.cri || !window.speechSynthesis) return;
+  let k = 0;
+  const un = () => {
+    const sy = window.speechSynthesis; if (!sy) return;
+    const u = new SpeechSynthesisUtterance(s.cri);
+    const fr = sy.getVoices().filter((x) => /^fr/i.test(x.lang));
+    if (fr.length) u.voice = fr[k % fr.length];
+    u.lang = 'fr-FR'; u.pitch = k % 2 ? 1.4 : 1.9; u.rate = 1.1; u.volume = 0.9; k++; // deux petites voix aiguës, l'une après l'autre
+    sy.speak(u);
+  };
+  un(); COUR.cri = setInterval(un, 3200);
+}
+function taire() {
+  if (COUR.cri) { clearInterval(COUR.cri); COUR.cri = null; try { window.speechSynthesis.cancel(); } catch (e) { /* rien */ } }
+  if (COUR.son && !COUR.son.paused) COUR.son.pause();
+}
 function defilant(el) { for (let e = el.parentElement; e; e = e.parentElement) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) return e; } return null; }
 function arreterCourrier() {
-  COUR.phase = null;
+  COUR.phase = null; taire();
   if (COUR.charge) { clearInterval(COUR.charge); COUR.charge = null; }
   if (COUR.ecrit) { clearTimeout(COUR.ecrit); COUR.ecrit = null; }
   if (COUR.video && !document.getElementById('courrier-video-place')) { COUR.video.pause(); }
@@ -150,7 +175,7 @@ async function imprimerCourrier() {
     // Les personnages « sortent par l'imprimante » : la vidéo descend et disparaît par le bas, puis le message reste.
     S.vue.phase = 'sortie'; render();
     const x = suiviSurprise(); x.imprimee = new Date().toISOString(); sauverProfil();
-    setTimeout(() => { if (S.vue && S.vue.ref === 'courrier') { S.vue.phase = 'libere'; S.vue.pc = 100; S.vue.n = surprise().buee.length; render(); } }, 4300);
+    setTimeout(() => { if (S.vue && S.vue.ref === 'courrier') { S.vue.phase = 'libere'; S.vue.pc = 100; S.vue.n = surprise().buee.length; render(); } }, surprise().dureeSortie * 1000 + 150);
   } else {
     S.vue.phase = 'bloquee'; S.vue.echec = true; S.vue.raison = (r && r.raison) || ''; render();
   }

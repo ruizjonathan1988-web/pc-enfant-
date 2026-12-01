@@ -510,7 +510,7 @@ function surpriseLue() {
 function surprisePublique() {
   try {
     const s = surpriseLue(); if (!s) return null;
-    return Object.assign({}, s, { video: s.video ? versUrl(s.video) : null, actif: SURPRISE.active(s, new Date()), aujourdhui: SURPRISE.jourLocal() });
+    return Object.assign({}, s, { video: s.video ? versUrl(s.video) : null, son: s.son ? versUrl(s.son) : null, actif: SURPRISE.active(s, new Date()), aujourdhui: SURPRISE.jourLocal() });
   } catch (e) { return null; }
 }
 // Imprimer la lettre : directement sur l'imprimante par défaut, sans la fenêtre de Windows (c'est le jeu : la lettre
@@ -540,7 +540,7 @@ async function imprimerLettre(s) {
     await new Promise((r) => setTimeout(r, 300)); // la police cursive : chargée avec la page, on laisse le temps de la poser
     // Pas d'imprimante par défaut, ou une imprimante sans papier (PDF, OneNote…) : échec, les personnages restent coincés.
     const toutes = await w.webContents.getPrintersAsync();
-    const def = SURPRISE.choisirImprimante(toutes);
+    const def = SURPRISE.choisirImprimante(toutes, s.imprimante);
     if (!def) return { ok: false, raison: toutes.length ? 'aucune vraie imprimante pour ce compte (' + toutes.map((p) => p.name).join(', ') + ')' : 'aucune imprimante pour ce compte' };
     return await new Promise((resolve) => {
       // Sans imprimante (ou imprimante éteinte et sans file d'attente), Chromium répond ok = false.
