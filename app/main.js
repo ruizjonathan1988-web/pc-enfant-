@@ -770,26 +770,11 @@ poser('premierPlanLogiciel', async (pid) => {
 });
 // Un site qui existe aussi en application (Incredibox) : si l'application est installée (Steam ou Microsoft Store,
 // achetée par le parent), on l'ouvre ; sinon la tuile ouvre le site.
-// Le programme qu'un lanceur .cmd ou .bat démarre : la première ligne qui nomme un .exe existant.
-// Gère %~dp0 et %cd%, les guillemets, « start "" … », et garde les arguments qui suivent.
+// Le programme qu'un lanceur .cmd ou .bat démarre, et les variables qu'il pose (lib/lanceur.js, testé).
+const LANCEUR = require('./lib/lanceur');
 function exeDuLanceur(fichier) {
   let texte = ''; try { texte = fs.readFileSync(fichier, 'utf8'); } catch (e) { return null; }
-  const dossier = path.dirname(fichier);
-  for (const brute of texte.split(/\r?\n/)) {
-    const ligne = brute.trim().replace(/%~dp0\\?/gi, dossier + '\\').replace(/%cd%\\?/gi, dossier + '\\');
-    if (!/\.exe\b/i.test(ligne) || /^(rem|::)/i.test(ligne)) continue;
-    const morceaux = (ligne.match(/"[^"]*"|\S+/g) || []).map((m) => m.replace(/^"|"$/g, ''));
-    const i = morceaux.findIndex((m) => /\.exe$/i.test(m));
-    if (i < 0) continue;
-    const cand = path.resolve(dossier, morceaux[i]);
-    // Sécurité : seulement un programme rangé dans le dossier du lanceur (pas ailleurs sur le disque), jamais un interpréteur
-    // de commandes, et seulement des options simples (« --kiosk », « -fullscreen ») : le .cmd pourrait avoir été modifié.
-    const rel = path.relative(dossier, cand);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
-    if (/^(cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32|reg|msiexec|explorer)\.exe$/i.test(path.basename(cand))) continue;
-    if (fs.existsSync(cand)) return { exe: cand, args: morceaux.slice(i + 1).filter((m) => /^--?[a-z][\w-]*(=[\w.-]+)?$/i.test(m)) };
-  }
-  return null;
+  return LANCEUR.lireLanceur(texte, path.dirname(fichier), (c) => fs.existsSync(c));
 }
 poser('appliSite', async (ref) => {
   const t0 = Date.now();
@@ -809,8 +794,15 @@ poser('appliSite', async (ref) => {
       noterLancement(`${ref} : ${c}`);
       // Un lanceur .cmd ne peut pas passer par cmd.exe : sur la session de l'enfant, l'invite de commandes et les
       // fichiers .cmd sont bloqués (DisableCMD). On lit donc le .cmd pour y trouver le programme qu'il démarre.
-      const exe = /\.(cmd|bat)$/i.test(c) ? exeDuLanceur(c) : { exe: c, args: [] };
-      const p = exe ? spawn(exe.exe, exe.args, { detached: true, stdio: 'ignore', cwd: path.dirname(exe.exe) }) : spawn('cmd.exe', ['/c', c], { detached: true, stdio: 'ignore', cwd: path.dirname(c), windowsHide: true });
+      const exe = /\.(cmd|bat)$/i.test(c) ? exeDuLanceur(c) : { exe: c, args: [], env: {} };
+      // Les variables du lanceur, et le numéro Steam pour une version « steam » : sans lui, elle cherche Steam et se ferme.
+      const env = exe ? Object.assign({}, process.env, LANCEUR.envSteam(exe.exe, a.steam), exe.env) : process.env;
+      delete env.ELECTRON_RUN_AS_NODE;
+      if (exe) noterLancement(`${ref} : ${exe.exe} ${exe.args.join(' ')} (variables : ${Object.keys(Object.assign({}, LANCEUR.envSteam(exe.exe, a.steam), exe.env)).join(', ') || 'aucune'})`);
+      const p = exe ? spawn(exe.exe, exe.args, { detached: true, stdio: 'ignore', cwd: path.dirname(exe.exe), env }) : spawn('cmd.exe', ['/c', c], { detached: true, stdio: 'ignore', cwd: path.dirname(c), windowsHide: true });
+      // S'il se referme tout de suite, on le note (pour comprendre sans deviner).
+      const t1 = Date.now(); p.on('exit', (code) => { if (Date.now() - t1 < 15000) noterLancement(`${ref} : refermé après ${Math.round((Date.now() - t1) / 1000)} s (code ${code})`); });
+      p.on('error', (e) => noterLancement(`${ref} : ne démarre pas (${e.message})`));
       p.unref();
       suivreLancement({ ref, nom, pid: exe ? p.pid : null, exe: exe ? exe.exe : c }, t0);
       return { ok: true };
