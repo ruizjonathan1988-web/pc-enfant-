@@ -1972,7 +1972,7 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     await clic('[data-a="balEnvoyer"]');
     await page.waitForSelector(fen('interne:courrier') + ' .bal-ligne:has-text("À La Fée des Dents")');
     const env = boite().lettres.find((x) => x.sens === 'envoye');
-    assert.ok(env && env.a === 'La Fée des Dents' && env.texte.join(' ').includes('la souris est bien arrivée'), 'la lettre est rangée dans les envoyées');
+    assert.ok(env && env.a === 'La Fée des Dents, Pays des Rêves' && env.texte.join(' ').includes('la souris est bien arrivée'), 'la lettre est rangée dans les envoyées');
     await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
     // L'adulte la lit dans l'Espace parent et répond en signant comme l'expéditeur.
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');

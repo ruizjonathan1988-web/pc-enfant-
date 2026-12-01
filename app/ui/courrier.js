@@ -209,6 +209,8 @@ function balCharger() {
   }
   return BAL.chargement;
 }
+// « Père Noël, Pôle Nord » se signe « Père Noël » : l'adresse ne fait pas partie de la signature.
+const signeDe = (nom) => String(nom || '').split(',')[0].trim();
 function balSauver() { return F.ecrireDoc('carnets', COURRIER.FICHIER, BAL.d || COURRIER.vide()); }
 function balChanger(d) { BAL.d = d; return balSauver(); }
 const quandLettre = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
@@ -294,7 +296,7 @@ function courrierPanneauParent() {
       <div class="lettre-manuscrite bal-p-texte">${parasHtml(x.texte)}</div>
       ${rep ? `<p class="muet" style="margin:0">Répondu le ${esc(quandLettre(rep.le))}, signé ${esc(rep.de)}.</p>`
         : `<textarea class="champ" rows="4" data-in="balPReponse" data-id="${esc(x.id)}" placeholder="Votre réponse…">${esc(p.brouillons[x.id] || '')}</textarea>
-           <div class="rang"><label class="rang">Signé <input class="champ" style="max-width:220px" data-in="balPSigne" data-id="${esc(x.id)}" maxlength="80" value="${esc(p.signes[x.id] !== undefined ? p.signes[x.id] : x.a)}"></label><button class="btn petit" data-a="balPRepondre" data-id="${esc(x.id)}">Envoyer la réponse</button></div>`}
+           <div class="rang"><label class="rang">Signé <input class="champ" style="max-width:220px" data-in="balPSigne" data-id="${esc(x.id)}" maxlength="80" value="${esc(p.signes[x.id] !== undefined ? p.signes[x.id] : signeDe(x.a))}"></label><button class="btn petit" data-a="balPRepondre" data-id="${esc(x.id)}">Envoyer la réponse</button></div>`}
     </div>`; }).join('')}</div>`;
 }
 
@@ -323,7 +325,7 @@ Object.assign(A, {
   balPRepondre: async (d) => {
     const p = S.voile.bal; const t = String(p.brouillons[d.id] || '').trim();
     const x = COURRIER.trouver(BAL.d, d.id); if (!x) return;
-    const signe = String(p.signes[d.id] !== undefined ? p.signes[d.id] : x.a).trim();
+    const signe = String(p.signes[d.id] !== undefined ? p.signes[d.id] : signeDe(x.a)).trim();
     if (!t) { toast('Écrivez d’abord votre réponse.'); return; }
     await balChanger(COURRIER.repondre(BAL.d, d.id, t, signe || x.a));
     delete p.brouillons[d.id]; render(); toast('La réponse l’attend : elle sera annoncée sur son bureau.', 5000);
