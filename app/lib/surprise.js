@@ -50,6 +50,11 @@ function normaliser(brut) {
     // Un bout du nom de l'imprimante à utiliser (par exemple « HP ENVY ») : utile quand le compte de l'enfant a
     // « Microsoft Print to PDF » par défaut, ou plusieurs imprimantes installées.
     imprimante: texte(brut.imprimante, 80),
+    // Une « mise à jour » montrée une fois à l'arrivée au bureau : les lettres de la lettre surprise apparaissent
+    // mélangées, puis se remettent en place une à une (pour rattraper une lettre dont les accents étaient abîmés).
+    reparation: brut.reparation && typeof brut.reparation === 'object' && texte(brut.reparation.id, 60)
+      ? { id: texte(brut.reparation.id, 60), titre: texte(brut.reparation.titre, 80) || 'Mise à jour', texte: texte(brut.reparation.texte, 600), fin: texte(brut.reparation.fin, 600) }
+      : null,
     // Durée de la sortie après l'impression, en secondes (2 à 90) : le temps que la feuille sorte vraiment.
     dureeSortie: Number.isFinite(Number(brut.dureeSortie)) && brut.dureeSortie !== null && brut.dureeSortie !== '' ? Math.max(2, Math.min(90, Math.round(Number(brut.dureeSortie)))) : 4,
     // Secondes entre l'arrivée sur le bureau et la notification (pour laisser le temps de s'installer) : 0 à 600.
