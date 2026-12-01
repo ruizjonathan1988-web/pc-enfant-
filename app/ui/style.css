@@ -1181,6 +1181,6 @@ body.menu-flocon #site{visibility:hidden}
 .bal-libere{margin:0;text-align:center;font-family:"Patrick Hand",Nunito,sans-serif;font-size:30px;color:#D0103A;transform:rotate(-2deg)}
 .bal-ecrire{display:flex;flex-direction:column;gap:10px}
 .bal-ecrire label b{min-width:64px}
-.bal-texte{min-height:240px;resize:vertical;font-size:20px;line-height:1.8;background:repeating-linear-gradient(transparent 0 35px,#EADFD3 35px 36px)}
+.bal-texte{min-height:240px;resize:vertical;font-size:20px;line-height:40px;padding:0 12px;background:repeating-linear-gradient(transparent 0 39px,#EADFD3 39px 40px);background-attachment:local}
 .bal-p-item{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:rgba(255,255,255,.6)}
 .bal-p-texte{font-size:16px}

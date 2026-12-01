@@ -188,7 +188,7 @@ async function imprimerCourrier() {
     // Les personnages « sortent par l'imprimante » : la vidéo descend et disparaît par le bas, puis le message reste.
     S.vue.phase = 'sortie'; render();
     const x = suiviSurprise(); x.imprimee = new Date().toISOString(); sauverProfil();
-    balCharger().then(() => balChanger(COURRIER.marquerLibere(COURRIER.garderSurprise(BAL.d, surprise()), surprise().id))).catch(() => {});
+    balCharger().then(() => balChanger(COURRIER.marquerLu(COURRIER.marquerLibere(COURRIER.garderSurprise(BAL.d, surprise()), surprise().id), 'surprise:' + surprise().id))).catch(() => {});
     setTimeout(() => { if (S.vue && S.vue.ref === 'courrier') { S.vue.phase = 'libere'; S.vue.pc = 100; S.vue.n = surprise().buee.length; render(); } }, surprise().dureeSortie * 1000 + 150);
   } else {
     S.vue.phase = 'bloquee'; S.vue.echec = true; S.vue.raison = (r && r.raison) || ''; render();
