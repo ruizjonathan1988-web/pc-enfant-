@@ -1932,13 +1932,6 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     (async () => { while (etat.actif) { try { const b = await page.screenshot({ type: 'jpeg', quality: 72 }); fs.writeFileSync(path.join(d, String(i++).padStart(4, '0') + '.jpg'), b); temps.push(Date.now() - t0); } catch (e) { await pause(100); } } })();
     return () => { etat.actif = false; fs.writeFileSync(path.join(d, 'temps.json'), JSON.stringify(temps)); };
   }
-  await etape('Verrou du Registre : l’éditeur reste interdit, mais un programme peut lire MachineGuid (Incredibox)', async () => {
-    // Ce que fait Incredibox au démarrage, depuis la session de l'enfant (processus de Flocon, compte Test).
-    const r = await appli.evaluate(() => { try { return { ok: true, sortie: process.mainModule.require('child_process').execSync('%windir%\\System32\\REG.exe QUERY HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography /v MachineGuid', { encoding: 'utf8', windowsHide: true }) }; } catch (e) { return { ok: false, sortie: String(e.stderr || e.message) }; } });
-    assert.ok(r.ok && /MachineGuid/.test(r.sortie), 'REG.exe peut lire MachineGuid : ' + r.sortie);
-    const pol = await appli.evaluate(() => { try { return process.mainModule.require('child_process').execSync('%windir%\\System32\\REG.exe QUERY HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System /v DisableRegistryTools', { encoding: 'utf8', windowsHide: true }); } catch (e) { return String(e.stderr || e.message); } });
-    assert.ok(/0x2/.test(pol), 'l’éditeur du Registre reste interdit (DisableRegistryTools = 2) : ' + pol);
-  });
   await etape('Courrier : « Papa » par défaut, elle peut toujours lui écrire, l’icône est sur son bureau', async () => {
     fs.rmSync(path.join(BASE, 'surprise'), { recursive: true, force: true });
     await lancer(); await page.waitForSelector('.bureau-flocon');

@@ -171,6 +171,19 @@ Etape 'Verrous réels dans le registre de Test (niveaux 1 et 3)' {
     & $poser 1
     Vrai ((Get-ItemProperty "$pol\System").DisableTaskMgr -eq 1) 'Gestionnaire des tâches non bloqué'
     # 2 : éditeur du Registre interdit, lecture en arrière-plan permise (Incredibox lit MachineGuid au démarrage).
+    # La preuve sur Windows, avec le compte du robot (le verrou vaut pour le compte qui lance REG.exe) :
+    # à 1, REG.exe refuse de lire MachineGuid (c'est ce qui faisait planter Incredibox) ; à 2, il lit.
+    $sys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System'
+    New-Item -Path $sys -Force | Out-Null
+    $lire = { & "$env:windir\System32\REG.exe" QUERY 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography' /v MachineGuid 2>&1 | Out-String }
+    try {
+      Set-ItemProperty -Path $sys -Name DisableRegistryTools -Value 1 -Type DWord
+      $avec1 = & $lire; $code1 = $LASTEXITCODE
+      Set-ItemProperty -Path $sys -Name DisableRegistryTools -Value 2 -Type DWord
+      $avec2 = & $lire; $code2 = $LASTEXITCODE
+    } finally { Remove-ItemProperty -Path $sys -Name DisableRegistryTools -ErrorAction SilentlyContinue }
+    Write-Host "  REG.exe avec le verrou à 1 : code $code1 ; à 2 : code $code2"
+    Vrai ($code2 -eq 0 -and $avec2 -match 'MachineGuid') "à 2, REG.exe doit pouvoir lire MachineGuid : $avec2"
     Vrai ((Get-ItemProperty "$pol\System").DisableRegistryTools -eq 2) 'éditeur du registre non bloqué (attendu : 2)'
     Vrai ((Get-ItemProperty "Registry::HKEY_USERS\$sid\Software\Policies\Microsoft\Windows\System").DisableCMD -eq 1) 'invite de commandes non bloquée'
     Vrai ((Get-ItemProperty "$pol\Explorer").DisallowRun -eq 1) 'liste d''interdits inactive'
