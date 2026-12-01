@@ -718,12 +718,19 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     assert.ok(!(carnet() || { montrees: [] }).montrees.length, 'rien n’est montré tout seul');
     assert.ok(/Montrer à un adulte/.test(await page.textContent(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]')), 'sans signature : « un adulte »');
     await clic(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]');
+    // Une petite fenêtre lui propose d'écrire un mot ; « Annuler » ne montre rien.
+    await page.waitForSelector('#montrer-mot textarea'); await clic('#montrer-mot [data-mot="non"]');
+    await pause(500); assert.ok(!(carnet() || { montrees: [] }).montrees.length, 'annulé : rien de montré');
+    await clic(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]');
+    await page.fill('#montrer-mot textarea', 'Regarde mon rose !'); await clic('#montrer-mot [data-mot="oui"]');
     await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo récent") .montrer-etat');
     assert.deepStrictEqual(carnet().montrees.map((x) => x.titre), ['Explo récent'], 'seulement celui qu’elle a choisi');
+    assert.strictEqual(carnet().montrees[0].mot, 'Regarde mon rose !', 'avec son mot');
     await fermerFenetre('explo');
     // L'Espace parent : la création montrée, avec son aperçu et sa date, et un champ pour répondre.
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
     await page.waitForSelector('.montrer-p .montrer-p-item:has-text("Explo récent") .montrer-p-apercu img');
+    await page.waitForSelector('.montrer-p .montrer-son-mot:has-text("Regarde mon rose")');
     assert.ok(/montré le/.test(await page.textContent('.montrer-p .montrer-p-item')), 'la date');
     assert.ok(/évitez les « Bravo » vides/.test(await page.textContent('.montrer-p .montrer-aide')), 'l’aide pour répondre');
     await page.fill('[data-in="montrerSigne"]', 'Papa');
@@ -743,6 +750,25 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     assert.strictEqual(carnet().montrees.length, 0, 'retiré de la liste');
     assert.ok(fs.existsSync(path.join(docs('Mes créations'), 'Explo récent.png')), 'le dessin lui-même ne bouge pas');
     await fermerFenetre('explo');
+  });
+  await etape('Montrer par le téléphone : la création est publiée avec une vignette et son mot, la réponse du téléphone devient une note', async () => {
+    const copie = () => lire(path.join(BASE, 'boite', 'test', 'montrer.json'));
+    await page.dblclick('[data-ico="dessins"]'); await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]');
+    await clic(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]');
+    await page.fill('#montrer-mot textarea', 'Pour toi, Papa'); await clic('#montrer-mot [data-mot="oui"]');
+    await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo récent") .montrer-etat');
+    await fermerFenetre('explo'); await pause(1500);
+    const m = copie().montrees.find((x) => x.titre === 'Explo récent');
+    assert.ok(m && m.mot === 'Pour toi, Papa' && /^data:image\/jpeg;base64,/.test(m.vignette || ''), 'publiée avec son mot et une vignette');
+    assert.ok(!JSON.stringify(copie()).includes('Mes créations'), 'le chemin de ses fichiers ne part pas');
+    fs.writeFileSync(path.join(BASE, 'enfants', 'test', 'montrer-reponses.json'), JSON.stringify([{ id: 'tel-robot-m', cle: m.cle, texte: 'Je l’accroche dans mon bureau !', signe: 'Papa', le: new Date(Date.now() + 1000).toISOString() }]));
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    await page.waitForSelector('#bureau-droite .montrer-note:has-text("Je l’accroche")', { timeout: 20000 });
+    await clic('#bureau-droite [data-a="montrerRanger"]'); await page.waitForSelector('#bureau-droite .montrer-note', { state: 'detached' });
+    await lancer(); await page.waitForSelector('.bureau-flocon'); await pause(4000);
+    assert.strictEqual(await page.locator('#bureau-droite .montrer-note').count(), 0, 'rangée, elle ne revient pas');
+    fs.rmSync(path.join(BASE, 'enfants', 'test', 'montrer-reponses.json'), { force: true });
+    await page.evaluate(async () => { await montrerChanger(MON().retirer(MO.d, MO.d.montrees[0].cle)); });
   });
   await etape('Transparence : le parent est passé dans l’Espace parent, une petite phrase à la séance suivante, une fois par jour', async () => {
     const rp = profil().regardParent;

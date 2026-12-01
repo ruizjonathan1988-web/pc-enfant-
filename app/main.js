@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, dialog, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, screen, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn, execFile } = require('child_process');
@@ -669,6 +669,31 @@ poser('etat', () => { suivreBarre(); return { etat: lireJson(fichiers().etat, nu
 // Courrier par le téléphone : elle publie ses lettres dans sa boîte, et lit les réponses déposées par le tableau parent.
 poser('courrierPartager', (copie) => { ecrireJson(fichiers().courrier, copie); return true; });
 poser('courrierReponses', () => lireJson(fichiers().reponses, []) || []);
+// « Montrer » par le téléphone : une petite vignette JPEG de chaque image montrée (seulement des fichiers de son
+// dossier personnel), reprise de la copie précédente quand rien n'a changé.
+poser('montrerPartager', (copie) => {
+  const f = fichiers().montrer; const avant = lireJson(f, null) || {};
+  const deja = new Map((avant.montrees || []).filter((x) => x && x.vignette).map((x) => [x.cle, x.vignette]));
+  const chez = path.resolve(os.homedir()).toLowerCase();
+  const l = (Array.isArray(copie && copie.montrees) ? copie.montrees : []).slice(0, 20).map((x) => {
+    const y = Object.assign({}, x); delete y.vignette;
+    if (deja.has(x.cle)) y.vignette = deja.get(x.cle);
+    else if (x.img) {
+      try {
+        const p = path.resolve(decodeURIComponent(new URL(x.img).pathname).replace(/^\/([A-Za-z]:)/, '$1'));
+        if (p.toLowerCase().startsWith(chez + path.sep) || p.toLowerCase() === chez) {
+          const im = nativeImage.createFromPath(p);
+          if (!im.isEmpty()) { const t = im.getSize().width > 480 ? im.resize({ width: 480 }) : im; y.vignette = 'data:image/jpeg;base64,' + t.toJPEG(72).toString('base64'); }
+        }
+      } catch (e) { /* pas de vignette */ }
+    }
+    delete y.img; // le chemin de son fichier ne part pas : seulement la vignette
+    return y;
+  });
+  ecrireJson(f, Object.assign({}, copie, { montrees: l }));
+  return true;
+});
+poser('montrerReponses', () => lireJson(fichiers().montrerReponses, []) || []);
 poser('demande', (d) => { const f = fichiers().demande; const cur = lireJson(f, {}) || {}; ecrireJson(f, Object.assign(cur, d, { le: new Date().toISOString() })); return true; });
 poser('parent', (req) => { ecrireJson(fichiers().parent, Object.assign({}, req, { le: new Date().toISOString() })); return true; });
 poser('profil', (p) => { if (p) ecrireJson(FICHIER_PROFIL, p); return lireJson(FICHIER_PROFIL, null); });

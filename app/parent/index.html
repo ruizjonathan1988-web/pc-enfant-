@@ -45,6 +45,12 @@
   .lettre label{display:block;font-size:14px;color:var(--douce)}
   .reponse{border-left:4px solid var(--vert);padding:8px 12px;background:#EEF9F2;border-radius:10px;white-space:pre-wrap}
   .reponse.attente{border-left-color:var(--bleu);background:#EEF3FB}
+  .montree{border-top:1px solid var(--trait);padding:12px 0 4px}
+  .montree:first-of-type{border-top:0}
+  .montree img{display:block;max-width:100%;max-height:320px;margin:8px auto;border-radius:12px}
+  .montree .vide{display:grid;place-items:center;height:90px;background:var(--fond);border-radius:12px;margin:8px 0;color:var(--douce)}
+  .montree .mot{font-style:italic;margin:6px 0}
+  .montree textarea{font:inherit;width:100%;min-height:80px;padding:10px;border-radius:12px;border:1px solid var(--trait);margin:6px 0}
 </style>
 </head>
 <body>
@@ -56,7 +62,7 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let jeton = sessionStorage.getItem('flocon-jeton') || '';
-let saisie = ''; let erreur = ''; let donnees = null; let minuterie = null; let courrier = null;
+let saisie = ''; let erreur = ''; let donnees = null; let minuterie = null; let courrier = null; let montrer = null; let tours = 0;
 const brouillons = {}; const signes = {}; // id de la lettre → réponse en cours (gardée pendant les rafraîchissements)
 const edition = {}; // compte → plages en cours de réglage (le rafraîchissement attend qu'on ait fini)
 
@@ -137,12 +143,14 @@ function vueTableau() {
         <select data-a="niveau" data-c="${esc(e.compte)}" aria-label="Niveau du permis">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === e.niveau ? 'selected' : ''}>Niveau ${n}</option>`).join('')}</select>
         ${s ? `<button data-a="terminer" data-c="${esc(e.compte)}" class="danger">Terminer la séance</button>` : ''}
       </div></section>`;
-  }).join('') + vueCourrier() + '<p class="muet">Les changements arrivent sur l’ordinateur dans la minute.</p>';
+  }).join('') + vueMontrer() + vueCourrier() + '<p class="muet">Les changements arrivent sur l’ordinateur dans la minute.</p>';
   document.querySelectorAll('button[data-a]').forEach((b) => b.onclick = () => agir(b.dataset.a, b.dataset.c, b.dataset.v));
   document.querySelectorAll('select[data-a]').forEach((s) => s.onchange = () => agir('niveau', s.dataset.c, s.value));
   document.querySelectorAll('[data-h]').forEach((b) => { if (b.type === 'checkbox') b.onchange = () => horaires(b); else b.onclick = () => horaires(b); });
   document.querySelectorAll('[data-brouillon]').forEach((t) => t.oninput = () => { brouillons[t.dataset.brouillon] = t.value; });
   document.querySelectorAll('[data-signe]').forEach((t) => t.oninput = () => { signes[t.dataset.signe] = t.value; });
+  document.querySelectorAll('[data-mbrouillon]').forEach((t) => t.oninput = () => { brouillons['m:' + t.dataset.mbrouillon] = t.value; });
+  document.querySelectorAll('[data-mrepondre]').forEach((b) => b.onclick = () => repondreMontree(b.dataset.c, Number(b.dataset.mrepondre)));
   document.querySelectorAll('[data-repondre]').forEach((b) => b.onclick = () => envoyerReponse(b.dataset.c, b.dataset.repondre));
   document.querySelectorAll('input[type=time][data-t]').forEach((i) => i.oninput = () => { const p = edition[i.dataset.c]; if (p && p[i.dataset.t]) p[i.dataset.t][i.dataset.k] = i.value; });
 }
@@ -160,6 +168,31 @@ function vueCourrier() {
            <label>Signé <input data-signe="${esc(x.id)}" maxlength="80" value="${esc(signes[x.id] !== undefined ? signes[x.id] : signeDe(x.a))}"></label>
            <div class="actions"><button data-repondre="${esc(x.id)}" data-c="${esc(e.compte)}">Envoyer la réponse</button></div>`}
     </div>`).join('')}</section>`).join('');
+}
+// Ce qu'elle a voulu vous montrer : la vignette, son mot, et votre réponse (une note sur son bureau).
+function vueMontrer() {
+  if (!montrer) return '';
+  return montrer.enfants.filter((e) => e.montrees.length).map((e) => `<section class="carte"><h2>👀 Ce que ${esc(e.prenom || e.compte)} vous a montré</h2>
+    <span class="muet">Votre réponse arrive en petite note sur son bureau (à sa prochaine ouverture de session si elle n’est pas là). Décrivez ce que vous voyez, posez une question : ça compte plus qu’un « bravo ».</span>
+    ${e.montrees.map((x, i) => `<div class="montree"><b>${esc(x.titre)}</b> <span class="muet">${esc([x.genre, jourLettre(x.le)].filter(Boolean).join(' · '))}</span>
+      ${x.vignette ? `<img src="${x.vignette}" alt="">` : `<div class="vide">${x.video ? '🎬 Un film : à regarder sur l’ordinateur' : '📄 À regarder sur l’ordinateur'}</div>`}
+      ${x.mot ? `<p class="mot">« ${esc(x.mot)} »</p>` : ''}
+      ${x.reponse ? `<div class="reponse ${x.reponse.arrivee ? '' : 'attente'}"><b>${x.reponse.arrivee ? '✓ Sur son bureau' : '⏳ Envoyée : elle la verra en ouvrant sa session'}</b>${x.reponse.signe ? ', signée ' + esc(x.reponse.signe) : ''}\n${esc(x.reponse.texte)}</div>
+        <div class="actions"><button class="doux" data-mrepondre="${i}" data-c="${esc(e.compte)}" data-nouvelle="1">Répondre encore</button></div>` : ''}
+      ${!x.reponse || edition['m:' + e.compte + ':' + i] ? `<textarea data-mbrouillon="${esc(e.compte + ':' + i)}" maxlength="400" placeholder="Ce que vous voyez, une question…">${esc(brouillons['m:' + e.compte + ':' + i] || '')}</textarea>
+        <div class="actions"><button data-mrepondre="${i}" data-c="${esc(e.compte)}">Envoyer${e.signature ? ' (signé ' + esc(e.signature) + ')' : ''}</button></div>` : ''}
+    </div>`).join('')}</section>`).join('');
+}
+async function repondreMontree(compte, i) {
+  const e = montrer.enfants.find((x) => x.compte === compte); const x = e.montrees[i]; const k = compte + ':' + i;
+  if (x.reponse && !edition['m:' + k]) { edition['m:' + k] = true; return vueTableau(); }
+  const texte = String(brouillons['m:' + k] || '').trim();
+  if (!texte) return toast('Écrivez d’abord quelques mots.');
+  const r = await api('/api/montrer', { compte, cle: x.cle, texte });
+  if (!r.ok) return toast('Ça n’a pas marché.');
+  delete brouillons['m:' + k]; delete edition['m:' + k];
+  x.reponse = { texte, signe: e.signature || 'Papa', arrivee: false };
+  toast('👀 Réponse envoyée.'); vueTableau();
 }
 async function envoyerReponse(compte, id) {
   const texte = String(brouillons[id] || '').trim();
@@ -179,7 +212,8 @@ async function agir(action, compte, valeur) {
   toast(r.ok ? 'C’est noté : appliqué dans la minute.' : 'Ça n’a pas marché.');
 }
 const enSaisie = () => { const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT'); };
-async function lireCourrier() { try { const r = await api('/api/courrier'); if (r.enfants) courrier = r; } catch (e) { /* rien */ } }
+async function lireCourrier() { try { const r = await api('/api/courrier'); if (r.enfants) courrier = r; } catch (e) { /* rien */ }
+  if (tours++ % 3 === 0) { try { const m = await api('/api/montrer'); if (m.enfants) montrer = m; } catch (e) { /* rien */ } } }
 async function charger() {
   try { const r = await api('/api/etat'); if (r.enfants) { donnees = r; await lireCourrier(); vueTableau(); } } catch (e) { return; }
   clearInterval(minuterie); minuterie = setInterval(async () => {

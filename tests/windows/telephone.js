@@ -45,6 +45,16 @@ const post = (u, corps, jeton) => fetch(B + u, { method: 'POST', headers: Object
   const att = (await (await fetch(B + '/api/courrier', { headers: { Authorization: 'Bearer ' + ok.jeton } })).json()).enfants.find((x) => x.compte === compte).lettres[0].reponse;
   assert.ok(att && att.arrivee === false, 'le téléphone montre la réponse en attente');
   fs.rmSync(REPONSES, { force: true }); fs.rmSync(COPIE, { force: true });
+  // « Montrer à Papa » par le téléphone.
+  const MCOPIE = path.join(DOSSIER, 'boite', compte.toLowerCase(), 'montrer.json');
+  const MREP = path.join(DOSSIER, 'enfants', compte.toLowerCase(), 'montrer-reponses.json');
+  fs.writeFileSync(MCOPIE, JSON.stringify({ version: 1, signature: 'Papa', montrees: [{ cle: 'creations:robot', titre: 'Mon robot', genre: 'Dessin', le: new Date().toISOString(), mot: 'Il marche tout seul', vignette: 'data:image/jpeg;base64,AAAA', reponse: null }] }));
+  const vu = (await (await fetch(B + '/api/montrer', { headers: { Authorization: 'Bearer ' + ok.jeton } })).json()).enfants.find((x) => x.compte === compte);
+  assert.ok(vu && vu.montrees[0].mot === 'Il marche tout seul' && vu.montrees[0].vignette, 'sa création et son mot au téléphone');
+  assert.strictEqual((await post('/api/montrer', { compte, cle: 'autre', texte: 'x' }, ok.jeton)).status, 404, 'pas de réponse à une création inconnue');
+  assert.ok((await (await post('/api/montrer', { compte, cle: 'creations:robot', texte: 'Il va où ?' }, ok.jeton)).json()).ok, 'réponse acceptée');
+  const mdep = lire(MREP); assert.ok(mdep.pop().signe === 'Papa', 'signée comme dans l’Espace parent');
+  fs.rmSync(MCOPIE, { force: true }); fs.rmSync(MREP, { force: true });
   for (let i = 0; i < 5; i++) await post('/api/connexion', { pin: '9999' });
   assert.strictEqual((await post('/api/connexion', { pin: code })).status, 429, 'bloqué après cinq codes faux, même avec le bon');
   console.log('téléphone : ok');

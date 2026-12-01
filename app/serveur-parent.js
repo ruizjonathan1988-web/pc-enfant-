@@ -15,6 +15,7 @@ function log(m) { try { fs.appendFileSync(path.join(C.base, 'parent.log'), new D
 const T = require('./lib/tirelire');
 const E = require('./lib/enfants');
 const COURRIER = require('./lib/courrier');
+const MONTRER = require('./lib/montrer');
 
 const PORT = Number(process.env.FLOCON_PORT || 4747);
 const DUREE_JETON = 12 * 3600 * 1000;      // une connexion dure 12 h
@@ -133,6 +134,32 @@ async function traiter(req, res) {
     if (!l) return repondre(res, 400, { erreur: 'vide' });
     ecrireJson(f.reponses, l);
     log('tableau parent : réponse au courrier de ' + e.compte);
+    return repondre(res, 200, { ok: true });
+  }
+  // « Montrer à Papa » : ce qu'elle a montré (vignette, son mot) ; la réponse devient une note sur son bureau.
+  if (req.method === 'GET' && url.pathname === '/api/montrer') {
+    const c = config();
+    return repondre(res, 200, { enfants: c.enfants.map((e) => {
+      const f = C.pour(e.compte); const copie = lireJson(f.montrer, null) || {}; const att = lireJson(f.montrerReponses, []) || [];
+      const montrees = (Array.isArray(copie.montrees) ? copie.montrees : []).slice(0, 20).map((x) => {
+        const derniere = att.filter((r) => r.cle === x.cle).pop();
+        const enAttente = derniere && (!x.reponse || String(derniere.le) > String(x.reponse.le)) ? { texte: derniere.texte, signe: derniere.signe, le: derniere.le, arrivee: false } : null;
+        return { cle: x.cle, titre: x.titre, genre: x.genre, le: x.le, mot: x.mot || '', video: !!x.video, vignette: /^data:image\/jpeg;base64,/.test(x.vignette || '') ? x.vignette : '',
+          reponse: enAttente || (x.reponse ? Object.assign({ arrivee: true }, x.reponse) : null) };
+      });
+      return { compte: e.compte, prenom: e.prenom, signature: copie.signature || '', montrees };
+    }) });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/montrer') {
+    const corps = await lireCorps(req);
+    const c = config(); const e = E.trouver(c, corps.compte);
+    if (!e) return repondre(res, 400, { erreur: 'demande' });
+    const f = C.pour(e.compte); const copie = lireJson(f.montrer, null) || {};
+    if (!(copie.montrees || []).some((x) => x.cle === corps.cle)) return repondre(res, 404, { erreur: 'creation' });
+    const l = MONTRER.ajouterReponse(lireJson(f.montrerReponses, []), { cle: corps.cle, texte: corps.texte, signe: corps.signe || copie.signature || 'Papa' });
+    if (!l) return repondre(res, 400, { erreur: 'vide' });
+    ecrireJson(f.montrerReponses, l);
+    log('tableau parent : réponse à une création de ' + e.compte);
     return repondre(res, 200, { ok: true });
   }
   repondre(res, 404, { erreur: 'introuvable' });

@@ -83,3 +83,21 @@ assert.strictEqual(M.motParent({ motParent: 'Maman' }, M.signer(M.vide(), 'Papa'
 assert.strictEqual(M.motParent(null, null), 'un adulte');
 
 console.log('montrer : tout est bon');
+
+// Son mot, et la réponse par le téléphone.
+{
+  let d = M.montrer(M.vide(), { cle: 'creations:C:\\x\\chat.png', titre: 'Mon chat', img: 'file:///C:/x/chat.png', mot: '  Regarde, il a des ailes !  ' });
+  assert.strictEqual(M.trouver(d, 'creations:C:\\x\\chat.png').mot, 'Regarde, il a des ailes !', 'son mot est gardé');
+  const p = M.partage(M.signer(d, 'Papa'));
+  assert.strictEqual(p.signature, 'Papa'); assert.strictEqual(p.montrees[0].mot, 'Regarde, il a des ailes !'); assert.strictEqual(p.montrees[0].reponse, null);
+  assert.strictEqual(M.ajouterReponse([], { cle: 'creations:C:\\x\\chat.png', texte: ' ' }), null, 'pas de réponse vide');
+  const l = M.ajouterReponse([], { cle: 'creations:C:\\x\\chat.png', texte: 'Un chat-dragon ! Il s’appelle comment ?', signe: 'Papa' }, Date.parse('2026-12-02T10:00:00Z'));
+  let r = M.importer(d, l); assert.strictEqual(r.n, 1);
+  assert.strictEqual(M.notesBureau(r.d)[0].reponse.texte, 'Un chat-dragon ! Il s’appelle comment ?', 'la note arrive sur son bureau');
+  assert.strictEqual(M.importer(r.d, l).n, 0, 'une seule fois');
+  const rangee = M.ranger(r.d, 'creations:C:\\x\\chat.png');
+  assert.strictEqual(M.importer(rangee, l).n, 0, 'une note rangée ne revient pas');
+  const surPc = M.repondre(d, 'creations:C:\\x\\chat.png', 'Réponse plus récente sur le PC', 'Papa', Date.parse('2026-12-03T10:00:00Z'));
+  assert.strictEqual(M.importer(surPc, l).n, 0, 'jamais par-dessus une réponse plus récente');
+  console.log('téléphone : ok');
+}

@@ -29,7 +29,10 @@ function pour(compte) {
     // Courrier par le téléphone : sa copie des lettres qu'elle a écrites (elle l'écrit), et les réponses du
     // parent déposées par le tableau parent (SYSTEM) là où elle ne peut que lire : personne ne peut en fabriquer.
     courrier: path.join(BASE, 'boite', d, 'courrier.json'),
-    reponses: path.join(BASE, 'enfants', d, 'reponses.json')
+    reponses: path.join(BASE, 'enfants', d, 'reponses.json'),
+    // « Montrer à Papa » par le téléphone : ce qu'elle a montré (avec une vignette), et les réponses du parent.
+    montrer: path.join(BASE, 'boite', d, 'montrer.json'),
+    montrerReponses: path.join(BASE, 'enfants', d, 'montrer-reponses.json')
   };
 }
 C.pour = pour;
