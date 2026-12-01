@@ -71,6 +71,26 @@ function configPublique() {
     plage: require('./lib/tirelire').etatPlage(c.plages, new Date()) };
 }
 
+// L'imprimante par défaut se règle compte par compte sous Windows : dans la session d'un enfant, c'est souvent
+// « Microsoft Print to PDF » ou « Adobe PDF », même quand la vraie imprimante est installée pour tout le PC. Toutes les
+// impressions de Flocon (dessins, livrets, BD, exposés, lettre surprise) proposeraient alors un fichier PDF au lieu
+// du papier. Au démarrage, si l'imprimante par défaut de son compte ne sort pas de papier, Flocon met à sa place une
+// vraie imprimante (celle de marque connue d'abord, voir app/lib/surprise.js), pour son compte seulement, et coupe
+// « Laisser Windows gérer mon imprimante par défaut », qui la remettrait au hasard. Rien ne change si une vraie
+// imprimante est déjà par défaut, ni s'il n'y en a aucune. Pas en test ni hors de Windows.
+async function reglerImprimante() {
+  if (process.platform !== 'win32' || C.DEV || process.env.FLOCON_CAMERA_FACTICE === '1' || !fen || fen.isDestroyed()) return;
+  try {
+    const S = require('./lib/surprise');
+    const l = await fen.webContents.getPrintersAsync();
+    const def = l.find((p) => p.isDefault);
+    if (def && !S.imprimanteVirtuelle(def.name)) return;
+    const choix = S.choisirImprimante(l); if (!choix) return;
+    const cmd = "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows' -Name LegacyDefaultPrinterMode -Value 1 -Type DWord -ErrorAction SilentlyContinue; (New-Object -ComObject WScript.Network).SetDefaultPrinter($args[0])";
+    spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd, choix.name], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch (e) { /* tant pis : l'impression proposera l'imprimante actuelle */ }
+}
+
 function creerFenetre() {
   fen = new BrowserWindow({
     width: 1180, height: 760, minWidth: 640, minHeight: 480, resizable: false, maximizable: false,
@@ -89,7 +109,7 @@ function creerFenetre() {
   screen.on('display-removed', caler);
   fen.loadFile(path.join(__dirname, 'ui', 'index.html'));
   // Le mode demandé par l'interface avant l'affichage (reprise d'une séance) est respecté.
-  fen.once('ready-to-show', () => { appliquerMode(pleinEcran); fen.show(); setTimeout(() => appliquerMode(pleinEcran), 300); });
+  fen.once('ready-to-show', () => { appliquerMode(pleinEcran); fen.show(); setTimeout(() => appliquerMode(pleinEcran), 300); setTimeout(reglerImprimante, 4000); });
   fen.on('close', (e) => {
     if (quitter) return;
     // Niveau 4 : elle peut fermer Flocon. On note la séance pour ne pas le rouvrir automatiquement.
