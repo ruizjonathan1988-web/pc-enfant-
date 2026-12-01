@@ -1168,3 +1168,19 @@ body.menu-flocon #site{visibility:hidden}
 .imprimer-courrier{background:#C8102E;min-width:220px}
 .imprimer-courrier.fait{background:#2E9B57;opacity:1}
 .pj-echec{margin:0;text-align:center;font-weight:800;color:#B42318}
+
+/* Ma boîte aux lettres (courrier.js) */
+.bal h3{margin:6px 0 0}
+.bal-liste{display:flex;flex-direction:column;gap:6px}
+.bal-ligne{display:flex;align-items:center;gap:12px;padding:12px 16px;border:0;border-radius:12px;background:#FFFEFA;font:inherit;color:#3A2E25;text-align:left;cursor:pointer}
+.bal-ligne:hover{background:#FFF6EA}
+.bal-ligne .grow{display:flex;flex-direction:column}
+.bal-ligne .grow span{color:#7A6A5C;font-size:14px}
+.bal-ligne.non-lue b::after{content:'Nouveau';margin-left:8px;padding:1px 8px;border-radius:99px;background:#C8102E;color:#fff;font-size:11px;vertical-align:2px}
+.bal-ic{font-size:24px}
+.bal-libere{margin:0;text-align:center;font-family:"Patrick Hand",Nunito,sans-serif;font-size:30px;color:#D0103A;transform:rotate(-2deg)}
+.bal-ecrire{display:flex;flex-direction:column;gap:10px}
+.bal-ecrire label b{min-width:64px}
+.bal-texte{min-height:240px;resize:vertical;font-size:20px;line-height:1.8;background:repeating-linear-gradient(transparent 0 35px,#EADFD3 35px 36px)}
+.bal-p-item{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:rgba(255,255,255,.6)}
+.bal-p-texte{font-size:16px}

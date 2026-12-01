@@ -1,0 +1,57 @@
+'use strict';
+// « Ma boîte aux lettres » (app/lib/courrier.js) : garder les lettres surprises, écrire, la réponse du parent.
+//   node tests/courrier.test.js
+const assert = require('assert');
+const C = require('../app/lib/courrier');
+
+const T0 = Date.parse('2026-12-01T18:00:00Z');
+const surprise = { id: 'fee-2026', expediteur: 'La Fée des Dents', destinataires: 'Zoé', objet: 'Ta dent', lettre: ['Chère Zoé,', 'Merci pour ta dent.'], signature: ['La Fée'], ps: 'P.-S. Brosse-les bien.', pieceJointe: '1 souris', messageFin: 'Libérée !' };
+
+// Fichier absent ou abîmé : une boîte vide, sans planter.
+assert.deepStrictEqual(C.normaliser(null).lettres, []);
+assert.deepStrictEqual(C.normaliser({ lettres: [null, { id: 'x' }, 'n’importe quoi'] }).lettres, [], 'une lettre sans texte est ignorée');
+
+// La lettre surprise est gardée une seule fois, avec tout son texte.
+let d = C.garderSurprise(C.vide(), surprise, T0);
+assert.strictEqual(d.lettres.length, 1);
+assert.strictEqual(d.lettres[0].id, 'surprise:fee-2026');
+assert.deepStrictEqual(d.lettres[0].texte, ['Chère Zoé,', 'Merci pour ta dent.']);
+assert.strictEqual(d.lettres[0].ps, 'P.-S. Brosse-les bien.');
+assert.strictEqual(d.lettres[0].notifiee, true, 'déjà annoncée par la notification de la surprise');
+assert.strictEqual(C.garderSurprise(d, surprise, T0 + 5000).lettres.length, 1, 'pas de doublon');
+assert.ok(!d.lettres[0].libere);
+d = C.marquerLibere(d, 'fee-2026');
+assert.strictEqual(C.trouver(d, 'surprise:fee-2026').libere, true, 'libérée : elle la relira dans cet état');
+assert.strictEqual(C.nonLues(d), 1);
+d = C.marquerLu(d, 'surprise:fee-2026');
+assert.strictEqual(C.nonLues(d), 0);
+assert.deepStrictEqual(C.correspondants(d), ['La Fée des Dents']);
+console.log('lettres surprises gardées : ok');
+
+// Elle écrit : rangée dans les envoyées ; sans destinataire, rien ne part.
+d = C.envoyer(d, { de: 'Zoé', a: 'La Fée des Dents', objet: 'Ma réponse', texte: ['Chère Fée,\nMerci !'], signature: ['Zoé'] }, T0 + 60000);
+assert.strictEqual(C.envoyees(d).length, 1);
+const lettre = C.envoyees(d)[0];
+assert.deepStrictEqual(lettre.texte, ['Chère Fée,\nMerci !'], 'retours à la ligne gardés');
+assert.strictEqual(C.envoyer(d, { a: '', texte: ['x'] }).lettres.length, d.lettres.length, 'sans destinataire : rien');
+assert.strictEqual(C.envoyer(d, { a: 'La Fée', texte: ['   '] }).lettres.length, d.lettres.length, 'lettre vide : rien');
+assert.strictEqual(C.aNotifier(d).length, 0);
+console.log('écrire : ok');
+
+// Le parent répond en signant : la réponse arrive comme une lettre reçue, à annoncer sur le bureau.
+d = C.repondre(d, lettre.id, 'Chère Zoé,\n\nTa lettre m’a fait très plaisir.', 'La Fée des Dents', T0 + 3600000);
+const rep = C.reponseA(d, lettre.id);
+assert.ok(rep, 'la réponse est liée à sa lettre');
+assert.strictEqual(rep.sens, 'recu');
+assert.strictEqual(rep.de, 'La Fée des Dents');
+assert.strictEqual(rep.objet, 'Re : Ma réponse');
+assert.deepStrictEqual(rep.texte, ['Chère Zoé,', 'Ta lettre m’a fait très plaisir.']);
+assert.strictEqual(C.aNotifier(d).length, 1, 'la réponse sera annoncée');
+d = C.marquerNotifiee(d, rep.id);
+assert.strictEqual(C.aNotifier(d).length, 0, 'une seule fois');
+assert.strictEqual(C.repondre(d, 'inconnue', 'x', 'y').lettres.length, d.lettres.length, 'répondre à une lettre inconnue : rien');
+console.log('réponse du parent : ok');
+
+// Relu depuis le disque : identique.
+assert.deepStrictEqual(C.normaliser(JSON.parse(JSON.stringify(d))), d);
+console.log('relecture : ok');

@@ -708,6 +708,7 @@ function vueVoile() {
     const sites = v.sites;
     return `<div class="voile"><div class="carte verre" style="width:min(760px,94vw)"><div class="entete"><h2>Espace parent</h2><button class="btn doux petit" data-a="fermerVoile">Fermer</button></div>
       ${typeof montrerPanneauParent === 'function' ? montrerPanneauParent() : ''}
+      ${typeof courrierPanneauParent === 'function' ? courrierPanneauParent() : ''}
       <div class="panneau"><h3>Tirelire</h3><div class="rang"><label>Jetons par semaine <input class="champ" style="width:90px" type="number" min="0" max="40" data-in="pJetons" value="${v.jetonsSemaine}"></label><label>Maximum par séance <input class="champ" style="width:90px" type="number" min="1" max="8" data-in="pMax" value="${v.maxParSeance}"></label><label>Ajouter tout de suite <input class="champ" style="width:90px" type="number" min="0" max="20" data-in="pAjout" value="${v.ajouter || 0}"></label></div><p class="muet" style="margin:0">Il reste ${jetonsRestants()} jetons cette semaine. Un jeton = 15 minutes.</p></div>
       ${panneauTempsJour(v)}
       ${panneauPlages(v)}
@@ -806,7 +807,7 @@ function apresRendu() {
   if (typeof visitesApresRendu === 'function') visitesApresRendu();
   if (typeof apresRenduBureau === 'function') apresRenduBureau();
   // Lettre surprise (courrier.js) : la notification à l'ouverture du bureau, la vidéo et les animations de la fenêtre.
-  if (typeof courrierApresRendu === 'function') { courrierApresRendu(); verifierSurprise(); }
+  if (typeof courrierApresRendu === 'function') { courrierApresRendu(); verifierSurprise(); verifierReponses(); }
 }
 function sauverToile(id) {
   const c = document.getElementById(id); if (!c) return;

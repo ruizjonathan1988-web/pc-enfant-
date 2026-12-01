@@ -1950,7 +1950,44 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     assert.ok(await page.evaluate(() => !COUR.cri), 'plus de cris une fois libérés');
     filmEnCours(); filmEnCours = null;
     await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
-    await page.waitForSelector('[data-ico="courrier"]', { state: 'detached' });
+  });
+  await etape('Boîte aux lettres : la lettre reste (libérée), elle y répond, l’adulte répond en signant, la réponse est annoncée', async () => {
+    const boite = () => { try { return lire(path.join(docs('Mes carnets'), 'courrier.json')); } catch (e) { return null; } };
+    // L'icône reste après l'impression : elle ouvre sa boîte, avec la lettre gardée telle qu'elle l'a laissée.
+    await page.waitForSelector('[data-ico="courrier"]');
+    await page.locator('[data-ico="courrier"]').dblclick();
+    await page.waitForSelector(fen('interne:courrier') + ' .bal-ligne:has-text("La Fée des Dents")');
+    const l0 = (boite() || { lettres: [] }).lettres.find((x) => x.id === 'surprise:' + idSurprise());
+    assert.ok(l0 && l0.libere && l0.texte.join(' ').includes('Chère Testine'), 'la lettre est gardée, libérée');
+    await clic(fen('interne:courrier') + ' .bal-ligne:has-text("La Fée des Dents")');
+    await page.waitForSelector('.bal-libere:has-text("Libérée")');
+    assert.strictEqual(await page.locator('.vitre, video').count(), 0, 'relue sans la vidéo ni les cris');
+    // Elle répond.
+    await clic('[data-a="balRepondre"]');
+    await page.waitForSelector('[data-in="balTexte"]');
+    assert.strictEqual(await page.inputValue('[data-in="balObjet"]'), 'Re : Une dent pas comme les autres');
+    await clic('[data-a="balEnvoyer"]'); await page.waitForSelector('.toast:has-text("Écris d’abord")', { timeout: 5000 }).catch(() => {});
+    assert.strictEqual(((boite() || {}).lettres || []).filter((x) => x.sens === 'envoye').length, 0, 'une lettre vide ne part pas');
+    await page.fill('[data-in="balTexte"]', 'Chère Fée,\n\nMerci, la souris est bien arrivée !');
+    await clic('[data-a="balEnvoyer"]');
+    await page.waitForSelector(fen('interne:courrier') + ' .bal-ligne:has-text("À La Fée des Dents")');
+    const env = boite().lettres.find((x) => x.sens === 'envoye');
+    assert.ok(env && env.a === 'La Fée des Dents' && env.texte.join(' ').includes('la souris est bien arrivée'), 'la lettre est rangée dans les envoyées');
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+    // L'adulte la lit dans l'Espace parent et répond en signant comme l'expéditeur.
+    await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
+    await page.waitForSelector('.bal-p .bal-p-item:has-text("la souris est bien arrivée")');
+    assert.strictEqual(await page.inputValue('[data-in="balPSigne"]'), 'La Fée des Dents', 'signature proposée : l’expéditeur');
+    await page.fill('[data-in="balPReponse"]', 'Chère Testine,\n\nLa souris te dit merci !');
+    await clic('[data-a="balPRepondre"]'); await page.waitForSelector('.bal-p-item:has-text("Répondu le")');
+    await clic('[data-a="fermerVoile"]'); await fermerFenetre('bureau:perso');
+    // La réponse est annoncée une fois sur son bureau, et se lit dans sa boîte.
+    await page.waitForSelector('#notif-surprise.montree:has-text("La Fée des Dents")', { timeout: 15000 });
+    await clic('#notif-surprise');
+    await page.waitForSelector(fen('interne:courrier') + ' .lettre-manuscrite:has-text("La souris te dit merci")');
+    const rep = boite().lettres.find((x) => x.repondA === env.id);
+    assert.ok(rep && rep.de === 'La Fée des Dents' && rep.notifiee && rep.lu, 'réponse reçue, annoncée, lue');
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
   });
   await etape('Lettre surprise : option « libérer sans imprimante », les personnages sortent même si l’imprimante ne répond pas', async () => {
     deposer(jour(-1), jour(1), 1, { id: 'robot-sans-imprimante', libererSansImprimante: true });

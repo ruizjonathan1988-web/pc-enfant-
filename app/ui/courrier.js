@@ -8,7 +8,7 @@
       et le message de fin reste affiché. Sinon : le message d'échec, et le bouton reste là.
    Fermée sans imprimer : un raccourci « Courrier » reste sur le bureau jusqu'à la date de fin.
    Aucune note, aucun score, rien n'est envoyé : l'état tient dans son profil, sur le PC. */
-/* global S, D, F, A, esc, render, ouvrirEntree, sauverProfil, entete */
+/* global S, D, F, A, SAISIES, COURRIER, esc, render, ouvrirEntree, sauverProfil, entete, prenom, toast, sauverPlusTard */
 
 const COUR = { video: null, minuteurs: [], notifVue: false, son: null, cri: null };
 
@@ -20,7 +20,11 @@ function suiviSurprise() {
   return S.profil.surprises[s.id];
 }
 // Le raccourci du bureau : après la notification, tant que la lettre n'est pas imprimée (et pendant les dates).
-function courrierSurBureau() { const s = surprise(); const x = suiviSurprise(); return !!(s && x.notifiee && !x.imprimee); }
+function courrierSurBureau() {
+  const s = surprise(); const x = suiviSurprise();
+  if (s && x.notifiee && !x.imprimee) return true;
+  return !!(BAL.d && BAL.d.lettres.length); // dès qu'il y a une lettre dans sa boîte, l'icône reste
+}
 
 // ---------- la notification (une seule fois) ----------
 function verifierSurprise() {
@@ -38,6 +42,7 @@ function verifierSurprise() {
     requestAnimationFrame(() => n.classList.add('montree'));
     tinter();
     x.notifiee = new Date().toISOString(); try { sauverProfil(); } catch (e) { /* le profil sera enregistré au prochain geste */ }
+    balCharger().then(() => balChanger(COURRIER.garderSurprise(BAL.d, s))).catch(() => {}); // elle pourra la relire plus tard
     render(); // le raccourci apparaît sur le bureau
   }, Math.max(1, s.attente) * 1000);
 }
@@ -53,12 +58,20 @@ function tinter() {
     setTimeout(() => ctx.close(), 1200);
   } catch (e) { /* pas de son : tant pis */ }
 }
-function ouvrirCourrier() { const n = document.getElementById('notif-surprise'); if (n) n.remove(); ouvrirEntree('interne:courrier'); }
+function ouvrirCourrier(lettreId) { const n = document.getElementById('notif-surprise'); if (n) n.remove(); BAL.ouvrir = lettreId || null; ouvrirEntree('interne:courrier'); }
 
 // ---------- la fenêtre Courrier ----------
+// À l'ouverture : la lettre surprise si elle attend encore d'être imprimée, sinon sa boîte aux lettres.
 function vueCourrier() {
-  const s = surprise();
-  if (!s) return `<div class="section courrier">${entete('Courrier')}<p class="muet">Pas de courrier pour l’instant.</p></div>`;
+  const s = surprise(); const v = S.vue;
+  if (!v.boite) {
+    if (BAL.ouvrir) { v.boite = 'lire'; v.lettreId = BAL.ouvrir; BAL.ouvrir = null; }
+    else v.boite = s && !suiviSurprise().imprimee ? 'surprise' : 'liste';
+  }
+  if (v.boite === 'surprise' && s) return vueSurprise(s);
+  return vueBoite();
+}
+function vueSurprise(s) {
   const v = S.vue; const x = suiviSurprise();
   if (x.imprimee && !v.phase) { v.phase = 'libere'; v.pc = 100; v.n = s.buee.length; }
   if (!v.phase) v.phase = 'charge';
@@ -89,7 +102,7 @@ function vueCourrier() {
         <span class="pj-barre ${fini ? 'ok' : ''}"><i style="width:${pc}%"></i></span><b class="pj-pc">${pc} %</b></div>
       ${pj}
       ${v.echec && v.phase !== 'libere' ? `<p class="pj-echec" role="alert">${esc(s.messageEchec)}</p>${v.raison ? `<p class="muet" style="margin:0;text-align:center;font-size:12px">Pour l’adulte : ${esc(v.raison)}</p>` : ''}` : ''}
-      <div class="rang" style="justify-content:center">${bouton}</div>
+      <div class="rang" style="justify-content:center">${bouton}${v.phase === 'libere' ? `<button class="btn doux" data-a="balRepondre" data-id="${esc('surprise:' + s.id)}">✏️ Répondre</button><button class="btn doux" data-a="balListe">📬 Ma boîte aux lettres</button>` : ''}</div>
     </div>
   </div>`;
 }
@@ -97,7 +110,7 @@ function vueCourrier() {
 // Après chaque rendu : la vidéo (un seul élément, déplacé, pour ne pas la relancer à chaque clic) et les animations.
 function courrierApresRendu() {
   const v = S.vue; const s = surprise();
-  if (!v || v.ref !== 'courrier' || !s) { arreterCourrier(); return; }
+  if (!v || v.ref !== 'courrier' || !s || v.boite !== 'surprise') { arreterCourrier(); return; }
   const place = document.getElementById('courrier-video-place');
   if (place && s.video) {
     if (!COUR.video) { const e = document.createElement('video'); e.src = s.video; e.muted = true; e.loop = true; e.autoplay = true; e.playsInline = true; e.className = 'video-lutins'; COUR.video = e; }
@@ -175,10 +188,153 @@ async function imprimerCourrier() {
     // Les personnages « sortent par l'imprimante » : la vidéo descend et disparaît par le bas, puis le message reste.
     S.vue.phase = 'sortie'; render();
     const x = suiviSurprise(); x.imprimee = new Date().toISOString(); sauverProfil();
+    balCharger().then(() => balChanger(COURRIER.marquerLibere(COURRIER.garderSurprise(BAL.d, surprise()), surprise().id))).catch(() => {});
     setTimeout(() => { if (S.vue && S.vue.ref === 'courrier') { S.vue.phase = 'libere'; S.vue.pc = 100; S.vue.n = surprise().buee.length; render(); } }, surprise().dureeSortie * 1000 + 150);
   } else {
     S.vue.phase = 'bloquee'; S.vue.echec = true; S.vue.raison = (r && r.raison) || ''; render();
   }
 }
 
-Object.assign(A, { courrierImprimer: () => imprimerCourrier(), ouvrirCourrier: () => ouvrirCourrier() });
+
+// ---------- Ma boîte aux lettres (lib/courrier.js) ----------
+// Les lettres reçues restent, et elle peut répondre à leur expéditeur. Ses lettres « partent » vers l'Espace parent :
+// l'adulte peut y répondre en signant comme il veut ; la réponse arrive dans sa boîte, annoncée une fois sur le bureau.
+// Tout reste sur le PC : Documents\Mes carnets\courrier.json.
+const BAL = { d: null, chargement: null, ouvrir: null, notifVue: false };
+function balCharger() {
+  if (!BAL.chargement) {
+    BAL.chargement = Promise.resolve().then(() => F.lireDoc('carnets', COURRIER.FICHIER))
+      .then((d) => { BAL.d = COURRIER.normaliser(d && !d.erreur ? d : null); })
+      .catch(() => { BAL.d = COURRIER.vide(); });
+  }
+  return BAL.chargement;
+}
+function balSauver() { return F.ecrireDoc('carnets', COURRIER.FICHIER, BAL.d || COURRIER.vide()); }
+function balChanger(d) { BAL.d = d; return balSauver(); }
+const quandLettre = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
+const parasHtml = (l) => l.map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+
+function vueBoite() {
+  const v = S.vue;
+  if (!BAL.d) { balCharger().then(() => { if (S.vue && S.vue.ref === 'courrier') render(); }); return `<div class="section courrier">${entete('Ma boîte aux lettres')}<p class="muet">J’ouvre ta boîte…</p></div>`; }
+  if (v.boite === 'ecrire') return vueEcrire();
+  if (v.boite === 'lire') { const l = COURRIER.trouver(BAL.d, v.lettreId); if (l) return vueLettre(l); v.boite = 'liste'; }
+  const ligneL = (l) => `<button class="bal-ligne ${l.sens === 'recu' && !l.lu ? 'non-lue' : ''}" data-a="balLire" data-id="${esc(l.id)}">
+      <span class="bal-ic" aria-hidden="true">${l.sens === 'recu' ? '✉️' : '📤'}</span>
+      <span class="grow"><b>${esc(l.sens === 'recu' ? l.de : 'À ' + l.a)}</b><span>${esc(l.objet || '(sans objet)')}</span></span>
+      <span class="muet">${esc(quandLettre(l.le))}</span></button>`;
+  const recues = COURRIER.recues(BAL.d), envoyees = COURRIER.envoyees(BAL.d);
+  const peutEcrire = COURRIER.correspondants(BAL.d).length > 0;
+  return `<div class="section courrier bal">
+    <div class="rang" style="justify-content:space-between"><h2 style="margin:0">📬 Ma boîte aux lettres</h2>${peutEcrire ? '<button class="btn" data-a="balEcrire">✏️ Écrire une lettre</button>' : ''}</div>
+    <h3>Reçues</h3>${recues.length ? `<div class="bal-liste">${recues.map(ligneL).join('')}</div>` : '<p class="muet">Pas encore de lettre.</p>'}
+    ${envoyees.length ? `<h3>Envoyées</h3><div class="bal-liste">${envoyees.map(ligneL).join('')}</div>` : ''}
+  </div>`;
+}
+function vueLettre(l) {
+  if (l.sens === 'recu' && !l.lu) { balChanger(COURRIER.marquerLu(BAL.d, l.id)); }
+  const s = surprise();
+  const pj = l.pieceJointe ? `<div class="piece-jointe bal-pj"><div class="pj-tete"><b>📎 Pièce jointe : ${esc(l.pieceJointe)}</b>${l.libere ? `<span class="pj-barre ok"><i style="width:100%"></i></span><b class="pj-pc">100 %</b>` : ''}</div>
+      ${l.libere ? `<p class="bal-libere">${esc(l.messageFin || 'Libérés !')}</p>` : s && l.surprise === s.id ? '<div class="rang" style="justify-content:center"><button class="btn imprimer-courrier" data-a="balSurprise">Ouvrir la pièce jointe</button></div>' : ''}</div>` : '';
+  const rep = l.sens === 'envoye' ? COURRIER.reponseA(BAL.d, l.id) : null;
+  return `<div class="section courrier">
+    <div class="rang"><button class="btn doux petit" data-a="balListe">‹ Ma boîte</button></div>
+    <div class="feuille-courrier">
+      <div class="entete-lettre"><b>De :</b> ${esc(l.de)}${l.a ? ` · <b>À :</b> ${esc(l.a)}` : ''}<br><b>Objet :</b> ${esc(l.objet || '(sans objet)')} <span class="muet">· ${esc(quandLettre(l.le))}</span></div>
+      <div class="lettre-manuscrite">${parasHtml(l.texte)}${l.signature.length ? `<p class="signature">${l.signature.map(esc).join('<br>')}</p>` : ''}${l.ps ? `<p class="ps">${esc(l.ps)}</p>` : ''}</div>
+    </div>
+    ${pj}
+    <div class="rang" style="justify-content:center">${l.sens === 'recu' ? `<button class="btn" data-a="balRepondre" data-id="${esc(l.id)}">✏️ Répondre</button>` : rep ? `<button class="btn doux" data-a="balLire" data-id="${esc(rep.id)}">✉️ Lire la réponse</button>` : '<span class="muet">Ta lettre est partie. La réponse arrivera ici.</span>'}</div>
+  </div>`;
+}
+function vueEcrire() {
+  const v = S.vue; const b = v.brouillon || (v.brouillon = { a: COURRIER.correspondants(BAL.d)[0] || '', objet: '', texte: '' });
+  const qui = COURRIER.correspondants(BAL.d);
+  return `<div class="section courrier">
+    <div class="rang"><button class="btn doux petit" data-a="balListe">‹ Ma boîte</button></div>
+    <div class="feuille-courrier bal-ecrire">
+      <label class="rang"><b>À :</b> <select class="champ" data-in="balA">${qui.map((q) => `<option ${q === b.a ? 'selected' : ''}>${esc(q)}</option>`).join('')}</select></label>
+      <label class="rang"><b>Objet :</b> <input class="champ" data-in="balObjet" maxlength="120" value="${esc(b.objet)}" placeholder="De quoi parle ta lettre ?"></label>
+      <textarea class="champ lettre-manuscrite bal-texte" data-in="balTexte" maxlength="${COURRIER.MAX_TEXTE}" rows="10" placeholder="Cher…">${esc(b.texte)}</textarea>
+      <p class="muet" style="margin:0">Signé : ${esc(prenom() || '')}</p>
+    </div>
+    <div class="rang" style="justify-content:center"><button class="btn imprimer-courrier" data-a="balEnvoyer">✉️ Envoyer</button></div>
+  </div>`;
+}
+
+// Les réponses de l'adulte : annoncées une fois sur le bureau, comme la lettre surprise.
+function verifierReponses() {
+  if (S.ecran !== 'bureau' || BAL.notifVue) return;
+  balCharger().then(() => {
+    const l = COURRIER.aNotifier(BAL.d)[0]; if (!l || BAL.notifVue || document.getElementById('notif-surprise')) return;
+    BAL.notifVue = true;
+    setTimeout(() => {
+      if (S.ecran !== 'bureau') { BAL.notifVue = false; return; }
+      const n = document.createElement('button'); n.id = 'notif-surprise'; n.className = 'notif-surprise'; document.body.appendChild(n);
+      n.innerHTML = `<span class="enveloppe" aria-hidden="true"></span><span><b>Nouveau courrier !</b><span>De : ${esc(l.de)}</span></span>`;
+      n.onclick = () => { n.remove(); ouvrirCourrier(l.id); };
+      requestAnimationFrame(() => n.classList.add('montree')); tinter();
+      balChanger(COURRIER.marquerNotifiee(BAL.d, l.id)); BAL.notifVue = false;
+      render();
+    }, 1500);
+  }).catch(() => {});
+}
+
+// ---------- l'Espace parent : « Le courrier de Brune » ----------
+function courrierPanneauParent() {
+  const v = S.voile; if (!v || v.type !== 'parent') return '';
+  if (!BAL.d) { balCharger().then(() => { if (S.voile && S.voile.type === 'parent') render(); }); return ''; }
+  const l = COURRIER.envoyees(BAL.d); if (!l.length) return '';
+  const p = v.bal || (v.bal = { brouillons: {}, signes: {} });
+  const qui = prenom() || 'votre enfant';
+  return `<div class="panneau bal-p"><h3>Le courrier de ${esc(qui)}</h3>
+    <p class="muet" style="margin:0">Les lettres qu’elle a écrites dans sa boîte aux lettres. Vous pouvez répondre en signant comme l’expéditeur (« Le Père Noël »…) : la réponse arrivera dans sa boîte, annoncée sur son bureau.</p>
+    ${l.map((x) => { const rep = COURRIER.reponseA(BAL.d, x.id); return `<div class="bal-p-item">
+      <div><b>À ${esc(x.a)} · ${esc(x.objet || '(sans objet)')}</b> <span class="muet">${esc(quandLettre(x.le))}</span></div>
+      <div class="lettre-manuscrite bal-p-texte">${parasHtml(x.texte)}</div>
+      ${rep ? `<p class="muet" style="margin:0">Répondu le ${esc(quandLettre(rep.le))}, signé ${esc(rep.de)}.</p>`
+        : `<textarea class="champ" rows="4" data-in="balPReponse" data-id="${esc(x.id)}" placeholder="Votre réponse…">${esc(p.brouillons[x.id] || '')}</textarea>
+           <div class="rang"><label class="rang">Signé <input class="champ" style="max-width:220px" data-in="balPSigne" data-id="${esc(x.id)}" maxlength="80" value="${esc(p.signes[x.id] !== undefined ? p.signes[x.id] : x.a)}"></label><button class="btn petit" data-a="balPRepondre" data-id="${esc(x.id)}">Envoyer la réponse</button></div>`}
+    </div>`; }).join('')}</div>`;
+}
+
+Object.assign(A, {
+  courrierImprimer: () => imprimerCourrier(), ouvrirCourrier: () => ouvrirCourrier(),
+  balListe: () => { S.vue.boite = 'liste'; S.vue.lettreId = null; render(); },
+  balLire: (d) => { S.vue.boite = 'lire'; S.vue.lettreId = d.id; render(); },
+  balSurprise: () => { S.vue.boite = 'surprise'; render(); },
+  balEcrire: () => { S.vue.boite = 'ecrire'; S.vue.brouillon = null; render(); },
+  balRepondre: async (d) => {
+    await balCharger();
+    let l = COURRIER.trouver(BAL.d, d.id);
+    if (!l && surprise()) { await balChanger(COURRIER.garderSurprise(BAL.d, surprise())); l = COURRIER.trouver(BAL.d, d.id); }
+    S.vue.boite = 'ecrire';
+    S.vue.brouillon = { a: (l && l.de) || COURRIER.correspondants(BAL.d)[0] || '', objet: l && l.objet ? (/^re\s*:/i.test(l.objet) ? l.objet : 'Re : ' + l.objet) : '', texte: '', repondA: l ? l.id : '' };
+    render();
+  },
+  balEnvoyer: async () => {
+    const b = S.vue.brouillon || {}; const t = String(b.texte || '').trim();
+    if (!t) { toast('Écris d’abord ta lettre.'); return; }
+    if (!b.a) { toast('Choisis à qui tu écris.'); return; }
+    await balChanger(COURRIER.envoyer(BAL.d, { de: prenom() || '', a: b.a, objet: b.objet, texte: t.split(/\n{2,}/), signature: [prenom() || ''], repondA: b.repondA }));
+    S.vue.boite = 'liste'; S.vue.brouillon = null; render();
+    toast('✉️ Ta lettre est partie !', 4000);
+  },
+  balPRepondre: async (d) => {
+    const p = S.voile.bal; const t = String(p.brouillons[d.id] || '').trim();
+    const x = COURRIER.trouver(BAL.d, d.id); if (!x) return;
+    const signe = String(p.signes[d.id] !== undefined ? p.signes[d.id] : x.a).trim();
+    if (!t) { toast('Écrivez d’abord votre réponse.'); return; }
+    await balChanger(COURRIER.repondre(BAL.d, d.id, t, signe || x.a));
+    delete p.brouillons[d.id]; render(); toast('La réponse l’attend : elle sera annoncée sur son bureau.', 5000);
+  }
+});
+Object.assign(SAISIES, {
+  balA: (v) => { if (S.vue && S.vue.brouillon) S.vue.brouillon.a = v; },
+  balObjet: (v) => { if (S.vue && S.vue.brouillon) S.vue.brouillon.objet = v; },
+  balTexte: (v) => { if (S.vue && S.vue.brouillon) S.vue.brouillon.texte = v; },
+  balPReponse: (v, el) => { if (S.voile && S.voile.bal) S.voile.bal.brouillons[el.dataset.id] = v; },
+  balPSigne: (v, el) => { if (S.voile && S.voile.bal) S.voile.bal.signes[el.dataset.id] = v; }
+});
+// Au démarrage : la boîte est lue, pour l'icône du bureau et les réponses à annoncer.
+balCharger().then(() => { if (S.ecran === 'bureau') render(); }).catch(() => {});
