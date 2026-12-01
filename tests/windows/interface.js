@@ -941,9 +941,28 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     await retour(); await retour();
   });
   // ---------- Écrire, dessiner, construire : et sortir de l'écran ----------
+  await etape('Histoire à choix : jouer une histoire prête, puis « Ma première histoire » question par question', async () => {
+    await rubrique('J’écris'); await tuile('Histoire à choix');
+    assert.strictEqual(await page.locator('[data-a="hPret"]').count(), 3, 'trois histoires prêtes');
+    await clic('[data-a="hPret"][data-id="chat"]'); await page.waitForSelector('.page-jeu:has-text("Moustache")');
+    await clic('.choix-jeu button >> nth=0'); await clic('.choix-jeu button >> nth=0'); await page.waitForSelector('.fin-jeu');
+    await clic('.fin-jeu [data-a="hGuideCreer"]'); await page.waitForSelector('[data-in="hgTexte"]');
+    await page.fill('[data-in="hgTitre"]', 'La cabane'); await page.fill('[data-in="hgTexte"]', 'Au fond du bois, il y a une cabane.');
+    await clic('[data-a="hGuideSuivant"]'); await page.waitForSelector('[data-in="hgChoix"]');
+    await clic('[data-a="hGuideSuivant"]'); await page.waitForSelector('.toast:has-text("Écris les deux choix")');
+    await page.fill('[data-in="hgChoix"][data-i="0"]', 'Entrer dans la cabane'); await page.fill('[data-in="hgChoix"][data-i="1"]', 'Faire le tour');
+    await clic('[data-a="hGuideSuivant"]'); await page.waitForSelector('h3:has-text("Si on choisit « Entrer dans la cabane »")');
+    await pause(1200);
+    const h = fs.readdirSync(docs('Mes histoires')).filter((f) => f.endsWith('.json')).map((f) => lire(path.join(docs('Mes histoires'), f))).find((x) => x.titre === 'La cabane');
+    assert.ok(h && h.guide && h.guide.etape === 2 && h.pages.length === 7, 'histoire guidée enregistrée : sept pages, question 3');
+    assert.strictEqual(h.pages.find((p) => p.id === 'a').titre, 'Entrer dans la cabane');
+    await retour(); await page.waitForSelector('[data-a="hPret"]');
+    fs.readdirSync(docs('Mes histoires')).forEach((f) => fs.rmSync(path.join(docs('Mes histoires'), f), { force: true }));
+    await retour();
+  });
   await etape('Histoire à choix : pages reliées, partie jouée, livret imprimé', async () => {
     await rubrique('J’écris'); await tuile('Histoire à choix');
-    await page.fill('[data-in="hNouveau"]', 'Le grenier secret'); await clic('[data-a="hCreer"]');
+    await clic('.h-libre summary'); await page.fill('[data-in="hNouveau"]', 'Le grenier secret'); await clic('[data-a="hCreer"]');
     await page.fill('[data-in="hTexte"]', 'Dans le grenier, une petite porte.');
     await clic('[data-a="hAjouterChoix"]'); await page.fill('[data-in="hChoixTexte"][data-i="0"]', 'Ouvrir la porte');
     await clic('[data-a="hAjouterChoix"]'); await page.fill('[data-in="hChoixTexte"][data-i="1"]', 'Appeler maman');
@@ -1047,7 +1066,7 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
   });
   await etape('Histoire à choix : image de page, objet à trouver, choix sous condition', async () => {
     await rubrique('J’écris'); await tuile('Histoire à choix');
-    await page.fill('[data-in="hNouveau"]', 'La clé du phare'); await clic('[data-a="hCreer"]');
+    await clic('.h-libre summary'); await page.fill('[data-in="hNouveau"]', 'La clé du phare'); await clic('[data-a="hCreer"]');
     await page.fill('[data-in="hTexte"]', 'Le phare est fermé. Il y a une barque sur la plage.');
     await clic('[data-a="hImages"]'); await clic('[data-a="hChoisirImage"] >> nth=0'); await page.waitForSelector('.h-image');
     await clic('[data-a="hAjouterChoix"]'); await page.fill('[data-in="hChoixTexte"][data-i="0"]', 'La barque');

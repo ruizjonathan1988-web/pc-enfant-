@@ -31,7 +31,12 @@ const histUrl = (p) => 'file:///' + String(p).replace(/\\/g, '/').replace(/^\//,
 function histObjets(h) { const m = {}; h.pages.forEach((p) => { if (p.objet && p.objet.nom) m[p.objet.nom] = p.objet.e || '🎒'; }); return m; }
 const histNomObjet = (o, nom) => (o[nom] || '🎒') + ' ' + nom;
 const pageNeuve = (titre) => ({ id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36), titre: titre || '', texte: '', choix: [], fin: '' });
-function histoire() { return (S.docs.histoires || []).find((h) => h.fichier === S.vue.fichier); }
+// « pret:… » : une histoire toute prête (lib/histoires-pretes.js), qu'on joue sans l'écrire sur le disque.
+function histoire() {
+  const f = String(S.vue.fichier || '');
+  if (f.startsWith('pret:') && window.HISTOIRES_PRETES) { const x = window.HISTOIRES_PRETES.trouver(f.slice(5)); return x ? Object.assign({ fichier: f }, x.h) : null; }
+  return (S.docs.histoires || []).find((h) => h.fichier === S.vue.fichier);
+}
 const pageDe = (h, id) => h.pages.find((p) => p.id === id);
 // Annuler / Rétablir : on garde des photos de l'histoire (titre, début, pages) avant chaque changement.
 // Les lettres tapées à la suite comptent pour un seul changement (pause de plus d'une seconde et demie = nouveau).
@@ -183,12 +188,13 @@ function vueJouerHistoire(h) {
   const v = S.vue; const p = pageDe(h, v.lecture || h.debut) || pageDe(h, h.debut);
   const trouvees = new Set(v.finsTrouvees || []); const total = h.pages.filter((x) => x.fin).length;
   const sac = v.sac || []; const objets = histObjets(h);
-  return `<div class="section histoires">${histBarre('▶ ' + (h.titre || 'Mon histoire'), { bloque: '', extra: `<button class="btn doux petit" data-a="hRecommencer">↺ Recommencer</button><button class="btn petit" data-a="hEcrire">✏️ Retour à l’écriture</button>` })}
+  const pret = String(v.fichier || '').startsWith('pret:');
+  return `<div class="section histoires">${histBarre('▶ ' + (h.titre || 'Mon histoire'), { bloque: '', extra: `<button class="btn doux petit" data-a="hRecommencer">↺ Recommencer</button>${pret ? '<button class="btn doux petit" data-a="hPretAutre">📚 Une autre histoire</button><button class="btn petit" data-a="hPretCopier">✏️ Changer cette histoire</button>' : '<button class="btn petit" data-a="hEcrire">✏️ Retour à l’écriture</button>'}` })}
     <div class="livre-jeu">
       ${sac.length ? `<div class="sac-jeu">🎒 Mon sac : ${sac.map((n) => `<span class="etiquette">${esc(histNomObjet(objets, n))}</span>`).join('')}</div>` : ''}
       ${p.image ? `<img class="h-image-jeu" src="${esc(histUrl(p.image))}" alt="">` : ''}
       <div class="page-jeu">${String(p.texte || '').trim() ? String(p.texte).split(/\n+/).map((x) => `<p>${esc(x)}</p>`).join('') : '<p class="muet">(Cette page n’est pas encore écrite.)</p>'}</div>
-      ${p.fin ? `<div class="fin-jeu"><span class="grande-e">${FINS[p.fin].e}</span><h3>${esc(FINS[p.fin].nom)}</h3>${trouvees.size >= total && total > 1 ? '<p>Toutes les fins sont trouvées.</p>' : '<p>D’autres fins t’attendent…</p>'}<button class="btn" data-a="hRecommencer">Recommencer</button></div>`
+      ${p.fin ? `<div class="fin-jeu"><span class="grande-e">${FINS[p.fin].e}</span><h3>${esc(FINS[p.fin].nom)}</h3>${trouvees.size >= total && total > 1 ? '<p>Toutes les fins sont trouvées.</p>' : `<p>Tu as trouvé ${trouvees.size} fin${trouvees.size > 1 ? 's' : ''} sur ${total}. D’autres t’attendent…</p>`}<div class="rang" style="justify-content:center"><button class="btn" data-a="hRecommencer">Recommencer</button>${pret ? '<button class="btn doux" data-a="hGuideCreer">🧩 Inventer la mienne</button>' : ''}</div></div>`
         : `${p.objet && p.objet.nom ? `<div class="trouve-jeu">✨ Tu as trouvé : <b>${esc(histNomObjet(objets, p.objet.nom))}</b> ! Il est dans ton sac.</div>` : ''}<div class="choix-jeu">${p.choix.filter((c) => c.vers).map((c, i) => { const ok = !c.requis || sac.includes(c.requis); return `<button data-a="${ok ? 'hChoisir' : 'hBloque'}" data-id="${c.vers}" class="${ok ? '' : 'bloque'}" ${ok ? '' : `title="Il te faut ${esc(c.requis)}"`}><span class="num">${ok ? i + 1 : '🔒'}</span><span>${esc(c.texte || '…')}${ok ? '' : `<br><small>Il te faut ${esc(histNomObjet(objets, c.requis))}</small>`}</span></button>`; }).join('') || '<p class="h-alerte">Cette page n’a pas encore de choix qui mène quelque part. Retourne à l’écriture pour la compléter.</p>'}</div>`}
       ${(v.chemin || []).length ? '<button class="lien" data-a="hRetour">↶ Revenir à la page d’avant</button>' : ''}
     </div></div>`;

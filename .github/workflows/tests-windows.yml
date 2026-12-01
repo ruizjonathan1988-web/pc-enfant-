@@ -25,6 +25,8 @@ jobs:
         run: node tests/montrer.test.js
       - name: Boîte aux lettres (lettres gardées, réponse, réponse du parent)
         run: node tests/courrier.test.js
+      - name: Histoires à choix (histoires prêtes, guide question par question)
+        run: node tests/histoires-pretes.test.js
       - name: Lis-moi (phrases, mots, voix françaises locales)
         run: node tests/lisme.test.js
       - name: Logiciels extérieurs (menu Démarrer, fenêtres, attente bornée)
