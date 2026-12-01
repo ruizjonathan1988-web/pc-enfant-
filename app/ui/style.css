@@ -1135,11 +1135,11 @@ body.menu-flocon #site{visibility:hidden}
   background:linear-gradient(112deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.38) 47%,rgba(255,255,255,0) 58%),radial-gradient(120% 90% at 30% 20%,#EEE9E3,#DED7CF 70%,#D6CEC5)}
 /* La vidéo est multipliée sur la buée : son fond clair disparaît, les personnages semblent derrière la vitre. */
 .vitre-lutins{position:absolute;left:0;top:0;bottom:0;width:min(var(--l),58%);mix-blend-mode:multiply}
-.video-lutins{width:100%;height:100%;object-fit:cover;object-position:center bottom;display:block;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent)}
+.video-lutins{width:100%;height:100%;object-fit:cover;object-position:center bottom;display:block;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent),linear-gradient(180deg,transparent,#000 9%);-webkit-mask-composite:source-in;mask-composite:intersect}
 /* Elles ne bougent qu'après une impression réussie : elles glissent tout droit vers le bas, aspirées par l'imprimante. */
-.vitre.sortie .vitre-lutins{animation:aspires 1.8s cubic-bezier(.5,0,.75,.55) forwards}
+.vitre.sortie .vitre-lutins{animation:aspires 4.2s cubic-bezier(.42,0,.6,1) forwards}
 .vitre.libere .vitre-lutins{display:none}
-@keyframes aspires{0%{transform:none}10%{transform:translateY(-3%)}100%{transform:translateY(105%)}}
+@keyframes aspires{0%{transform:none}8%{transform:translateY(-3%)}16%{transform:translateY(-1%)}100%{transform:translateY(105%)}}
 /* La buée : des taches de lumière dorées et blanches, floues, par-dessus tout. */
 .vitre-buee{position:absolute;inset:-20px;pointer-events:none;filter:blur(3px);opacity:.9;
   background:
