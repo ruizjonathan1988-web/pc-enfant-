@@ -75,10 +75,11 @@
     return r;
   }
   // Le parent répond (Espace parent) : une lettre reçue, signée comme il le choisit, qui sera notifiée sur son bureau.
-  function repondre(d, idEnvoyee, texte, signe, maintenant) {
+  function repondre(d, idEnvoyee, texte, signe, maintenant, id) {
     const r = normaliser(d); const e = r.lettres.find((x) => x.id === idEnvoyee && x.sens === 'envoye');
     if (!e) return r;
-    const y = normaliserLettre({ id: nouvelId('reponse', maintenant), sens: 'recu', de: signe || e.a, a: e.de, objet: /^re\s*:/i.test(e.objet) ? e.objet : ('Re : ' + (e.objet || 'ta lettre')), texte: String(texte || '').split(/\n{2,}/), signature: [signe || e.a], le: iso(maintenant), repondA: e.id });
+    if (id && r.lettres.some((x) => x.id === id)) return r;
+    const y = normaliserLettre({ id: id || nouvelId('reponse', maintenant), sens: 'recu', de: signe || e.a, a: e.de, objet: /^re\s*:/i.test(e.objet) ? e.objet : ('Re : ' + (e.objet || 'ta lettre')), texte: String(texte || '').split(/\n{2,}/), signature: [signe || e.a], le: iso(maintenant), repondA: e.id });
     if (!y) return r;
     r.lettres.unshift(y); r.lettres = r.lettres.slice(0, MAX_LETTRES);
     return r;
@@ -95,5 +96,32 @@
   const aNotifier = (d) => recues(d).filter((x) => !x.notifiee);
   const nonLues = (d) => recues(d).filter((x) => !x.lu).length;
 
-  return { FICHIER, MAX_TEXTE, vide, normaliser, trouver, garderSurprise, marquerLibere, marquerLu, marquerNotifiee, envoyer, repondre, reponseA, correspondants, recues, envoyees, aNotifier, nonLues };
+  // ---- le courrier par le téléphone (tableau parent) ----
+  // Ce qu'elle publie pour le parent : seulement les lettres qu'elle a écrites, et si une réponse est déjà arrivée.
+  function partage(d, maintenant) {
+    const r = normaliser(d);
+    return { version: 1, le: iso(maintenant), lettres: r.lettres.filter((x) => x.sens === 'envoye').map((x) => {
+      const rep = r.lettres.find((y) => y.sens === 'recu' && y.repondA === x.id);
+      return { id: x.id, de: x.de, a: x.a, objet: x.objet, texte: x.texte, le: x.le, reponse: rep ? { id: rep.id, de: rep.de, texte: rep.texte, le: rep.le } : null };
+    }) };
+  }
+  // Une réponse écrite au téléphone, ajoutée à la liste que le tableau parent dépose (les 200 dernières).
+  function ajouterReponse(liste, r, maintenant) {
+    const l = (Array.isArray(liste) ? liste : []).filter((x) => x && x.id && x.repondA);
+    const texte = bloc(r && r.texte, MAX_TEXTE); const repondA = ligne(r && r.repondA, 80); const de = ligne(r && r.signe, 80);
+    if (!texte || !repondA || !de) return null;
+    l.push({ id: nouvelId('tel', maintenant), repondA, de, texte, le: iso(maintenant) });
+    return l.slice(-200);
+  }
+  // Son Flocon range dans sa boîte les réponses arrivées par le téléphone (une seule fois chacune, par leur id).
+  function importer(d, liste) {
+    let r = normaliser(d);
+    (Array.isArray(liste) ? liste : []).forEach((x) => {
+      if (!x || !x.id || !x.repondA) return;
+      r = repondre(r, ligne(x.repondA, 80), x.texte, ligne(x.de, 80), x.le, ligne(x.id, 80));
+    });
+    return r;
+  }
+
+  return { FICHIER, MAX_TEXTE, partage, ajouterReponse, importer, vide, normaliser, trouver, garderSurprise, marquerLibere, marquerLu, marquerNotifiee, envoyer, repondre, reponseA, correspondants, recues, envoyees, aNotifier, nonLues };
 });

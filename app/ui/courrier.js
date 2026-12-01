@@ -211,7 +211,20 @@ function balCharger() {
 }
 // « Père Noël, Pôle Nord » se signe « Père Noël » : l'adresse ne fait pas partie de la signature.
 const signeDe = (nom) => String(nom || '').split(',')[0].trim();
-function balSauver() { return F.ecrireDoc('carnets', COURRIER.FICHIER, BAL.d || COURRIER.vide()); }
+function balSauver() {
+  const d = BAL.d || COURRIER.vide();
+  // La copie pour le téléphone du parent (seulement ses lettres à elle), dans sa boîte de ProgramData.
+  try { Promise.resolve(F.courrierPartager(COURRIER.partage(d))).catch(() => {}); } catch (e) { /* rien */ }
+  return F.ecrireDoc('carnets', COURRIER.FICHIER, d);
+}
+// Les réponses écrites au téléphone : rangées dans sa boîte, puis annoncées sur son bureau comme les autres.
+async function balImporter() {
+  if (!BAL.d) return;
+  let l = []; try { l = await F.courrierReponses(); } catch (e) { return; }
+  if (!Array.isArray(l) || !l.length) return;
+  const d = COURRIER.importer(BAL.d, l);
+  if (d.lettres.length !== BAL.d.lettres.length) { await balChanger(d); BAL.notifVue = false; render(); }
+}
 function balChanger(d) { BAL.d = d; return balSauver(); }
 const quandLettre = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
 const parasHtml = (l) => l.map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
@@ -351,7 +364,12 @@ function balMigrer() {
     balChanger(d).then(() => render()).catch(() => {});
   }
 }
-balCharger().then(() => { if (S.ecran === 'bureau') render(); }).catch(() => {});
+balCharger().then(async () => {
+  try { Promise.resolve(F.courrierPartager(COURRIER.partage(BAL.d))).catch(() => {}); } catch (e) { /* rien */ }
+  await balImporter();
+  if (S.ecran === 'bureau') render();
+}).catch(() => {});
+setInterval(() => { balImporter().catch(() => {}); }, 30000);
 
 // ---------- la « mise à jour » qui remet les lettres en place ----------
 // Le texte abîmé est calculé comme une lettre UTF-8 lue de travers (« Père » → « PÃ¨re ») ; chaque caractère

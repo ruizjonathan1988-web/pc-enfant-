@@ -55,3 +55,23 @@ console.log('réponse du parent : ok');
 // Relu depuis le disque : identique.
 assert.deepStrictEqual(C.normaliser(JSON.parse(JSON.stringify(d))), d);
 console.log('relecture : ok');
+
+// Par le téléphone : elle publie ses lettres, le tableau parent dépose une réponse, son Flocon la range une fois.
+{
+  let b = C.envoyer(C.vide(), { de: 'Zoé', a: 'Père Noël', objet: 'Ma liste', texte: ['Cher Père Noël,', 'Un vélo.'] });
+  const env = C.envoyees(b)[0];
+  const copie = C.partage(b);
+  assert.strictEqual(copie.lettres.length, 1, 'seulement ses lettres');
+  assert.strictEqual(copie.lettres[0].reponse, null);
+  assert.strictEqual(C.ajouterReponse([], { repondA: env.id, texte: '', signe: 'Père Noël' }), null, 'une réponse vide ne part pas');
+  const liste = C.ajouterReponse([], { repondA: env.id, texte: 'Chère Zoé,\n\nC’est noté !', signe: 'Père Noël' });
+  assert.strictEqual(liste.length, 1);
+  b = C.importer(b, liste);
+  const rep = C.reponseA(b, env.id);
+  assert.ok(rep && rep.de === 'Père Noël' && rep.id === liste[0].id && !rep.notifiee, 'rangée et à annoncer');
+  assert.deepStrictEqual(rep.texte, ['Chère Zoé,', 'C’est noté !']);
+  assert.strictEqual(C.importer(b, liste).lettres.length, b.lettres.length, 'une seule fois');
+  assert.strictEqual(C.importer(b, [{ id: 'tel-x', repondA: 'inconnue', de: 'X', texte: 'y' }]).lettres.length, b.lettres.length, 'pas de réponse sans sa lettre');
+  assert.strictEqual(C.partage(b).lettres[0].reponse.de, 'Père Noël', 'le téléphone voit qu’elle a sa réponse');
+  console.log('téléphone : ok');
+}

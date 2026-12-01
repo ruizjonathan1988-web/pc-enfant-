@@ -37,6 +37,14 @@
   .horaires .jour b{min-width:100%;font-size:14px}
   .horaires input[type=time]{font:inherit;padding:7px;border-radius:10px;border:1px solid var(--trait)}
   .pause{border-left:4px solid var(--bleu);padding:8px 12px;background:#EEF3FB;border-radius:10px;margin:8px 0}
+  .lettre{border-top:1px solid var(--trait);padding:12px 0 4px}
+  .lettre:first-of-type{border-top:0}
+  .lettre .texte{background:#FFFBF5;border-radius:12px;padding:10px 12px;margin:8px 0;white-space:pre-wrap;font-family:"Segoe Print","Comic Sans MS",cursive}
+  .lettre textarea,.lettre input{font:inherit;width:100%;padding:10px;border-radius:12px;border:1px solid var(--trait);background:#fff}
+  .lettre textarea{min-height:110px;margin:6px 0}
+  .lettre label{display:block;font-size:14px;color:var(--douce)}
+  .reponse{border-left:4px solid var(--vert);padding:8px 12px;background:#EEF9F2;border-radius:10px;white-space:pre-wrap}
+  .reponse.attente{border-left-color:var(--bleu);background:#EEF3FB}
 </style>
 </head>
 <body>
@@ -48,7 +56,8 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let jeton = sessionStorage.getItem('flocon-jeton') || '';
-let saisie = ''; let erreur = ''; let donnees = null; let minuterie = null;
+let saisie = ''; let erreur = ''; let donnees = null; let minuterie = null; let courrier = null;
+const brouillons = {}; const signes = {}; // id de la lettre → réponse en cours (gardée pendant les rafraîchissements)
 const edition = {}; // compte → plages en cours de réglage (le rafraîchissement attend qu'on ait fini)
 
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3500); }
@@ -128,20 +137,54 @@ function vueTableau() {
         <select data-a="niveau" data-c="${esc(e.compte)}" aria-label="Niveau du permis">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === e.niveau ? 'selected' : ''}>Niveau ${n}</option>`).join('')}</select>
         ${s ? `<button data-a="terminer" data-c="${esc(e.compte)}" class="danger">Terminer la séance</button>` : ''}
       </div></section>`;
-  }).join('') + '<p class="muet">Les changements arrivent sur l’ordinateur dans la minute.</p>';
+  }).join('') + vueCourrier() + '<p class="muet">Les changements arrivent sur l’ordinateur dans la minute.</p>';
   document.querySelectorAll('button[data-a]').forEach((b) => b.onclick = () => agir(b.dataset.a, b.dataset.c, b.dataset.v));
   document.querySelectorAll('select[data-a]').forEach((s) => s.onchange = () => agir('niveau', s.dataset.c, s.value));
   document.querySelectorAll('[data-h]').forEach((b) => { if (b.type === 'checkbox') b.onchange = () => horaires(b); else b.onclick = () => horaires(b); });
+  document.querySelectorAll('[data-brouillon]').forEach((t) => t.oninput = () => { brouillons[t.dataset.brouillon] = t.value; });
+  document.querySelectorAll('[data-signe]').forEach((t) => t.oninput = () => { signes[t.dataset.signe] = t.value; });
+  document.querySelectorAll('[data-repondre]').forEach((b) => b.onclick = () => envoyerReponse(b.dataset.c, b.dataset.repondre));
   document.querySelectorAll('input[type=time][data-t]').forEach((i) => i.oninput = () => { const p = edition[i.dataset.c]; if (p && p[i.dataset.t]) p[i.dataset.t][i.dataset.k] = i.value; });
+}
+// Le courrier : ses lettres, et la réponse qu'on lui écrit en signant comme on veut (« Père Noël »).
+const signeDe = (nom) => String(nom || '').split(',')[0].trim();
+const jourLettre = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
+function vueCourrier() {
+  if (!courrier) return '';
+  return courrier.enfants.filter((e) => e.lettres.length).map((e) => `<section class="carte"><h2>✉️ Le courrier de ${esc(e.prenom || e.compte)}</h2>
+    <span class="muet">Ses lettres, les plus récentes d’abord. Votre réponse arrive dans sa boîte à sa prochaine ouverture de session, annoncée sur son bureau.</span>
+    ${e.lettres.map((x) => `<div class="lettre"><b>À ${esc(x.a)}</b> · ${esc(x.objet || '(sans objet)')} <span class="muet">${esc(jourLettre(x.le))}</span>
+      <div class="texte">${esc((x.texte || []).join('\n\n'))}</div>
+      ${x.reponse ? `<div class="reponse ${x.reponse.arrivee ? '' : 'attente'}"><b>${x.reponse.arrivee ? '✓ Réponse reçue' : '⏳ Réponse envoyée : elle la verra en ouvrant sa session'}</b>, signée ${esc(x.reponse.de)}\n${esc((Array.isArray(x.reponse.texte) ? x.reponse.texte.join('\n\n') : x.reponse.texte) || '')}</div>`
+        : `<textarea data-brouillon="${esc(x.id)}" placeholder="Votre réponse…">${esc(brouillons[x.id] || '')}</textarea>
+           <label>Signé <input data-signe="${esc(x.id)}" maxlength="80" value="${esc(signes[x.id] !== undefined ? signes[x.id] : signeDe(x.a))}"></label>
+           <div class="actions"><button data-repondre="${esc(x.id)}" data-c="${esc(e.compte)}">Envoyer la réponse</button></div>`}
+    </div>`).join('')}</section>`).join('');
+}
+async function envoyerReponse(compte, id) {
+  const texte = String(brouillons[id] || '').trim();
+  const lettre = courrier.enfants.find((e) => e.compte === compte).lettres.find((x) => x.id === id);
+  const signe = String(signes[id] !== undefined ? signes[id] : signeDe(lettre.a)).trim();
+  if (!texte) return toast('Écrivez d’abord votre réponse.');
+  if (!signe) return toast('Choisissez une signature.');
+  const r = await api('/api/courrier', { compte, id, texte, signe });
+  if (!r.ok) return toast('Ça n’a pas marché.');
+  delete brouillons[id]; delete signes[id];
+  lettre.reponse = { de: signe, texte, arrivee: false };
+  toast('✉️ Réponse envoyée.'); vueTableau();
 }
 async function agir(action, compte, valeur) {
   if (action === 'terminer' && !confirm('Terminer la séance maintenant ? Les jetons non commencés lui seront rendus.')) return;
   const r = await api('/api/action', { action, compte, valeur });
   toast(r.ok ? 'C’est noté : appliqué dans la minute.' : 'Ça n’a pas marché.');
 }
+const enSaisie = () => { const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT'); };
+async function lireCourrier() { try { const r = await api('/api/courrier'); if (r.enfants) courrier = r; } catch (e) { /* rien */ } }
 async function charger() {
-  try { const r = await api('/api/etat'); if (r.enfants) { donnees = r; vueTableau(); } } catch (e) { return; }
-  clearInterval(minuterie); minuterie = setInterval(() => api('/api/etat').then((r) => { if (r.enfants && !Object.keys(edition).length) { donnees = r; vueTableau(); } }).catch(() => {}), 20000);
+  try { const r = await api('/api/etat'); if (r.enfants) { donnees = r; await lireCourrier(); vueTableau(); } } catch (e) { return; }
+  clearInterval(minuterie); minuterie = setInterval(async () => {
+    try { const r = await api('/api/etat'); await lireCourrier(); if (r.enfants && !Object.keys(edition).length && !enSaisie()) { donnees = r; vueTableau(); } } catch (e) { /* rien */ }
+  }, 20000);
 }
 if (jeton) charger(); else vueCode();
 </script>

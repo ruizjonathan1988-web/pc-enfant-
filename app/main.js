@@ -666,6 +666,9 @@ poser('imprimer', (chemin) => {
   return { ok: true };
 });
 poser('etat', () => { suivreBarre(); return { etat: lireJson(fichiers().etat, null), config: configPublique() }; });
+// Courrier par le téléphone : elle publie ses lettres dans sa boîte, et lit les réponses déposées par le tableau parent.
+poser('courrierPartager', (copie) => { ecrireJson(fichiers().courrier, copie); return true; });
+poser('courrierReponses', () => lireJson(fichiers().reponses, []) || []);
 poser('demande', (d) => { const f = fichiers().demande; const cur = lireJson(f, {}) || {}; ecrireJson(f, Object.assign(cur, d, { le: new Date().toISOString() })); return true; });
 poser('parent', (req) => { ecrireJson(fichiers().parent, Object.assign({}, req, { le: new Date().toISOString() })); return true; });
 poser('profil', (p) => { if (p) ecrireJson(FICHIER_PROFIL, p); return lireJson(FICHIER_PROFIL, null); });

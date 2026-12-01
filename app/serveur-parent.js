@@ -14,6 +14,7 @@ const { C, lireJson, ecrireJson } = require('./lib/chemins');
 function log(m) { try { fs.appendFileSync(path.join(C.base, 'parent.log'), new Date().toISOString() + ' ' + m + '\r\n'); } catch (e) { /* rien */ } }
 const T = require('./lib/tirelire');
 const E = require('./lib/enfants');
+const COURRIER = require('./lib/courrier');
 
 const PORT = Number(process.env.FLOCON_PORT || 4747);
 const DUREE_JETON = 12 * 3600 * 1000;      // une connexion dure 12 h
@@ -108,6 +109,31 @@ async function traiter(req, res) {
     ecrireJson(f, { pin: s.pin, changements, le: new Date().toISOString(), source: 'telephone' });
     log('tableau parent : ' + corps.action + ' pour ' + e.compte);
     return repondre(res, 200, { ok: true, applique: 'dans la minute' });
+  }
+  // Le courrier : ses lettres (la copie qu'elle publie) et les réponses, même quand sa session est fermée.
+  // La réponse est déposée dans enfants\<compte>, où elle ne peut pas écrire ; son Flocon la range à sa prochaine ouverture.
+  if (req.method === 'GET' && url.pathname === '/api/courrier') {
+    const c = config();
+    return repondre(res, 200, { enfants: c.enfants.map((e) => {
+      const f = C.pour(e.compte); const copie = lireJson(f.courrier, null) || {}; const att = lireJson(f.reponses, []) || [];
+      const lettres = (Array.isArray(copie.lettres) ? copie.lettres : []).slice(0, 40).map((x) => {
+        const enAttente = !x.reponse && att.filter((r) => r.repondA === x.id).pop();
+        return { id: x.id, a: x.a, objet: x.objet, texte: x.texte, le: x.le, reponse: x.reponse ? Object.assign({ arrivee: true }, x.reponse) : (enAttente ? { de: enAttente.de, texte: enAttente.texte, le: enAttente.le, arrivee: false } : null) };
+      });
+      return { compte: e.compte, prenom: e.prenom, lettres, majLe: copie.le || null };
+    }) });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/courrier') {
+    const corps = await lireCorps(req);
+    const c = config(); const e = E.trouver(c, corps.compte);
+    if (!e) return repondre(res, 400, { erreur: 'demande' });
+    const f = C.pour(e.compte); const copie = lireJson(f.courrier, null) || {};
+    if (!(copie.lettres || []).some((x) => x.id === corps.id)) return repondre(res, 404, { erreur: 'lettre' });
+    const l = COURRIER.ajouterReponse(lireJson(f.reponses, []), { repondA: corps.id, texte: corps.texte, signe: corps.signe });
+    if (!l) return repondre(res, 400, { erreur: 'vide' });
+    ecrireJson(f.reponses, l);
+    log('tableau parent : réponse au courrier de ' + e.compte);
+    return repondre(res, 200, { ok: true });
   }
   repondre(res, 404, { erreur: 'introuvable' });
 }

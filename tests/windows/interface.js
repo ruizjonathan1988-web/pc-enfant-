@@ -21,6 +21,7 @@ const config = () => lire(path.join(BASE, 'config.json'));
 const enfant = (compte) => config().enfants.find((e) => e.compte.toLowerCase() === compte.toLowerCase());
 const etat = () => lire(path.join(BASE, 'enfants', 'test', 'etat.json'));
 const demande = () => lire(path.join(BASE, 'boite', 'test', 'demande.json'));
+const boiteTest = () => lire(path.join(os.homedir(), 'Documents', 'Mes carnets', 'courrier.json'));
 // Le texte du document Word (word/document.xml) d'un .docx fabriqué par Flocon.
 function texteDocx(f) {
   const b = fs.readFileSync(f); let i = 0;
@@ -1988,6 +1989,31 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     const rep = boite().lettres.find((x) => x.repondA === env.id);
     assert.ok(rep && rep.de === 'La Fée des Dents' && rep.notifiee && rep.lu, 'réponse reçue, annoncée, lue');
     await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+  });
+  await etape('Courrier par le téléphone : ses lettres sont publiées pour le tableau parent, la réponse déposée arrive dans sa boîte', async () => {
+    const copie = lire(path.join(BASE, 'boite', 'test', 'courrier.json'));
+    const sienne = copie.lettres.find((x) => x.texte.join(' ').includes('la souris est bien arrivée'));
+    assert.ok(sienne && sienne.reponse && sienne.reponse.de === 'La Fée des Dents', 'sa lettre et la réponse du PC sont dans la copie');
+    assert.ok(!copie.lettres.some((x) => /Chère Testine/.test(x.texte.join(' '))), 'seulement les lettres qu’elle a écrites');
+    // Elle écrit une deuxième lettre, sa session est fermée, le parent répond au téléphone.
+    await page.locator('[data-ico="courrier"]').dblclick();
+    await clic(fen('interne:courrier') + ' [data-a="balEcrire"]');
+    await page.fill('[data-in="balTexte"]', 'Chère Fée,\n\nEst-ce que tu gardes toutes les dents ?');
+    await clic('[data-a="balEnvoyer"]'); await page.waitForSelector('.toast:has-text("Ta lettre est partie")');
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+    await pause(1000);
+    const deux = lire(path.join(BASE, 'boite', 'test', 'courrier.json')).lettres.find((x) => x.texte.join(' ').includes('toutes les dents'));
+    assert.ok(deux && !deux.reponse, 'la nouvelle lettre est publiée');
+    fs.writeFileSync(path.join(BASE, 'enfants', 'test', 'reponses.json'), JSON.stringify([{ id: 'tel-robot', repondA: deux.id, de: 'La Fée des Dents', texte: 'Chère Testine,\n\nOui, j’en fais un château.', le: new Date().toISOString() }]));
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    await page.waitForSelector('#notif-surprise.montree:has-text("La Fée des Dents")', { timeout: 20000 });
+    await clic('#notif-surprise');
+    await page.waitForSelector(fen('interne:courrier') + ' .lettre-manuscrite:has-text("j’en fais un château")');
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+    await lancer(); await page.waitForSelector('.bureau-flocon'); await pause(5000);
+    assert.strictEqual(boiteTest().lettres.filter((x) => x.id === 'tel-robot').length, 1, 'rangée une seule fois');
+    assert.ok(lire(path.join(BASE, 'boite', 'test', 'courrier.json')).lettres.find((x) => x.id === deux.id).reponse, 'le téléphone voit qu’elle l’a reçue');
+    fs.rmSync(path.join(BASE, 'enfants', 'test', 'reponses.json'), { force: true });
   });
   await etape('Lettre surprise : option « libérer sans imprimante », les personnages sortent même si l’imprimante ne répond pas', async () => {
     deposer(jour(-1), jour(1), 1, { id: 'robot-sans-imprimante', libererSansImprimante: true });
