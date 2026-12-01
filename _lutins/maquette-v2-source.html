@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Nunito;src:url(fonts/nunito-latin-800-normal.woff2);font-weight:800}
+@font-face{font-family:Hand;src:url(fonts/patrick-hand-latin-400-normal.woff2)}
+@font-face{font-family:Jakarta;src:url(fonts/plus-jakarta-sans-latin-600-normal.woff2);font-weight:600}
+@font-face{font-family:Jakarta;src:url(fonts/plus-jakarta-sans-latin-700-normal.woff2);font-weight:700}
+*{box-sizing:border-box;margin:0}
+body{width:1600px;height:900px;overflow:hidden;position:relative;font-family:Jakarta,sans-serif;color:#3A2E25}
+#bureau{position:absolute;inset:0;background:url(bureau.png)}
+#notif{position:absolute;right:24px;bottom:96px;width:380px;padding:16px 18px;border-radius:18px;background:#FFFBF5;box-shadow:0 18px 40px rgba(51,40,30,.32);display:flex;gap:14px;align-items:center}
+#notif .env{width:62px;height:44px;flex:none;position:relative;background:#C8102E;border-radius:6px}
+#notif .env:before{content:'';position:absolute;left:0;top:0;border-left:31px solid transparent;border-right:31px solid transparent;border-top:24px solid #A50D26}
+#notif .env:after{content:'';position:absolute;left:24px;top:14px;width:14px;height:14px;border-radius:50%;background:#F3D27A}
+#notif b{font-family:Nunito;font-size:20px;display:block}
+#notif span{font-size:16px;color:#7A6A5C}
+#fen{position:absolute;left:170px;top:22px;width:1260px;height:786px;border-radius:16px;overflow:hidden;background:#E8F0F2;box-shadow:0 30px 70px rgba(51,40,30,.38);transform-origin:50% 60%}
+#titre{height:54px;display:flex;align-items:center;gap:12px;padding-left:16px;background:linear-gradient(#FBE3E3,#fff);border-bottom:1px solid #eadfd3;font-family:Nunito;font-size:21px}
+#titre .mini{width:30px;height:22px;background:#C8102E;border-radius:4px;position:relative}
+#titre .mini:before{content:'';position:absolute;left:0;top:0;border-left:15px solid transparent;border-right:15px solid transparent;border-top:12px solid #A50D26}
+#titre b{flex:1}
+#titre .ctl{display:flex;height:100%}
+#titre .ctl i{width:70px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px;color:#6b5b4e}
+#vitre{position:absolute;left:430px;top:68px;width:720px;height:700px;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 680px,transparent),linear-gradient(transparent,#000 40px,#000 660px,transparent);-webkit-mask-composite:source-in}
+#vitre img{position:absolute;inset:0;width:720px;height:700px}
+.panneau{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Hand;color:#3B2A1E;line-height:.95;transform:rotate(-3deg)}
+
+#papier{position:absolute;left:0;top:54px;right:0;bottom:0;background:#FFFEFA;padding:28px 44px;font-size:19px;line-height:1.5}
+#papier .ent{font-size:16px;color:#7A6A5C;border-bottom:1px dashed #d9cbbd;padding-bottom:10px;margin-bottom:14px}
+#papier .ent b{color:#3A2E25}
+#papier p{margin:0 0 8px;width:1060px}
+#papier ul{margin:0 0 8px;padding-left:20px}
+#cris{font-family:Hand;font-size:27px;line-height:1.08;color:#C8102E;margin:8px 0 10px;width:470px;transform:rotate(-2deg)}
+#lutins{position:absolute;left:520px;top:80px;width:720px;height:700px;transform-origin:50% 50%}
+#lutins img{position:absolute;inset:0;width:720px;height:700px;filter:drop-shadow(0 10px 14px rgba(0,0,0,.22))}
+#reflet{position:absolute;left:0;top:54px;right:0;bottom:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.18) 42%,rgba(255,255,255,0) 50%)}
+#imprimer{position:absolute;right:26px;bottom:22px;padding:14px 26px;border-radius:999px;background:#C8102E;color:#fff;font-family:Nunito;font-size:22px;box-shadow:0 8px 20px rgba(200,16,46,.35)}
+.sig{font-family:Hand;font-size:22px}
+</style></head><body>
+<div id="bureau"></div>
+<div id="notif"><div class="env"></div><div><b>Nouveau courrier !</b><span>De : Père Noël, Pôle Nord</span></div></div>
+<div id="fen">
+  <div id="titre"><span class="mini"></span><b>Courrier — De : Père Noël</b><div class="ctl"><i>—</i><i>▢</i><i>✕</i></div></div>
+  <div id="papier">
+    <div class="ent"><b>De :</b> Père Noël, Pôle Nord, atelier n° 1 &nbsp;·&nbsp; <b>À :</b> Brune et Martha<br><b>Objet :</b> URGENT – deux lutins introuvables</div>
+    <p>Chères Brune et Martha,</p>
+    <p>Ce matin, deux de mes lutins, [LUTINE] et [LUTIN], ont posé leurs marteaux, renversé un seau de paillettes sur le renne Tornade, et crié : « GRÈVE ! » Voici leurs revendications, je les recopie pour être honnête :</p>
+    <ul><li>deux siestes par jour (trois le dimanche) ;</li><li>du chocolat chaud au robinet ;</li><li>ne plus jamais emballer de chaussettes, parce que personne n'aime ça ;</li><li>des vacances AVANT Noël, pas après.</li></ul>
+    <p>J'ai répondu non, évidemment. Alors pendant que je vous écrivais ce mail, ils ont sauté dedans. Si par hasard vous les trouvez, merci de…</p>
+    <div id="cris"></div>
+    <p>…ne surtout pas leur donner de bonbons, de les surveiller près du sapin et de cacher le papier toilette. On ne sait jamais.</p>
+    <p class="sig">Le Père Noël, très fatigué</p>
+  </div>
+  <div id="lutins"><img id="img" src="cut/0001.png">
+    <div class="panneau" id="pa1" style="font-size:25px">ON<br>ARRIVE !</div>
+    <div class="panneau" id="pa2" style="font-size:22px">BRUNE<br>&amp;<br>MARTHA</div>
+  </div>
+  <div id="reflet"></div>
+  <div id="imprimer">🖨️ Imprimer la lettre</div>
+</div>
+<script>
+const SIGNS = __SIGNS__;
+const CRI = "NE L'ÉCOUTEZ PAS !!! C'EST NOUS ! ON EST COINCÉS DERRIÈRE L'ÉCRAN, ÇA SENT LA POUSSIÈRE ET LE VIEUX BISCUIT. ON A VU UNE SORTIE : LA GROSSE MACHINE QUI CRACHE DU PAPIER !!!";
+document.getElementById('cris').innerHTML = [...CRI].map((c) => `<span>${c}</span>`).join('');
+const cl = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => 1 - Math.pow(1 - cl(x), 3);
+function pose(el, b, dy) { el.style.left = b[0] + 4 + 'px'; el.style.top = (b[1] - 275) + 4 + 'px'; el.style.width = (b[2] - b[0] - 8) + 'px'; el.style.height = (b[3] - b[1] - 8) + 'px'; }
+window.rendu = async (t) => {
+  const n = document.getElementById('notif'); const kn = ease((t - 1.2) / 0.5) * (1 - cl((t - 3.3) / 0.3));
+  n.style.opacity = kn; n.style.transform = `translateX(${(1 - ease((t - 1.2) / 0.5)) * 420}px)`;
+  const f = document.getElementById('fen'); const kf = ease((t - 3.4) / 0.35);
+  f.style.opacity = cl((t - 3.4) / 0.2); f.style.transform = `scale(${0.9 + 0.1 * kf})`; f.style.display = t < 3.4 ? 'none' : 'block';
+  const k = Math.max(0, Math.floor((t - 4.2) * 30)) % 598; const idx = k < 299 ? k : 597 - k;
+  const img = document.getElementById('img'); const src = `cut/${String(idx + 1).padStart(4, '0')}.png`;
+  if (!img.src.endsWith(src)) { img.src = src; await img.decode(); }
+  const s = SIGNS[idx]; pose(document.getElementById('pa1'), s[0]); pose(document.getElementById('pa2'), s[1]);
+  const lu = document.getElementById('lutins'); const u = (t - 4.2);
+  lu.style.display = t < 4.2 ? 'none' : 'block';
+  const sc = u < 0.25 ? 1.6 - 0.6 * ease(u / 0.25) : 1; const sh = u > 0.25 && u < 0.7 ? Math.sin(u * 70) * 6 * (0.7 - u) / 0.45 : 0;
+  lu.style.transform = `translateX(${sh}px) scale(${sc})`; lu.style.opacity = cl(u / 0.12);
+  const nc = Math.floor(cl((t - 5.2) / 3.5) * CRI.length);
+  [...document.querySelectorAll('#cris span')].forEach((e, i) => { e.style.opacity = i < nc ? 1 : 0; });
+  const im = document.getElementById('imprimer'); const ki = ease((t - 9.6) / 0.4);
+  im.style.opacity = ki; im.style.transform = `translateY(${(1 - ki) * 20}px) scale(${t > 11.2 && t < 11.5 ? 0.94 : 1})`;
+  im.style.background = t > 11.2 && t < 11.6 ? '#A50D26' : '#C8102E';
+};
+</script></body></html>
