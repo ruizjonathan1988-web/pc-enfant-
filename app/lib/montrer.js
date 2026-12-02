@@ -31,8 +31,10 @@
       if (!x || typeof x !== 'object' || !x.cle || vues.has(String(x.cle))) return;
       vues.add(String(x.cle));
       const y = { cle: String(x.cle), titre: texte(x.titre, 80) || 'Ma création', genre: texte(x.genre, 40), img: adresse(x.img), video: adresse(x.video), ic: texte(x.ic, 20), le: String(x.le || '') };
+      const mot = texte(x.mot, MAX_TEXTE); if (mot) y.mot = mot; // le petit mot qu'elle a écrit en le montrant
       if (x.reponse && typeof x.reponse === 'object' && texte(x.reponse.texte, MAX_TEXTE)) {
         y.reponse = { texte: texte(x.reponse.texte, MAX_TEXTE), signe: texte(x.reponse.signe, MAX_SIGNE), le: String(x.reponse.le || ''), rangee: !!x.reponse.rangee };
+        if (x.reponse.id) y.reponse.id = texte(x.reponse.id, 60);
       }
       r.montrees.push(y);
     });
@@ -63,14 +65,45 @@
 
   // La réponse du parent (une seule par création ; une nouvelle remplace l'ancienne et revient sur le bureau).
   // Un texte vide efface la réponse.
-  function repondre(d, k, mots, signe, maintenant) {
+  function repondre(d, k, mots, signe, maintenant, id) {
     const r = normaliser(d);
     const x = r.montrees.find((y) => y.cle === k);
     if (!x) return r;
     const t = texte(mots, MAX_TEXTE);
     if (!t) delete x.reponse;
-    else x.reponse = { texte: t, signe: texte(signe, MAX_SIGNE), le: new Date(maintenant || Date.now()).toISOString(), rangee: false };
+    else { x.reponse = { texte: t, signe: texte(signe, MAX_SIGNE), le: new Date(maintenant || Date.now()).toISOString(), rangee: false }; if (id) x.reponse.id = texte(id, 60); }
     return r;
+  }
+
+  // ---- par le téléphone (tableau parent) ----
+  // Le téléphone ne voit pas la clé (elle contient le chemin du fichier) : seulement une empreinte courte.
+  const ref = (k) => { let h = 0x811c9dc5; for (const c of String(k)) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return 'm' + h.toString(36); };
+  // Ce qu'elle publie pour le parent : les 20 dernières créations montrées, avec son mot et la réponse.
+  function partage(d, maintenant) {
+    const r = normaliser(d);
+    return { version: 1, le: new Date(maintenant || Date.now()).toISOString(), signature: r.signature,
+      montrees: r.montrees.slice(0, 20).map((x) => ({ ref: ref(x.cle), titre: x.titre, genre: x.genre, le: x.le, mot: x.mot || '', img: x.img && /^file:/i.test(x.img) ? x.img : '', video: !!x.video,
+        reponse: x.reponse ? { texte: x.reponse.texte, signe: x.reponse.signe, le: x.reponse.le } : null })) };
+  }
+  // Une réponse écrite au téléphone, ajoutée à la liste déposée par le tableau parent (les 100 dernières).
+  function ajouterReponse(liste, r, maintenant) {
+    const l = (Array.isArray(liste) ? liste : []).filter((x) => x && x.id && x.cle);
+    const t = texte(r && r.texte, MAX_TEXTE); const k = String((r && r.cle) || '').slice(0, 600);
+    if (!t || !k) return null;
+    l.push({ id: 'tel-' + Number(maintenant || Date.now()).toString(36) + Math.random().toString(36).slice(2, 6), cle: k, texte: t, signe: texte(r.signe, MAX_SIGNE), le: new Date(maintenant || Date.now()).toISOString() });
+    return l.slice(-100);
+  }
+  // Son Flocon pose ces réponses sur ses créations : chacune une seule fois (par son id), et jamais par-dessus
+  // une réponse plus récente écrite sur le PC.
+  function importer(d, liste) {
+    let r = normaliser(d); let n = 0;
+    (Array.isArray(liste) ? liste : []).forEach((y) => {
+      if (!y || !y.id || !y.cle) return;
+      const x = r.montrees.find((m) => ref(m.cle) === y.cle || m.cle === y.cle); if (!x) return;
+      if (x.reponse && (x.reponse.id === y.id || String(x.reponse.le) >= String(y.le))) return;
+      r = repondre(r, x.cle, y.texte, y.signe, y.le, y.id); n++;
+    });
+    return { d: r, n };
   }
 
   // Ranger la note : elle quitte le bureau, mais la réponse reste attachée à la création.
@@ -103,5 +136,5 @@
   }
   const libelle = (mot) => 'Montrer à ' + (mot || 'un adulte');
 
-  return { FICHIER, MAX_MONTREES, MAX_NOTES_BUREAU, MAX_TEXTE, vide, normaliser, cle, trouver, estMontree, montrer, retirer, repondre, ranger, signer, notesBureau, pourParent, motParent, libelle };
+  return { FICHIER, ref, partage, ajouterReponse, importer, MAX_MONTREES, MAX_NOTES_BUREAU, MAX_TEXTE, vide, normaliser, cle, trouver, estMontree, montrer, retirer, repondre, ranger, signer, notesBureau, pourParent, motParent, libelle };
 });

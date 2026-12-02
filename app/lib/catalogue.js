@@ -45,7 +45,7 @@ const SITES = {
   khan: { nom: 'Khan Academy', url: 'https://fr.khanacademy.org', domaines: ['khanacademy.org'] },
   fondamentaux: { nom: 'Les Fondamentaux', url: 'https://lesfondamentaux.reseau-canope.fr/accueil.html', domaines: ['reseau-canope.fr'] },
   calcul: { nom: 'Calcul mental', url: 'https://calculatice.ac-lille.fr/exercices/', domaines: ['calculatice.ac-lille.fr'] },
-  dicoado: { nom: 'Dicoado', url: 'https://www.dicoado.org', domaines: ['dicoado.org'] },
+  dicoado: { nom: 'Dicoado', url: 'https://fr.dicoado.org', domaines: ['dicoado.org'] },
   arcade: { nom: 'MakeCode Arcade', url: 'https://arcade.makecode.com/', domaines: ['arcade.makecode.com', 'makecode.com'] },
   songmaker: { nom: 'Mélodies', url: 'https://musiclab.chromeexperiments.com/Song-Maker/', domaines: ['musiclab.chromeexperiments.com'] },
   teachable: { nom: 'Teachable Machine', url: 'https://teachablemachine.withgoogle.com/train/image', domaines: ['teachablemachine.withgoogle.com'], camera: true },
@@ -301,7 +301,7 @@ const PERMIS = [
 // entrainement : true = on propose le dossier d'entraînement, où l'on peut tout essayer sans risque.
 const GUIDES_PERMIS = {
   2: [
-    { etapes: ['Ouvre « Mes outils », puis « Mes dossiers », puis « Mes créations ».', 'Fais un clic droit dans un espace vide de la fenêtre (pas sur un fichier).', 'Choisis « Nouveau », puis « Dossier ».', 'Tape le nom de ton dossier (par exemple « Mes dessins »), puis appuie sur Entrée.'], astuce: 'Si le nom est resté « Nouveau dossier » : clic droit dessus, puis « Renommer ».', entrainement: true },
+    { etapes: ['Ouvre « Mes dossiers » (sur ton bureau), puis, en bas à gauche, « Mes créations » dans l’explorateur de Windows.', 'Fais un clic droit dans un espace vide de la fenêtre (pas sur un fichier).', 'Choisis « Nouveau », puis « Dossier ».', 'Tape le nom de ton dossier (par exemple « Mes dessins »), puis appuie sur Entrée.'], astuce: 'Si le nom est resté « Nouveau dossier » : clic droit dessus, puis « Renommer ».', entrainement: true },
     { etapes: ['Fais un clic droit sur le fichier, puis choisis « Renommer » (ou appuie sur la touche F2).', 'Seul le nom est sélectionné, pas la fin après le point (.png, .jpg…) : c’est l’extension.', 'Tape le nouveau nom sans toucher au point ni à ce qui suit.', 'Appuie sur Entrée.'], astuce: 'L’extension dit à l’ordinateur quel logiciel doit ouvrir le fichier. Si tu l’effaces, il ne saura plus l’ouvrir !', entrainement: true },
     { etapes: ['Dans ton logiciel de dessin, ouvre le menu « Fichier », puis « Enregistrer sous » (ou « Exporter »).', 'Dans la fenêtre qui s’ouvre, choisis à gauche « Documents », puis « Mes créations ».', 'Donne un nom à ton dessin.', 'Clique sur « Enregistrer ». Va ensuite dans « Mes dessins » : ton dessin doit y être !'], astuce: 'Avant de cliquer sur « Enregistrer », regarde toujours en haut de la fenêtre dans quel dossier tu es.' },
     { etapes: ['Appuie sur la touche Windows (le petit drapeau en bas à gauche du clavier) ou clique sur la loupe en bas de l’écran.', 'Tape le début du nom du fichier que tu cherches.', 'Clique sur le bon résultat pour l’ouvrir.'], astuce: 'Pas besoin d’écrire tout le nom : les premières lettres suffisent souvent.', entrainement: true },

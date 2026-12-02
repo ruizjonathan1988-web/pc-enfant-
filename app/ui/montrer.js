@@ -21,7 +21,20 @@ function montrerCharger() {
   }
   return MO.chargement;
 }
-function montrerSauver() { return F.ecrireDoc('carnets', MON().FICHIER, montrerDonnees()); }
+function montrerSauver() {
+  montrerPublier();
+  return F.ecrireDoc('carnets', MON().FICHIER, montrerDonnees());
+}
+// Pour le téléphone du parent (tableau parent) : ce qu'elle a montré, avec une vignette faite par main.js.
+function montrerPublier() { try { if (MO.d && F.montrerPartager) Promise.resolve(F.montrerPartager(MON().partage(MO.d))).catch(() => {}); } catch (e) { /* rien */ } }
+// Les réponses écrites au téléphone : posées sur ses créations, elles arrivent en note sur son bureau.
+async function montrerImporter() {
+  if (!MO.d || !F.montrerReponses) return;
+  let l = []; try { l = await F.montrerReponses(); } catch (e) { return; }
+  if (!Array.isArray(l) || !l.length) return;
+  const r = MON().importer(MO.d, l);
+  if (r.n) { await montrerChanger(r.d); if (typeof majDroite === 'function') majDroite(true); }
+}
 function montrerChanger(d) { MO.d = d; return montrerSauver(); }
 
 // Le mot pour le parent : celui de la configuration s'il y en a un, sinon la signature choisie dans l'Espace parent
@@ -87,7 +100,7 @@ function montrerPanneauParent() {
       ? `<textarea class="champ" rows="2" maxlength="${MON().MAX_TEXTE}" data-in="montrerBrouillon" data-cle="${esc(x.cle)}" placeholder="Ce que vous voyez, une question…">${esc(p.brouillons[x.cle] !== undefined ? p.brouillons[x.cle] : (x.reponse ? x.reponse.texte : ''))}</textarea>
         <div class="rang">${x.reponse ? `<button class="btn doux petit" data-a="montrerPAnnuler" data-cle="${esc(x.cle)}">Annuler</button>` : ''}<button class="btn petit" data-a="montrerRepondre" data-cle="${esc(x.cle)}">Lui laisser cette note</button></div>`
       : `<p class="montrer-p-rep"><span class="montrer-main">${esc(x.reponse.texte)}</span>${x.reponse.signe ? ` <span class="muet">— ${esc(x.reponse.signe)}</span>` : ''}</p><div class="rang"><button class="btn doux petit" data-a="montrerPModifier" data-cle="${esc(x.cle)}">Modifier ma note</button></div>`;
-    return `<div class="montrer-p-item"><div class="montrer-p-apercu">${montrerApercu(x)}</div><div class="montrer-p-corps"><b>${esc(x.titre)}</b><span class="muet">${esc([x.genre, 'montré le ' + montrerQuand(x.le)].filter(Boolean).join(' · '))}</span>${rep}</div></div>`;
+    return `<div class="montrer-p-item"><div class="montrer-p-apercu">${montrerApercu(x)}</div><div class="montrer-p-corps"><b>${esc(x.titre)}</b><span class="muet">${esc([x.genre, 'montré le ' + montrerQuand(x.le)].filter(Boolean).join(' · '))}</span>${x.mot ? `<p class="montrer-son-mot">« ${esc(x.mot)} »</p>` : ''}${rep}</div></div>`;
   }).join('');
   return `<div class="panneau montrer-p"><h3>Ce que ${esc(qui)} m’a montré</h3>
     ${l.length ? '' : `<p class="muet" style="margin:0">Rien pour l’instant. Quand ${esc(qui)} voudra vous montrer une création, il suffira de cliquer sur « ${esc(libelleMontrer())} » dans ses dossiers. Rien n’est montré sans qu’elle le choisisse, et elle peut le retirer.</p>`}
@@ -103,14 +116,34 @@ function montrerPanneauParent() {
 
 // ---------- actions ----------
 function parlerMontrer(t) { dire(t); const m = $('#mascotte'); if (m) m.innerHTML = vueMascotte(); }
+// Avant de montrer : une petite fenêtre pour écrire un mot si elle veut (« Regarde, il a des ailes ! »).
+function montrerDemanderMot(item) {
+  return new Promise((ok) => {
+    const ancien = document.getElementById('montrer-mot'); if (ancien) ancien.remove();
+    const v = document.createElement('div'); v.id = 'montrer-mot'; v.className = 'montrer-mot';
+    v.innerHTML = `<div class="montrer-mot-carte"><h3>${OEIL} ${esc(libelleMontrer())} : « ${esc(item.titre || 'ta création')} »</h3>
+      ${item.img ? `<img src="${esc(item.img)}" alt="">` : ''}
+      <label>Tu veux lui écrire un petit mot ? <span class="muet">(si tu veux)</span></label>
+      <textarea class="champ" maxlength="${MON().MAX_TEXTE}" rows="3" placeholder="Regarde, j’ai fait…"></textarea>
+      <div class="rang" style="justify-content:flex-end"><button class="btn doux" data-mot="non">Annuler</button><button class="btn" data-mot="oui">${OEIL} Montrer</button></div></div>`;
+    document.body.appendChild(v);
+    const t = v.querySelector('textarea'); setTimeout(() => t.focus(), 50);
+    const fin = (r) => { v.remove(); ok(r); };
+    v.querySelector('[data-mot="oui"]').onclick = () => fin({ mot: t.value });
+    v.querySelector('[data-mot="non"]').onclick = () => fin(null);
+    v.addEventListener('click', (e) => { if (e.target === v) fin(null); });
+  });
+}
 async function montrerAjouter(item) {
   await montrerCharger();
-  if (MON().estMontree(MO.d, item.cle)) return;
-  await montrerChanger(MON().montrer(MO.d, item));
+  if (MON().estMontree(MO.d, item.cle)) return false;
+  const choix = await montrerDemanderMot(item); if (!choix) return false;
+  await montrerChanger(MON().montrer(MO.d, Object.assign({}, item, { mot: choix.mot })));
   const mot = motMontrer();
   parlerMontrer(mot === 'un adulte'
     ? `C’est prêt : un adulte le verra dans l’Espace parent. Tu peux aussi aller lui dire !`
     : `C’est prêt : ${mot} le verra dans l’Espace parent. Tu peux aussi aller lui dire !`);
+  return true;
 }
 Object.assign(A, {
   montrerExplo: async (d) => {
@@ -120,7 +153,7 @@ Object.assign(A, {
   },
   // Juste après l'enregistrement (photo de « Mes mains ») : le chemin du fichier.
   montrerFichier: async (d, el) => {
-    await montrerAjouter({ cle: MON().cle('creations', d.chemin), titre: d.titre || 'Ma création', genre: 'Photo', img: urlFichier(d.chemin) });
+    if (!(await montrerAjouter({ cle: MON().cle('creations', d.chemin), titre: d.titre || 'Ma création', genre: 'Photo', img: urlFichier(d.chemin) }))) return;
     const b = document.querySelector(`[data-a="montrerFichier"][data-chemin="${CSS.escape(d.chemin)}"]`);
     if (b) b.outerHTML = `<span class="montrer-etat grand">${OEIL} Montré à ${esc(motMontrer())}</span>`;
   },
@@ -162,4 +195,5 @@ document.addEventListener('error', (e) => {
 }, true);
 
 // Au démarrage : les notes en attente arrivent sur le bureau dès qu'il est là.
-montrerCharger().then(() => { if (S.ecran === 'bureau' && typeof majDroite === 'function') majDroite(); });
+montrerCharger().then(async () => { montrerPublier(); await montrerImporter(); if (S.ecran === 'bureau' && typeof majDroite === 'function') majDroite(); });
+setInterval(() => { montrerImporter().catch(() => {}); }, 30000);

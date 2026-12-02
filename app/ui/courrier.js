@@ -23,8 +23,11 @@ function suiviSurprise() {
 function courrierSurBureau() {
   const s = surprise(); const x = suiviSurprise();
   if (s && x.notifiee && !x.imprimee) return true;
-  return !!(BAL.d && BAL.d.lettres.length); // dès qu'il y a une lettre dans sa boîte, l'icône reste
+  // Elle peut toujours écrire à ses parents ; sans adulte choisi, l'icône vient avec la première lettre.
+  return parentsCourrier().length > 0 || !!(BAL.d && BAL.d.lettres.length);
 }
+// À qui elle peut toujours écrire (Espace parent) : « Papa » si rien n'a été choisi.
+function parentsCourrier() { const p = S.profil && S.profil.courrierParents; return COURRIER.nomsParents(p === undefined ? ['Papa'] : p); }
 
 // ---------- la notification (une seule fois) ----------
 function verifierSurprise() {
@@ -211,7 +214,20 @@ function balCharger() {
 }
 // « Père Noël, Pôle Nord » se signe « Père Noël » : l'adresse ne fait pas partie de la signature.
 const signeDe = (nom) => String(nom || '').split(',')[0].trim();
-function balSauver() { return F.ecrireDoc('carnets', COURRIER.FICHIER, BAL.d || COURRIER.vide()); }
+function balSauver() {
+  const d = BAL.d || COURRIER.vide();
+  // La copie pour le téléphone du parent (seulement ses lettres à elle), dans sa boîte de ProgramData.
+  try { Promise.resolve(F.courrierPartager(COURRIER.partage(d))).catch(() => {}); } catch (e) { /* rien */ }
+  return F.ecrireDoc('carnets', COURRIER.FICHIER, d);
+}
+// Les réponses écrites au téléphone : rangées dans sa boîte, puis annoncées sur son bureau comme les autres.
+async function balImporter() {
+  if (!BAL.d) return;
+  let l = []; try { l = await F.courrierReponses(); } catch (e) { return; }
+  if (!Array.isArray(l) || !l.length) return;
+  const d = COURRIER.importer(BAL.d, l);
+  if (d.lettres.length !== BAL.d.lettres.length) { await balChanger(d); BAL.notifVue = false; render(); }
+}
 function balChanger(d) { BAL.d = d; return balSauver(); }
 const quandLettre = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
 const parasHtml = (l) => l.map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
@@ -226,7 +242,7 @@ function vueBoite() {
       <span class="grow"><b>${esc(l.sens === 'recu' ? l.de : 'À ' + l.a)}</b><span>${esc(l.objet || '(sans objet)')}</span></span>
       <span class="muet">${esc(quandLettre(l.le))}</span></button>`;
   const recues = COURRIER.recues(BAL.d), envoyees = COURRIER.envoyees(BAL.d);
-  const peutEcrire = COURRIER.correspondants(BAL.d).length > 0;
+  const peutEcrire = COURRIER.correspondants(BAL.d, parentsCourrier()).length > 0;
   return `<div class="section courrier bal">
     <div class="rang" style="justify-content:space-between"><h2 style="margin:0">📬 Ma boîte aux lettres</h2>${peutEcrire ? '<button class="btn" data-a="balEcrire">✏️ Écrire une lettre</button>' : ''}</div>
     <h3>Reçues</h3>${recues.length ? `<div class="bal-liste">${recues.map(ligneL).join('')}</div>` : '<p class="muet">Pas encore de lettre.</p>'}
@@ -250,8 +266,8 @@ function vueLettre(l) {
   </div>`;
 }
 function vueEcrire() {
-  const v = S.vue; const b = v.brouillon || (v.brouillon = { a: COURRIER.correspondants(BAL.d)[0] || '', objet: '', texte: '' });
-  const qui = COURRIER.correspondants(BAL.d);
+  const qui = COURRIER.correspondants(BAL.d, parentsCourrier());
+  const v = S.vue; const b = v.brouillon || (v.brouillon = { a: qui[0] || '', objet: '', texte: '' });
   return `<div class="section courrier">
     <div class="rang"><button class="btn doux petit" data-a="balListe">‹ Ma boîte</button></div>
     <div class="feuille-courrier bal-ecrire">
@@ -286,11 +302,12 @@ function verifierReponses() {
 function courrierPanneauParent() {
   const v = S.voile; if (!v || v.type !== 'parent') return '';
   if (!BAL.d) { balCharger().then(() => { if (S.voile && S.voile.type === 'parent') render(); }); return ''; }
-  const l = COURRIER.envoyees(BAL.d); if (!l.length) return '';
+  const l = COURRIER.envoyees(BAL.d);
   const p = v.bal || (v.bal = { brouillons: {}, signes: {} });
   const qui = prenom() || 'votre enfant';
   return `<div class="panneau bal-p"><h3>Le courrier de ${esc(qui)}</h3>
-    <p class="muet" style="margin:0">Les lettres qu’elle a écrites dans sa boîte aux lettres. Vous pouvez répondre en signant comme l’expéditeur (« Le Père Noël »…) : la réponse arrivera dans sa boîte, annoncée sur son bureau.</p>
+    <label class="rang">Elle peut vous écrire, à : <input class="champ" style="max-width:260px" data-in="balParents" maxlength="120" value="${esc(parentsCourrier().join(', '))}" placeholder="Papa, Maman"></label>
+    <p class="muet" style="margin:0">${l.length ? 'Les lettres qu’elle a écrites dans sa boîte aux lettres. Vous pouvez répondre en signant comme vous voulez (« Papa », « Le Père Noël »…) : la réponse arrivera dans sa boîte, annoncée sur son bureau. Elles se lisent aussi sur votre téléphone, dans le tableau parent.' : 'Pas encore de lettre.'}</p>
     ${l.map((x) => { const rep = COURRIER.reponseA(BAL.d, x.id); return `<div class="bal-p-item">
       <div><b>À ${esc(x.a)} · ${esc(x.objet || '(sans objet)')}</b> <span class="muet">${esc(quandLettre(x.le))}</span></div>
       <div class="lettre-manuscrite bal-p-texte">${parasHtml(x.texte)}</div>
@@ -311,7 +328,7 @@ Object.assign(A, {
     let l = COURRIER.trouver(BAL.d, d.id);
     if (!l && surprise()) { await balChanger(COURRIER.garderSurprise(BAL.d, surprise())); l = COURRIER.trouver(BAL.d, d.id); }
     S.vue.boite = 'ecrire';
-    S.vue.brouillon = { a: (l && l.de) || COURRIER.correspondants(BAL.d)[0] || '', objet: l && l.objet ? (/^re\s*:/i.test(l.objet) ? l.objet : 'Re : ' + l.objet) : '', texte: '', repondA: l ? l.id : '' };
+    S.vue.brouillon = { a: (l && l.de) || COURRIER.correspondants(BAL.d, parentsCourrier())[0] || '', objet: l && l.objet ? (/^re\s*:/i.test(l.objet) ? l.objet : 'Re : ' + l.objet) : '', texte: '', repondA: l ? l.id : '' };
     render();
   },
   balEnvoyer: async () => {
@@ -336,6 +353,7 @@ Object.assign(SAISIES, {
   balObjet: (v) => { if (S.vue && S.vue.brouillon) S.vue.brouillon.objet = v; },
   balTexte: (v) => { if (S.vue && S.vue.brouillon) S.vue.brouillon.texte = v; },
   balPReponse: (v, el) => { if (S.voile && S.voile.bal) S.voile.bal.brouillons[el.dataset.id] = v; },
+  balParents: (v) => { S.profil.courrierParents = COURRIER.nomsParents(v); try { sauverProfil(); } catch (e) { /* rien */ } },
   balPSigne: (v, el) => { if (S.voile && S.voile.bal) S.voile.bal.signes[el.dataset.id] = v; }
 });
 // Au démarrage : la boîte est lue, pour l'icône du bureau et les réponses à annoncer. Une lettre surprise déjà
@@ -351,7 +369,12 @@ function balMigrer() {
     balChanger(d).then(() => render()).catch(() => {});
   }
 }
-balCharger().then(() => { if (S.ecran === 'bureau') render(); }).catch(() => {});
+balCharger().then(async () => {
+  try { Promise.resolve(F.courrierPartager(COURRIER.partage(BAL.d))).catch(() => {}); } catch (e) { /* rien */ }
+  await balImporter();
+  if (S.ecran === 'bureau') render();
+}).catch(() => {});
+setInterval(() => { balImporter().catch(() => {}); }, 30000);
 
 // ---------- la « mise à jour » qui remet les lettres en place ----------
 // Le texte abîmé est calculé comme une lettre UTF-8 lue de travers (« Père » → « PÃ¨re ») ; chaque caractère

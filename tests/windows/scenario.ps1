@@ -170,11 +170,25 @@ Etape 'Verrous réels dans le registre de Test (niveaux 1 et 3)' {
     $liste = { param($cle) @((Get-ItemProperty $cle).PSObject.Properties | Where-Object { $_.Name -match '^\d+$' } | ForEach-Object { $_.Value }) }
     & $poser 1
     Vrai ((Get-ItemProperty "$pol\System").DisableTaskMgr -eq 1) 'Gestionnaire des tâches non bloqué'
-    Vrai ((Get-ItemProperty "$pol\System").DisableRegistryTools -eq 1) 'éditeur du registre non bloqué'
+    # Plus de DisableRegistryTools : même à 2, il empêche REG.exe de lire le Registre (Incredibox plantait en lisant
+    # MachineGuid). L'éditeur reste interdit autrement : regedit.exe, regedt32.exe et reg.exe dans DisallowRun.
+    Vrai ($null -eq (Get-ItemProperty "$pol\System" -ErrorAction SilentlyContinue).DisableRegistryTools) 'DisableRegistryTools encore posé (Incredibox ne peut pas démarrer)'
+    # La preuve sur Windows, avec le compte du robot : avec ce verrou (à 1 ou à 2) REG.exe refuse de lire MachineGuid ; sans, il lit.
+    $sys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System'
+    New-Item -Path $sys -Force | Out-Null
+    # Par cmd.exe : PowerShell 5.1 prendrait le refus attendu pour une erreur fatale.
+    $lire = { cmd.exe /d /c "%windir%\System32\REG.exe QUERY HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography /v MachineGuid 2>&1" | Out-String }
+    try {
+      Set-ItemProperty -Path $sys -Name DisableRegistryTools -Value 2 -Type DWord
+      $avec2 = & $lire; $code2 = $LASTEXITCODE
+    } finally { Remove-ItemProperty -Path $sys -Name DisableRegistryTools -ErrorAction SilentlyContinue }
+    $sans = & $lire; $code0 = $LASTEXITCODE
+    Write-Host "  REG.exe avec le verrou à 2 : code $code2 ; sans verrou : code $code0"
+    Vrai ($code0 -eq 0 -and $sans -match 'MachineGuid') "sans le verrou, REG.exe doit pouvoir lire MachineGuid : $sans"
     Vrai ((Get-ItemProperty "Registry::HKEY_USERS\$sid\Software\Policies\Microsoft\Windows\System").DisableCMD -eq 1) 'invite de commandes non bloquée'
     Vrai ((Get-ItemProperty "$pol\Explorer").DisallowRun -eq 1) 'liste d''interdits inactive'
     $dr = & $liste "$pol\Explorer\DisallowRun"
-    foreach ($x in 'chrome.exe', 'firefox.exe', 'msedge.exe', 'powershell.exe', 'cmd.exe', 'regedit.exe') { Vrai ($dr -contains $x) "$x non bloqué au niveau 1" }
+    foreach ($x in 'chrome.exe', 'firefox.exe', 'msedge.exe', 'powershell.exe', 'cmd.exe', 'regedit.exe', 'regedt32.exe', 'reg.exe') { Vrai ($dr -contains $x) "$x non bloqué au niveau 1" }
     Vrai (-not (Test-Path $edge)) 'stratégies Edge présentes au niveau 1'
     foreach ($v in 'NoDesktop', 'NoControlPanel', 'NoStartMenuMorePrograms') { Vrai ((Get-ItemProperty "$pol\Explorer").$v -eq 1) "$v absent au niveau 1" }
     Vrai ((Get-ItemProperty "$pol\Explorer").TaskbarNoPinnedList -eq 1) 'icônes épinglées encore là au niveau 1'

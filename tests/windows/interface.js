@@ -21,6 +21,7 @@ const config = () => lire(path.join(BASE, 'config.json'));
 const enfant = (compte) => config().enfants.find((e) => e.compte.toLowerCase() === compte.toLowerCase());
 const etat = () => lire(path.join(BASE, 'enfants', 'test', 'etat.json'));
 const demande = () => lire(path.join(BASE, 'boite', 'test', 'demande.json'));
+const boiteTest = () => lire(path.join(os.homedir(), 'Documents', 'Mes carnets', 'courrier.json'));
 // Le texte du document Word (word/document.xml) d'un .docx fabriqué par Flocon.
 function texteDocx(f) {
   const b = fs.readFileSync(f); let i = 0;
@@ -60,11 +61,25 @@ const clic = (sel) => page.locator(sel).first().click();
 // sur la première appli dont le nom commence par ce texte (et la cherche dans « Tout » si elle est ailleurs).
 const ouvrirMenuFlocon = async () => { if (!(await page.locator('#menu').count())) await clic('#demarrer'); await page.waitForSelector('#menu'); };
 const CATEGORIES = { 'Tout': 'tout', 'Je crée': 'creer', 'J’écris': 'ecrire', 'Mes lectures': 'lire', 'Je lis': 'lire', 'Je découvre': 'decouvrir', 'J’apprends': 'apprendre', 'Mes jeux': 'jeux', 'Je joue': 'jeux', 'Je regarde et j’écoute': 'medias', 'Mes outils': 'outils' };
-const toutesLesApplis = async () => { if (await page.locator('#menu.compact').count()) { if (!(await page.locator('#m-tous.on').count())) await clic('#m-tous'); return true; } return false; };
 const carte = (texte) => page.locator('#m-apps [data-a="tuile"]').filter({ has: page.locator('.n', { hasText: new RegExp('^' + texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }) }).first();
+// Le menu peut changer de forme entre le coup d'œil du robot et son clic : juste après un enregistrement de l'Espace
+// parent qui change le niveau, sonder() (toutes les 15 s) voit le niveau appliqué par le gardien et redessine le menu
+// ouvert ; au niveau 3 il devient compact et montre de lui-même « Toutes les applis » (menuHtml, bureau.js). Lire la
+// forme du menu puis cliquer sur la catégorie « Tout » du niveau 2 attendait donc 30 s un bouton disparu (« Plages
+// horaires »). Ici, le bouton est choisi dans le menu tel qu'il est au moment du clic : la catégorie (niveaux 1 et 2)
+// ou « Toutes les applis » (menu compact) ; rien à cliquer si « fait » est déjà là.
+async function montrerDansMenu(cat, fait) {
+  const bouton = page.locator(`#menu:not(.compact) [data-a="menuCat"][data-id="${cat}"], #menu.compact #m-tous:not(.on)`).first();
+  for (let essai = 1; ; essai++) {
+    if (fait && (await fait.count())) return;
+    await (fait ? bouton.or(fait).first() : bouton).waitFor();
+    if (fait && (await fait.count())) return;
+    try { await bouton.click({ timeout: 5000 }); return; } catch (e) { if (essai >= 3) throw e; } // redessiné pendant le clic : on regarde de nouveau
+  }
+}
 async function tuile(texte) {
   await ouvrirMenuFlocon();
-  if (!(await carte(texte).count()) && !(await toutesLesApplis())) await clic('#menu [data-a="menuCat"][data-id="tout"]');
+  await montrerDansMenu('tout', carte(texte));
   await carte(texte).click();
 }
 // « J'ai fini » : dans la barre des tâches au niveau 1, sinon dans le menu Flocon.
@@ -104,8 +119,7 @@ async function parDessiner(carte, ref) {
 async function rubrique(texte) {
   if (texte === 'Mon style') { await tuile('Personnaliser'); await page.waitForSelector('[data-a="espaceParent"]'); return; } // l'ancien « Mon style » est dans Personnaliser
   await ouvrirMenuFlocon();
-  if (await toutesLesApplis()) return;
-  await clic(`#menu [data-a="menuCat"][data-id="${CATEGORIES[texte]}"]`);
+  await montrerDansMenu(CATEGORIES[texte], page.locator('#menu.compact #m-tous.on'));
 }
 // Une erreur JavaScript de la page, avec le début de sa pile (fichier et ligne) pour la retrouver.
 function noterErreur(e) { erreursPage.push(e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')); }
@@ -276,7 +290,9 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
   });
   await etape('Bureau : icônes, sélection, « Ouvrir », double-clic, retour au bureau', async () => {
     await page.waitForSelector('#bureau-icones [data-ico="bd"]');
-    assert.strictEqual(await page.locator('#bureau-icones [data-ico]').count(), 6, 'six icônes (l’Atelier 3D arrive au niveau 2)');
+    assert.strictEqual(await page.locator('#bureau-icones [data-ico]').count(), 7, 'sept icônes, dont le Courrier (l’Atelier 3D arrive au niveau 2)');
+    assert.strictEqual(await page.locator('#bureau-icones [data-ico="courrier"]').count(), 1, 'le Courrier : elle peut écrire à Papa');
+    assert.strictEqual(await page.locator('#bureau-icones [data-ico="cubes"]').count(), 0, 'pas encore l’Atelier 3D');
     await clic('[data-ico="bd"]'); await page.waitForSelector('[data-ico="bd"].sel');
     await clic('[data-ouvrir="bd"]'); await page.waitForFunction(() => S.vue && S.vue.ref === 'bd');
     await page.waitForSelector('#taches-centre .tb.actif[data-k="interne:bd"]');
@@ -717,12 +733,19 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     assert.ok(!(carnet() || { montrees: [] }).montrees.length, 'rien n’est montré tout seul');
     assert.ok(/Montrer à un adulte/.test(await page.textContent(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]')), 'sans signature : « un adulte »');
     await clic(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]');
+    // Une petite fenêtre lui propose d'écrire un mot ; « Annuler » ne montre rien.
+    await page.waitForSelector('#montrer-mot textarea'); await clic('#montrer-mot [data-mot="non"]');
+    await pause(500); assert.ok(!(carnet() || { montrees: [] }).montrees.length, 'annulé : rien de montré');
+    await clic(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]');
+    await page.fill('#montrer-mot textarea', 'Regarde mon rose !'); await clic('#montrer-mot [data-mot="oui"]');
     await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo récent") .montrer-etat');
     assert.deepStrictEqual(carnet().montrees.map((x) => x.titre), ['Explo récent'], 'seulement celui qu’elle a choisi');
+    assert.strictEqual(carnet().montrees[0].mot, 'Regarde mon rose !', 'avec son mot');
     await fermerFenetre('explo');
     // L'Espace parent : la création montrée, avec son aperçu et sa date, et un champ pour répondre.
     await rubrique('Mon style'); await clic('[data-a="espaceParent"]'); await code('1234');
     await page.waitForSelector('.montrer-p .montrer-p-item:has-text("Explo récent") .montrer-p-apercu img');
+    await page.waitForSelector('.montrer-p .montrer-son-mot:has-text("Regarde mon rose")');
     assert.ok(/montré le/.test(await page.textContent('.montrer-p .montrer-p-item')), 'la date');
     assert.ok(/évitez les « Bravo » vides/.test(await page.textContent('.montrer-p .montrer-aide')), 'l’aide pour répondre');
     await page.fill('[data-in="montrerSigne"]', 'Papa');
@@ -742,6 +765,26 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     assert.strictEqual(carnet().montrees.length, 0, 'retiré de la liste');
     assert.ok(fs.existsSync(path.join(docs('Mes créations'), 'Explo récent.png')), 'le dessin lui-même ne bouge pas');
     await fermerFenetre('explo');
+  });
+  await etape('Montrer par le téléphone : la création est publiée avec une vignette et son mot, la réponse du téléphone devient une note', async () => {
+    const copie = () => lire(path.join(BASE, 'boite', 'test', 'montrer.json'));
+    await page.dblclick('[data-ico="dessins"]'); await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]');
+    await clic(fen('explo') + ' .fic:has-text("Explo récent") [data-a="montrerExplo"]');
+    await page.fill('#montrer-mot textarea', 'Pour toi, Papa'); await clic('#montrer-mot [data-mot="oui"]');
+    await page.waitForSelector(fen('explo') + ' .fic:has-text("Explo récent") .montrer-etat');
+    await fermerFenetre('explo'); await pause(1500);
+    const m = copie().montrees.find((x) => x.titre === 'Explo récent');
+    assert.ok(m && m.mot === 'Pour toi, Papa' && /^data:image\/jpeg;base64,/.test(m.vignette || ''), 'publiée avec son mot et une vignette');
+    assert.ok(!JSON.stringify(copie()).includes('Mes créations'), 'le chemin de ses fichiers ne part pas');
+    fs.writeFileSync(path.join(BASE, 'enfants', 'test', 'montrer-reponses.json'), JSON.stringify([{ id: 'tel-robot-m', cle: m.ref, texte: 'Je l’accroche dans mon bureau !', signe: 'Papa', le: new Date(Date.now() + 1000).toISOString() }]));
+    // Ce que son Flocon fait à l'ouverture de sa session et toutes les 30 secondes (sans relancer : la séance continue).
+    await page.evaluate(() => montrerImporter());
+    await page.waitForSelector('#bureau-droite .montrer-note:has-text("Je l’accroche")', { timeout: 20000 });
+    await clic('#bureau-droite [data-a="montrerRanger"]'); await page.waitForSelector('#bureau-droite .montrer-note', { state: 'detached' });
+    await page.evaluate(() => montrerImporter()); await pause(1500);
+    assert.strictEqual(await page.locator('#bureau-droite .montrer-note').count(), 0, 'rangée, elle ne revient pas');
+    fs.rmSync(path.join(BASE, 'enfants', 'test', 'montrer-reponses.json'), { force: true });
+    await page.evaluate(async () => { await montrerChanger(MON().retirer(MO.d, MO.d.montrees[0].cle)); });
   });
   await etape('Transparence : le parent est passé dans l’Espace parent, une petite phrase à la séance suivante, une fois par jour', async () => {
     const rp = profil().regardParent;
@@ -911,9 +954,28 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     await retour(); await retour();
   });
   // ---------- Écrire, dessiner, construire : et sortir de l'écran ----------
+  await etape('Histoire à choix : jouer une histoire prête, puis « Ma première histoire » question par question', async () => {
+    await rubrique('J’écris'); await tuile('Histoire à choix');
+    assert.strictEqual(await page.locator('[data-a="hPret"]').count(), 3, 'trois histoires prêtes');
+    await clic('[data-a="hPret"][data-id="chat"]'); await page.waitForSelector('.page-jeu:has-text("Moustache")');
+    await clic('.choix-jeu button >> nth=0'); await clic('.choix-jeu button >> nth=0'); await page.waitForSelector('.fin-jeu');
+    await clic('.fin-jeu [data-a="hGuideCreer"]'); await page.waitForSelector('[data-in="hgTexte"]');
+    await page.fill('[data-in="hgTitre"]', 'La cabane'); await page.fill('[data-in="hgTexte"]', 'Au fond du bois, il y a une cabane.');
+    await clic('[data-a="hGuideSuivant"]'); await page.waitForSelector('[data-in="hgChoix"]');
+    await clic('[data-a="hGuideSuivant"]'); await page.waitForSelector('.toast:has-text("Écris les deux choix")');
+    await page.fill('[data-in="hgChoix"][data-i="0"]', 'Entrer dans la cabane'); await page.fill('[data-in="hgChoix"][data-i="1"]', 'Faire le tour');
+    await clic('[data-a="hGuideSuivant"]'); await page.waitForSelector('h3:has-text("Si on choisit « Entrer dans la cabane »")');
+    await pause(1200);
+    const h = fs.readdirSync(docs('Mes histoires')).filter((f) => f.endsWith('.json')).map((f) => lire(path.join(docs('Mes histoires'), f))).find((x) => x.titre === 'La cabane');
+    assert.ok(h && h.guide && h.guide.etape === 2 && h.pages.length === 7, 'histoire guidée enregistrée : sept pages, question 3');
+    assert.strictEqual(h.pages.find((p) => p.id === 'a').titre, 'Entrer dans la cabane');
+    await retour(); await page.waitForSelector('[data-a="hPret"]');
+    fs.readdirSync(docs('Mes histoires')).forEach((f) => fs.rmSync(path.join(docs('Mes histoires'), f), { force: true }));
+    await retour();
+  });
   await etape('Histoire à choix : pages reliées, partie jouée, livret imprimé', async () => {
     await rubrique('J’écris'); await tuile('Histoire à choix');
-    await page.fill('[data-in="hNouveau"]', 'Le grenier secret'); await clic('[data-a="hCreer"]');
+    await clic('.h-libre summary'); await page.fill('[data-in="hNouveau"]', 'Le grenier secret'); await clic('[data-a="hCreer"]');
     await page.fill('[data-in="hTexte"]', 'Dans le grenier, une petite porte.');
     await clic('[data-a="hAjouterChoix"]'); await page.fill('[data-in="hChoixTexte"][data-i="0"]', 'Ouvrir la porte');
     await clic('[data-a="hAjouterChoix"]'); await page.fill('[data-in="hChoixTexte"][data-i="1"]', 'Appeler maman');
@@ -1017,7 +1079,7 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
   });
   await etape('Histoire à choix : image de page, objet à trouver, choix sous condition', async () => {
     await rubrique('J’écris'); await tuile('Histoire à choix');
-    await page.fill('[data-in="hNouveau"]', 'La clé du phare'); await clic('[data-a="hCreer"]');
+    await clic('.h-libre summary'); await page.fill('[data-in="hNouveau"]', 'La clé du phare'); await clic('[data-a="hCreer"]');
     await page.fill('[data-in="hTexte"]', 'Le phare est fermé. Il y a une barque sur la plage.');
     await clic('[data-a="hImages"]'); await clic('[data-a="hChoisirImage"] >> nth=0'); await page.waitForSelector('.h-image');
     await clic('[data-a="hAjouterChoix"]'); await page.fill('[data-in="hChoixTexte"][data-i="0"]', 'La barque');
@@ -1883,6 +1945,17 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     (async () => { while (etat.actif) { try { const b = await page.screenshot({ type: 'jpeg', quality: 72 }); fs.writeFileSync(path.join(d, String(i++).padStart(4, '0') + '.jpg'), b); temps.push(Date.now() - t0); } catch (e) { await pause(100); } } })();
     return () => { etat.actif = false; fs.writeFileSync(path.join(d, 'temps.json'), JSON.stringify(temps)); };
   }
+  await etape('Courrier : « Papa » par défaut, elle peut toujours lui écrire, l’icône est sur son bureau', async () => {
+    fs.rmSync(path.join(BASE, 'surprise'), { recursive: true, force: true });
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    await page.waitForSelector('[data-ico="courrier"]');
+    await page.locator('[data-ico="courrier"]').dblclick();
+    await clic(fen('interne:courrier') + ' [data-a="balEcrire"]');
+    assert.deepStrictEqual(await page.locator('[data-in="balA"] option').allInnerTexts(), ['Papa'], 'elle écrit à Papa');
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+    // Les étapes de la lettre surprise qui suivent se jouent sans adulte choisi : l'icône ne vient alors que de la surprise.
+    await page.evaluate(() => { S.profil.courrierParents = []; sauverProfil(); }); await pause(800);
+  });
   await etape('Lettre surprise : rien hors des dates', async () => {
     deposer('2000-01-01', '2000-01-31');
     await lancer(); await page.waitForSelector('.bureau-flocon');
@@ -1988,6 +2061,31 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     const rep = boite().lettres.find((x) => x.repondA === env.id);
     assert.ok(rep && rep.de === 'La Fée des Dents' && rep.notifiee && rep.lu, 'réponse reçue, annoncée, lue');
     await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+  });
+  await etape('Courrier par le téléphone : ses lettres sont publiées pour le tableau parent, la réponse déposée arrive dans sa boîte', async () => {
+    const copie = lire(path.join(BASE, 'boite', 'test', 'courrier.json'));
+    const sienne = copie.lettres.find((x) => x.texte.join(' ').includes('la souris est bien arrivée'));
+    assert.ok(sienne && sienne.reponse && sienne.reponse.de === 'La Fée des Dents', 'sa lettre et la réponse du PC sont dans la copie');
+    assert.ok(!copie.lettres.some((x) => /Chère Testine/.test(x.texte.join(' '))), 'seulement les lettres qu’elle a écrites');
+    // Elle écrit une deuxième lettre, sa session est fermée, le parent répond au téléphone.
+    await page.locator('[data-ico="courrier"]').dblclick();
+    await clic(fen('interne:courrier') + ' [data-a="balEcrire"]');
+    await page.fill('[data-in="balTexte"]', 'Chère Fée,\n\nEst-ce que tu gardes toutes les dents ?');
+    await clic('[data-a="balEnvoyer"]'); await page.waitForSelector('.toast:has-text("Ta lettre est partie")');
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+    await pause(1000);
+    const deux = lire(path.join(BASE, 'boite', 'test', 'courrier.json')).lettres.find((x) => x.texte.join(' ').includes('toutes les dents'));
+    assert.ok(deux && !deux.reponse, 'la nouvelle lettre est publiée');
+    fs.writeFileSync(path.join(BASE, 'enfants', 'test', 'reponses.json'), JSON.stringify([{ id: 'tel-robot', repondA: deux.id, de: 'La Fée des Dents', texte: 'Chère Testine,\n\nOui, j’en fais un château.', le: new Date().toISOString() }]));
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    await page.waitForSelector('#notif-surprise.montree:has-text("La Fée des Dents")', { timeout: 20000 });
+    await clic('#notif-surprise');
+    await page.waitForSelector(fen('interne:courrier') + ' .lettre-manuscrite:has-text("j’en fais un château")');
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+    await lancer(); await page.waitForSelector('.bureau-flocon'); await pause(5000);
+    assert.strictEqual(boiteTest().lettres.filter((x) => x.id === 'tel-robot').length, 1, 'rangée une seule fois');
+    assert.ok(lire(path.join(BASE, 'boite', 'test', 'courrier.json')).lettres.find((x) => x.id === deux.id).reponse, 'le téléphone voit qu’elle l’a reçue');
+    fs.rmSync(path.join(BASE, 'enfants', 'test', 'reponses.json'), { force: true });
   });
   await etape('Lettre surprise : option « libérer sans imprimante », les personnages sortent même si l’imprimante ne répond pas', async () => {
     deposer(jour(-1), jour(1), 1, { id: 'robot-sans-imprimante', libererSansImprimante: true });

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, dialog, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, screen, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn, execFile } = require('child_process');
@@ -666,6 +666,34 @@ poser('imprimer', (chemin) => {
   return { ok: true };
 });
 poser('etat', () => { suivreBarre(); return { etat: lireJson(fichiers().etat, null), config: configPublique() }; });
+// Courrier par le téléphone : elle publie ses lettres dans sa boîte, et lit les réponses déposées par le tableau parent.
+poser('courrierPartager', (copie) => { ecrireJson(fichiers().courrier, copie); return true; });
+poser('courrierReponses', () => lireJson(fichiers().reponses, []) || []);
+// « Montrer » par le téléphone : une petite vignette JPEG de chaque image montrée (seulement des fichiers de son
+// dossier personnel), reprise de la copie précédente quand rien n'a changé.
+poser('montrerPartager', (copie) => {
+  const f = fichiers().montrer; const avant = lireJson(f, null) || {};
+  const deja = new Map((avant.montrees || []).filter((x) => x && x.vignette).map((x) => [x.ref, x.vignette]));
+  const chez = path.resolve(os.homedir()).toLowerCase();
+  const l = (Array.isArray(copie && copie.montrees) ? copie.montrees : []).slice(0, 20).map((x) => {
+    const y = Object.assign({}, x); delete y.vignette;
+    if (deja.has(x.ref)) y.vignette = deja.get(x.ref);
+    else if (x.img) {
+      try {
+        const p = path.resolve(decodeURIComponent(new URL(x.img).pathname).replace(/^\/([A-Za-z]:)/, '$1'));
+        if (p.toLowerCase().startsWith(chez + path.sep) || p.toLowerCase() === chez) {
+          const im = nativeImage.createFromPath(p);
+          if (!im.isEmpty()) { const t = im.getSize().width > 480 ? im.resize({ width: 480 }) : im; y.vignette = 'data:image/jpeg;base64,' + t.toJPEG(72).toString('base64'); }
+        }
+      } catch (e) { /* pas de vignette */ }
+    }
+    delete y.img; // le chemin de son fichier ne part pas : seulement la vignette
+    return y;
+  });
+  ecrireJson(f, Object.assign({}, copie, { montrees: l }));
+  return true;
+});
+poser('montrerReponses', () => lireJson(fichiers().montrerReponses, []) || []);
 poser('demande', (d) => { const f = fichiers().demande; const cur = lireJson(f, {}) || {}; ecrireJson(f, Object.assign(cur, d, { le: new Date().toISOString() })); return true; });
 poser('parent', (req) => { ecrireJson(fichiers().parent, Object.assign({}, req, { le: new Date().toISOString() })); return true; });
 poser('profil', (p) => { if (p) ecrireJson(FICHIER_PROFIL, p); return lireJson(FICHIER_PROFIL, null); });
@@ -742,30 +770,17 @@ poser('premierPlanLogiciel', async (pid) => {
 });
 // Un site qui existe aussi en application (Incredibox) : si l'application est installée (Steam ou Microsoft Store,
 // achetée par le parent), on l'ouvre ; sinon la tuile ouvre le site.
-// Le programme qu'un lanceur .cmd ou .bat démarre : la première ligne qui nomme un .exe existant.
-// Gère %~dp0 et %cd%, les guillemets, « start "" … », et garde les arguments qui suivent.
+// Le programme qu'un lanceur .cmd ou .bat démarre, et les variables qu'il pose (lib/lanceur.js, testé).
+const LANCEUR = require('./lib/lanceur');
 function exeDuLanceur(fichier) {
   let texte = ''; try { texte = fs.readFileSync(fichier, 'utf8'); } catch (e) { return null; }
-  const dossier = path.dirname(fichier);
-  for (const brute of texte.split(/\r?\n/)) {
-    const ligne = brute.trim().replace(/%~dp0\\?/gi, dossier + '\\').replace(/%cd%\\?/gi, dossier + '\\');
-    if (!/\.exe\b/i.test(ligne) || /^(rem|::)/i.test(ligne)) continue;
-    const morceaux = (ligne.match(/"[^"]*"|\S+/g) || []).map((m) => m.replace(/^"|"$/g, ''));
-    const i = morceaux.findIndex((m) => /\.exe$/i.test(m));
-    if (i < 0) continue;
-    const cand = path.resolve(dossier, morceaux[i]);
-    // Sécurité : seulement un programme rangé dans le dossier du lanceur (pas ailleurs sur le disque), jamais un interpréteur
-    // de commandes, et seulement des options simples (« --kiosk », « -fullscreen ») : le .cmd pourrait avoir été modifié.
-    const rel = path.relative(dossier, cand);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) continue;
-    if (/^(cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32|reg|msiexec|explorer)\.exe$/i.test(path.basename(cand))) continue;
-    if (fs.existsSync(cand)) return { exe: cand, args: morceaux.slice(i + 1).filter((m) => /^--?[a-z][\w-]*(=[\w.-]+)?$/i.test(m)) };
-  }
-  return null;
+  return LANCEUR.lireLanceur(texte, path.dirname(fichier), (c) => fs.existsSync(c));
 }
 poser('appliSite', async (ref) => {
   const t0 = Date.now();
-  const a = (CAT.SITES[ref] || {}).appli; if (!a || process.platform !== 'win32') return { ok: false };
+  const a = (CAT.SITES[ref] || {}).appli;
+  noterLancement(`${ref} : demandé (${a ? 'application connue' : 'pas d’application'}, ${process.platform})`);
+  if (!a || process.platform !== 'win32') return { ok: false };
   const nom = CAT.SITES[ref].nom || ref;
   // Une copie posée par le parent sur le disque (ex. C:\Games\Incredibox…\Launcher.cmd) : cherchée sur deux niveaux.
   if (a.local) {
@@ -775,14 +790,22 @@ poser('appliSite', async (ref) => {
       if (prof > 0) for (const x of l.filter((y) => y.isDirectory())) { const r = trouver(path.join(d, x.name), prof - 1); if (r) return r; }
       return null;
     };
-    let dossiersAppli = []; try { dossiersAppli = fs.readdirSync(a.local.racine, { withFileTypes: true }).filter((x) => x.isDirectory() && a.local.dossier.test(x.name)).map((x) => path.join(a.local.racine, x.name)).sort().reverse(); } catch (e) { /* rien */ }
+    let dossiersAppli = []; try { dossiersAppli = fs.readdirSync(a.local.racine, { withFileTypes: true }).filter((x) => x.isDirectory() && a.local.dossier.test(x.name)).map((x) => path.join(a.local.racine, x.name)).sort().reverse(); } catch (e) { noterLancement(`${ref} : ${a.local.racine} illisible (${e.code || e.message})`); }
+    noterLancement(`${ref} : ${dossiersAppli.length ? 'dossiers trouvés : ' + dossiersAppli.join(' ; ') : 'aucun dossier dans ' + a.local.racine}`);
     for (const d of dossiersAppli) {
-      const c = trouver(d, 1); if (!c) continue;
+      const c = trouver(d, 1); if (!c) { noterLancement(`${ref} : pas de lanceur dans ${d}`); continue; }
       noterLancement(`${ref} : ${c}`);
       // Un lanceur .cmd ne peut pas passer par cmd.exe : sur la session de l'enfant, l'invite de commandes et les
       // fichiers .cmd sont bloqués (DisableCMD). On lit donc le .cmd pour y trouver le programme qu'il démarre.
-      const exe = /\.(cmd|bat)$/i.test(c) ? exeDuLanceur(c) : { exe: c, args: [] };
-      const p = exe ? spawn(exe.exe, exe.args, { detached: true, stdio: 'ignore', cwd: path.dirname(exe.exe) }) : spawn('cmd.exe', ['/c', c], { detached: true, stdio: 'ignore', cwd: path.dirname(c), windowsHide: true });
+      const exe = /\.(cmd|bat)$/i.test(c) ? exeDuLanceur(c) : { exe: c, args: [], env: {} };
+      // Les variables du lanceur, et le numéro Steam pour une version « steam » : sans lui, elle cherche Steam et se ferme.
+      const env = exe ? Object.assign({}, process.env, LANCEUR.envSteam(exe.exe, a.steam), exe.env) : process.env;
+      delete env.ELECTRON_RUN_AS_NODE;
+      if (exe) noterLancement(`${ref} : ${exe.exe} ${exe.args.join(' ')} (variables : ${Object.keys(Object.assign({}, LANCEUR.envSteam(exe.exe, a.steam), exe.env)).join(', ') || 'aucune'})`);
+      const p = exe ? spawn(exe.exe, exe.args, { detached: true, stdio: 'ignore', cwd: path.dirname(exe.exe), env }) : spawn('cmd.exe', ['/c', c], { detached: true, stdio: 'ignore', cwd: path.dirname(c), windowsHide: true });
+      // S'il se referme tout de suite, on le note (pour comprendre sans deviner).
+      const t1 = Date.now(); p.on('exit', (code) => { if (Date.now() - t1 < 15000) noterLancement(`${ref} : refermé après ${Math.round((Date.now() - t1) / 1000)} s (code ${code})`); });
+      p.on('error', (e) => noterLancement(`${ref} : ne démarre pas (${e.message})`));
       p.unref();
       suivreLancement({ ref, nom, pid: exe ? p.pid : null, exe: exe ? exe.exe : c }, t0);
       return { ok: true };
@@ -803,6 +826,7 @@ poser('appliSite', async (ref) => {
     const sortie = await new Promise((ok) => { execFile('powershell.exe', ['-NoProfile', '-Command', cmd], { windowsHide: true, timeout: 20000 }, (e, so) => ok(String(so || ''))); });
     if (/ok/.test(sortie)) { noterLancement(`${ref} : Microsoft Store (${a.store})`); suivreLancement({ ref, nom }, t0); return { ok: true }; }
   }
+  noterLancement(`${ref} : aucune application trouvée, le site s’ouvre à la place`);
   return { ok: false };
 });
 poser('urlAutorisee', (u) => CAT.urlAutorisee(u, domaines()));
