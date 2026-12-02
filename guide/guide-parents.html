@@ -5,65 +5,7 @@
 <title>Flocon · Guide des parents</title>
 <!-- Source du « Guide Flocon.pdf » : node guide/fabriquer.js (Electron, printToPDF). Les images de Flocon sont de vraies
      captures de l'application (enfant fictif « Lou ») ; les écrans de Windows ne sont pas reproduits. -->
-<style>
-@font-face{font-family:'Outfit';font-weight:700;src:url(../app/ui/fonts/outfit-latin-700-normal.woff2)}
-@font-face{font-family:'Outfit';font-weight:800;src:url(../app/ui/fonts/outfit-latin-800-normal.woff2)}
-@font-face{font-family:'Jakarta';font-weight:500;src:url(../app/ui/fonts/plus-jakarta-sans-latin-500-normal.woff2)}
-@font-face{font-family:'Jakarta';font-weight:700;src:url(../app/ui/fonts/plus-jakarta-sans-latin-700-normal.woff2)}
-@font-face{font-family:'Main';src:url(../app/ui/fonts/patrick-hand-latin-400-normal.woff2)}
-@page{size:A4;margin:16mm 16mm 18mm}
-:root{--encre:#1E2A4A;--douce:#56607A;--bleu:#1F5FA8;--ciel:#E8F3FF;--accent:#7C5CFA;--vert:#2E9B57;--trait:#DCE3EE}
-*{box-sizing:border-box}
-html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{margin:0;font:500 10.6pt/1.55 'Jakarta',sans-serif;color:var(--encre)}
-h1,h2,h3{font-family:'Outfit',sans-serif;line-height:1.15;margin:0}
-h2{font-size:23pt;font-weight:800;margin:0 0 4mm;display:flex;align-items:baseline;gap:4mm;break-before:page}
-h2 .n{color:var(--bleu)}
-h3{font-size:13pt;font-weight:800;margin:6mm 0 2mm;color:var(--bleu);break-after:avoid}
-figure.moyen{width:84%;margin-left:auto;margin-right:auto}
-p{margin:0 0 2.6mm}
-.chapo{font-size:11.6pt;color:var(--douce);margin-bottom:5mm}
-ul{margin:0 0 3mm;padding-left:5mm}li{margin:0 0 1.2mm}
-b{font-weight:700}
-code{font:600 9.4pt ui-monospace,Consolas,monospace;background:#EEF2F8;border-radius:4px;padding:.3mm 1.4mm;word-break:break-all}
-/* couverture */
-.couv{height:263mm;border-radius:7mm;background:linear-gradient(170deg,#CFE6FF 0%,#E8F3FF 55%,#F7FBFF 100%);padding:16mm 15mm;display:flex;flex-direction:column;position:relative;overflow:hidden}
-.couv h1{font-size:46pt;font-weight:800;color:#12204A}
-.couv .sous{font:800 15pt 'Outfit';color:var(--bleu);margin-top:2mm}
-.couv .qui{margin-top:8mm;font-size:11.5pt;max-width:120mm}
-.couv .pingo{position:absolute;right:12mm;bottom:12mm;width:62mm;height:62mm;border-radius:50%;overflow:hidden;border:2.5mm solid #fff;box-shadow:0 6mm 14mm rgba(30,60,120,.18)}
-.couv .pingo img{width:100%;height:100%;object-fit:cover}
-.couv .sommaire{margin-top:auto;columns:2;column-gap:8mm;font-size:9.6pt;max-width:112mm;padding:0;list-style:none}
-.couv .sommaire li{break-inside:avoid;margin-bottom:1.6mm}
-.couv .sommaire b{color:var(--bleu);display:inline-block;width:6mm}
-/* figures */
-figure{margin:3mm 0 4mm;break-inside:avoid}
-figure img{display:block;width:100%;border-radius:3mm;border:.3mm solid var(--trait);box-shadow:0 1.5mm 4mm rgba(20,40,80,.10)}
-figcaption{font-size:9.2pt;color:var(--douce);margin-top:1.6mm}
-.deux{display:grid;grid-template-columns:1fr 1fr;gap:5mm}
-.trois{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
-.tel{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm;align-items:start}
-.tel img{border-radius:5mm;border:1mm solid #1E2A4A}
-/* encadrés */
-.astuce,.attention,.etapes .e{border-radius:4mm;padding:3mm 4mm;margin:3mm 0;break-inside:avoid}
-.astuce{background:var(--ciel)}
-.astuce::before{content:'Astuce. ';font-weight:700;color:var(--bleu)}
-.attention{background:#FFF4E5}
-.attention::before{content:'À savoir. ';font-weight:700;color:#B5651D}
-.etapes{counter-reset:e;margin:2mm 0}
-.etapes .e{background:#F6F8FC;display:grid;grid-template-columns:8mm 1fr;gap:3mm;margin:2mm 0;padding:2.6mm 3.5mm}
-.etapes .e::before{counter-increment:e;content:counter(e);width:7mm;height:7mm;border-radius:50%;background:var(--bleu);color:#fff;font:800 10pt 'Outfit';display:flex;align-items:center;justify-content:center}
-.case{display:inline-block;margin-top:1mm;font-weight:700;color:var(--vert)}
-.case::before{content:'';display:inline-block;width:3.2mm;height:3.2mm;border:.4mm solid var(--vert);border-radius:1mm;margin-right:1.6mm;vertical-align:-.4mm}
-table{width:100%;border-collapse:collapse;margin:2mm 0 4mm;font-size:9.8pt;break-inside:avoid}
-th,td{text-align:left;vertical-align:top;padding:2mm 2.4mm;border-bottom:.3mm solid var(--trait)}
-th{font:800 10pt 'Outfit';color:var(--bleu);background:#F3F7FD}
-td:first-child{font-weight:700;width:34mm}
-.niv td:first-child{width:26mm}
-.main{font-family:'Main',cursive;font-size:13pt;color:var(--bleu)}
-.fin{margin-top:4mm;display:flex;gap:6mm;align-items:center}
-.fin img{width:22mm;height:22mm;border-radius:50%;object-fit:cover}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 

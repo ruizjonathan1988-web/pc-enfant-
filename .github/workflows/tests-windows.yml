@@ -52,7 +52,7 @@ jobs:
         run: |
           $d = Join-Path $env:RUNNER_TEMP 'paquet\Flocon'
           New-Item -ItemType Directory -Force -Path $d | Out-Null
-          Copy-Item -Recurse app, installer, VERSION, '*Flocon.cmd', LISEZMOI.html, 'Guide Flocon.pdf' -Destination $d
+          Copy-Item -Recurse app, installer, VERSION, '*Flocon.cmd', LISEZMOI.html, 'Guide Flocon.pdf', 'Guide complet Flocon.pdf' -Destination $d
       - name: Scénario complet (installation, robot sur l'interface, verrous, mise à jour, migration, désinstallation)
         shell: powershell
         run: .\tests\windows\scenario.ps1 -Paquet (Join-Path $env:RUNNER_TEMP 'paquet')
