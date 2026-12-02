@@ -117,8 +117,57 @@ if ($enfants.Count) {
   Info '1. Mettre à jour Flocon : rien ne change pour les enfants (code, jetons, niveau, sites, jeux, tirelire).'
   Info '2. Ajouter un enfant, par exemple un compte Test.'
   Info '3. Tout recommencer : nouveau code, un seul enfant, réglages remis à zéro.'
+  Info '4. Préparer un rapport pour l''aide : un fichier sur votre bureau, à envoyer si quelque chose ne marche pas.'
   $r = Demander '  Votre choix [1]' 'choix'
-  $mode = switch ($r.Trim()) { '2' { 'ajout' } '3' { 'neuf' } default { 'maj' } }
+  $mode = switch ($r.Trim()) { '2' { 'ajout' } '3' { 'neuf' } '4' { 'rapport' } default { 'maj' } }
+}
+
+# ------------------------------------------------------------------ rapport pour l'aide (choix 4)
+# Ce qu'il faut pour comprendre un souci sans deviner : versions, tâches, journaux, imprimantes, réglages.
+# Jamais le code parent (pinHash, pinSel retirés), jamais ses créations ni ses carnets. Rien n'est envoyé : c'est un
+# fichier texte sur le bureau de l'adulte, qu'il lit et envoie lui-même s'il le veut.
+function Rapport {
+  $l = New-Object System.Collections.Generic.List[string]
+  $t = { param($titre) $l.Add(''); $l.Add('==================== ' + $titre + ' ====================') }
+  $fin = { param($chemin, $n) if (Test-Path $chemin) { try { Get-Content $chemin -Tail $n -Encoding UTF8 -ErrorAction Stop | ForEach-Object { $l.Add($_) } } catch { $l.Add("(illisible : $($_.Exception.Message))") } } else { $l.Add("(absent : $chemin)") } }
+  $l.Add('Rapport Flocon, ' + (Get-Date -Format 'yyyy-MM-dd HH:mm'))
+  & $t 'Versions'
+  $l.Add('Flocon installé : ' + (Get-Content (Join-Path $Dest 'resources\app\VERSION') -ErrorAction SilentlyContinue))
+  $l.Add('Flocon téléchargé : ' + (Get-Content (Join-Path $Racine 'VERSION') -ErrorAction SilentlyContinue))
+  try { $os = Get-CimInstance Win32_OperatingSystem; $l.Add("Windows : $($os.Caption) $($os.Version) (build $($os.BuildNumber)), $($os.OSArchitecture)") } catch { }
+  try { $l.Add('Mode S : ' + ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction Stop).SkuPolicyRequired -eq 1)) } catch { $l.Add('Mode S : non') }
+  & $t 'Réglages (sans le code parent)'
+  if (Test-Path $configChemin) {
+    try { $c = Get-Content $configChemin -Raw -Encoding UTF8 | ConvertFrom-Json; $c.PSObject.Properties.Remove('pinHash'); $c.PSObject.Properties.Remove('pinSel'); $l.Add(($c | ConvertTo-Json -Depth 8)) } catch { $l.Add('(config illisible)') }
+  }
+  & $t 'Tâches planifiées'
+  Get-ScheduledTask -TaskPath '\Flocon\' -ErrorAction SilentlyContinue | ForEach-Object { $i = $_ | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue; $l.Add("$($_.TaskName) : $($_.State), dernier lancement $($i.LastRunTime), résultat $($i.LastTaskResult)") }
+  & $t 'Réseau et tableau du téléphone'
+  try { Get-NetConnectionProfile | ForEach-Object { $l.Add("$($_.Name) : $($_.NetworkCategory)") } } catch { }
+  $l.Add('Règle du pare-feu : ' + [bool](Get-NetFirewallRule -DisplayName 'Flocon - tableau parent' -ErrorAction SilentlyContinue))
+  & $t 'Imprimantes'
+  try { Get-CimInstance Win32_Printer | ForEach-Object { $l.Add("$($_.Name)$(if ($_.Default) { ' (par défaut pour ce compte)' })") } } catch { }
+  foreach ($e in $enfants) {
+    & $t "Enfant « $($e.compte) »"
+    $f = Join-Path $Donnees ("enfants\" + $e.compte.ToLower() + '\etat.json'); & $fin $f 40
+    $sidE = $e.sid; if (-not $sidE) { try { $sidE = (Get-LocalUser -Name $e.compte -ErrorAction Stop).SID.Value } catch { } }
+    $profil = $null; if ($sidE) { $profil = (Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { $_.SID -eq $sidE }).LocalPath }
+    if ($profil) { $l.Add('--- lancements.log'); & $fin (Join-Path $profil 'AppData\Roaming\Flocon\lancements.log') 150 } else { $l.Add('(session jamais ouverte)') }
+  }
+  & $t 'Journal du gardien (fin)'; & $fin (Join-Path $Donnees 'gardien.log') 300
+  & $t 'Journal de la dernière installation (fin)'; & $fin $Journal 150
+  $sortie = Join-Path ([Environment]::GetFolderPath('Desktop')) ('Rapport Flocon ' + (Get-Date -Format 'yyyy-MM-dd HH''h''mm') + '.txt')
+  [IO.File]::WriteAllLines($sortie, $l, (New-Object System.Text.UTF8Encoding $true))
+  return $sortie
+}
+if ($mode -eq 'rapport') {
+  Titre 'Rapport pour l''aide'
+  $f = Rapport
+  Ok "Rapport prêt sur votre bureau : $(Split-Path -Leaf $f)"
+  Info 'Ouvrez-le si vous voulez le relire : il ne contient ni votre code ni ses créations. Envoyez-le à la personne qui vous aide.'
+  Stop-Transcript | Out-Null
+  Pause
+  exit 0
 }
 
 # ------------------------------------------------------------------ questions
@@ -244,6 +293,7 @@ if (-not (Test-Path (Join-Path $Dest 'electron.exe'))) { throw "Extraction du mo
 Rename-Item (Join-Path $Dest 'electron.exe') 'Flocon.exe'
 Remove-Item (Join-Path $Dest 'resources\default_app.asar') -ErrorAction SilentlyContinue
 Copy-Item -Recurse -Force $SourceApp (Join-Path $Dest 'resources\app')
+Copy-Item -Force (Join-Path $Racine 'VERSION') (Join-Path $Dest 'resources\app\VERSION') -ErrorAction SilentlyContinue  # lu par le rapport (choix 4)
 Ok "Flocon installé dans $Dest"
 # Raccourci « Flocon » du menu Démarrer : au niveau 4 du permis, elle peut fermer Flocon et le rouvrir elle-même.
 $lnk = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Flocon.lnk'
@@ -346,6 +396,17 @@ foreach ($e in $enfants) {
   Register-ScheduledTask -TaskName "Flocon Session $($e.compte)" -TaskPath '\Flocon\' -Xml (XmlSession $e.sid) -Force | Out-Null
   Ok "Lancement automatique installé pour « $($e.compte) »."
 }
+# Une tâche recréée ne se répète qu'à la connexion suivante : si sa session est déjà ouverte (une mise à jour pendant
+# qu'elle joue, ou session seulement verrouillée), on la démarre tout de suite, et Flocon revient sans déconnexion.
+# Session fermée : Windows refuse, rien ne se passe, Flocon s'ouvrira à sa connexion.
+foreach ($e in $enfants) {
+  if (-not $e.sid) { continue }
+  try {
+    Start-ScheduledTask -TaskPath '\Flocon\' -TaskName "Flocon Session $($e.compte)" -ErrorAction Stop
+    Start-Sleep -Seconds 2
+    if ((Get-ScheduledTask -TaskPath '\Flocon\' -TaskName "Flocon Session $($e.compte)").State -eq 'Running') { Ok "Flocon relancé dans la session ouverte de « $($e.compte) »." }
+  } catch { }
+}
 Start-ScheduledTask -TaskPath '\Flocon\' -TaskName 'Flocon Gardien'
 Ok 'Gardien installé (compte SYSTEM, chaque minute).'
 Register-ScheduledTask -TaskName 'Flocon Parent' -TaskPath '\Flocon\' -Xml $xmlParent -Force | Out-Null
@@ -380,6 +441,7 @@ $version = Get-Content (Join-Path $Racine 'VERSION') -ErrorAction SilentlyContin
 if ($mode -eq 'maj') {
   Titre 'C''est à jour'
   Info "Flocon est passé en version $version. Rien n'a changé pour les enfants : réglages, tirelires et créations sont intacts."
+  Info "Si la session d'un enfant était ouverte et que Flocon n'y revient pas dans la minute, déconnectez-la (Démarrer, son nom, Se déconnecter) : il s'ouvrira à sa prochaine connexion."
 } else {
   $nouveau = $enfants[$enfants.Count - 1]
   Titre 'C''est installé'

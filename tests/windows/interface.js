@@ -1,6 +1,6 @@
 'use strict';
 // Le robot : pilote la vraie fenêtre de Flocon comme le ferait un enfant, et vérifie à chaque geste
-// ce que le gardien en a fait. Lancé sur la machine de test Windows, après l'installation de Brune et de Test.
+// ce que le gardien en a fait. Lancé sur la machine de test Windows, après l'installation de Nina et de Test.
 //   node interface.js <dossier des captures>
 const { _electron: electron } = require('playwright-core');
 const fs = require('fs');
@@ -217,7 +217,7 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     const e = etat();
     assert.ok(e.session && !e.session.fermee, 'séance ouverte'); assert.strictEqual(e.session.pris, 2);
     assert.strictEqual(e.jetonsRestants, jetonsAvant - 2);
-    assert.strictEqual(enfant('Brune').jetonsSemaine, 8, 'Brune non touchée');
+    assert.strictEqual(enfant('Nina').jetonsSemaine, 8, 'Nina non touchée');
   });
   await etape('Bureau (niveau 1) : la fenêtre couvre tout l’écran, barre des tâches de Windows comprise, sans être verrouillée devant', async () => {
     await new Promise((r) => setTimeout(r, 800));
@@ -327,7 +327,7 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
   await etape('Menu Flocon (niveau 1) : « Bonjour » avec son prénom, l’idée du jour en pense-bête', async () => {
     await ouvrirMenuFlocon();
     await page.waitForSelector('#menu h2:has-text("Bonjour Testine")');
-    assert.ok(!(await page.textContent('#menu')).includes('Brune'), 'jamais « Brune » en dur');
+    assert.ok(!(await page.textContent('#menu')).includes('Nina'), 'jamais « Nina » en dur');
     assert.strictEqual(await page.locator('#menu.compact').count(), 0, 'pas le menu compact au niveau 1');
     assert.ok(await page.locator('#menu .mbas [data-a="jaiFini"]').count() && await page.locator('.taches [data-a="jaiFini"]').count(), '« J’ai fini » dans le menu et dans la barre au niveau 1');
     await clic('[data-a="ideePenseBete"]'); await page.waitForSelector('#menu', { state: 'detached' });
@@ -1616,7 +1616,7 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     const t = enfant('Test');
     assert.deepStrictEqual(t.interdits, ['AmeliPro.exe'], 'programme interdit enregistré, sans son chemin');
     assert.strictEqual(t.jetonsSemaine, 6); assert.strictEqual(t.niveau, 3); assert.ok(t.sites.includes('example.org'), 'site ajouté');
-    const b = enfant('Brune'); assert.strictEqual(b.jetonsSemaine, 8, 'jetons de Brune inchangés'); assert.deepStrictEqual(b.sites, ['vikidia.org'], 'sites de Brune inchangés');
+    const b = enfant('Nina'); assert.strictEqual(b.jetonsSemaine, 8, 'jetons de Nina inchangés'); assert.deepStrictEqual(b.sites, ['vikidia.org'], 'sites de Nina inchangés');
   });
   await etape('Plages horaires : réglées dans l’espace parent, accueil fermé hors plage, « à deux » toujours possible', async () => {
     // La plage reste ouverte maintenant (00:00 → 23:59) pour ne pas fermer la séance du robot ; la fermeture
@@ -1631,7 +1631,7 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     const t = enfant('Test');
     assert.deepStrictEqual(t.plages.weekend, { de: '00:00', a: '23:59' }); assert.strictEqual(t.plages.vacances, true);
     assert.strictEqual(t.jetonsSemaine, 6, 'les autres réglages ne bougent pas'); assert.deepStrictEqual(t.interdits, ['AmeliPro.exe'], 'programme interdit gardé');
-    assert.strictEqual(enfant('Brune').plages, undefined, 'plages de Brune inchangées');
+    assert.strictEqual(enfant('Nina').plages, undefined, 'plages de Nina inchangées');
     assert.ok(etat().plage && etat().plage.ouverte, 'le gardien voit la plage ouverte');
     // L'accueil tel qu'elle le verrait hors plage (sans toucher à la vraie séance).
     const ecran = await page.evaluate(() => { const sauve = { ecran: S.ecran, accueil: S.accueil, plage: S.config.plage }; S.config.plage = { ouverte: false, rouvre: new Date(Date.now() + 36e5).toISOString() }; S.ecran = 'accueil'; S.accueil = { etape: 'tirelire', jetons: 1, aDeuxPin: null, intention: null, libre: '' }; render(); const html = document.body.innerText; const suivant = !!document.querySelector('[data-a="versIntention"]'); const aDeux = !!document.querySelector('[data-a="aDeux"]'); Object.assign(S, { ecran: sauve.ecran, accueil: sauve.accueil }); S.config.plage = sauve.plage; render(); return { ferme: /pas l’heure de l’ordinateur/.test(html), suivant, aDeux }; });
@@ -1656,7 +1656,7 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     let t = enfant('Test');
     assert.deepStrictEqual(t.tempsJour, { semaine: 45, mercredi: null, weekend: 90 }, 'temps par jour changé');
     assert.strictEqual(t.aidesWindows, true, 'aides cochées');
-    assert.strictEqual(t.jetonsSemaine, 6, 'les autres réglages ne bougent pas'); assert.strictEqual(enfant('Brune').aidesWindows, undefined, 'Brune non touchée');
+    assert.strictEqual(t.jetonsSemaine, 6, 'les autres réglages ne bougent pas'); assert.strictEqual(enfant('Nina').aidesWindows, undefined, 'Nina non touchée');
     // L'accueil tel qu'elle le verrait si le temps du jour était épuisé (sans toucher à la vraie séance).
     const ecran = await page.evaluate(() => { const sauve = { ecran: S.ecran, accueil: S.accueil, rj: S.config.resteJour }; S.config.resteJour = 0; S.ecran = 'accueil'; S.accueil = { etape: 'tirelire', jetons: 1, aDeuxPin: null, intention: null, libre: '' }; render(); const html = document.body.innerText; const r = { fini: /Pour aujourd’hui, c’est fini/.test(html), suivant: !!document.querySelector('[data-a="versIntention"]'), aDeux: !!document.querySelector('[data-a="aDeux"]') }; Object.assign(S, { ecran: sauve.ecran, accueil: sauve.accueil }); S.config.resteJour = sauve.rj; render(); return r; });
     assert.ok(ecran.fini, 'message « pour aujourd’hui, c’est fini »'); assert.ok(!ecran.suivant, 'pas de « Suivant »'); assert.ok(ecran.aDeux, '« À deux » reste possible');
@@ -1945,13 +1945,13 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     (async () => { while (etat.actif) { try { const b = await page.screenshot({ type: 'jpeg', quality: 72 }); fs.writeFileSync(path.join(d, String(i++).padStart(4, '0') + '.jpg'), b); temps.push(Date.now() - t0); } catch (e) { await pause(100); } } })();
     return () => { etat.actif = false; fs.writeFileSync(path.join(d, 'temps.json'), JSON.stringify(temps)); };
   }
-  await etape('Courrier : « Papa » par défaut, elle peut toujours lui écrire, l’icône est sur son bureau', async () => {
+  await etape('Courrier : « Papa » et « Maman » par défaut, elle peut toujours lui écrire, l’icône est sur son bureau', async () => {
     fs.rmSync(path.join(BASE, 'surprise'), { recursive: true, force: true });
     await lancer(); await page.waitForSelector('.bureau-flocon');
     await page.waitForSelector('[data-ico="courrier"]');
     await page.locator('[data-ico="courrier"]').dblclick();
     await clic(fen('interne:courrier') + ' [data-a="balEcrire"]');
-    assert.deepStrictEqual(await page.locator('[data-in="balA"] option').allInnerTexts(), ['Papa'], 'elle écrit à Papa');
+    assert.deepStrictEqual(await page.locator('[data-in="balA"] option').allInnerTexts(), ['Papa', 'Maman'], 'elle écrit à Papa ou à Maman');
     await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
     // Les étapes de la lettre surprise qui suivent se jouent sans adulte choisi : l'icône ne vient alors que de la surprise.
     await page.evaluate(() => { S.profil.courrierParents = []; sauverProfil(); }); await pause(800);

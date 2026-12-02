@@ -4,7 +4,7 @@ const assert = require('assert');
 const { EventEmitter } = require('events');
 const LO = require('../app/lib/logiciels-ouverts');
 
-const PF = 'C:\\Program Files', PF86 = 'C:\\Program Files (x86)', LAD = 'C:\\Users\\Brune\\AppData\\Local';
+const PF = 'C:\\Program Files', PF86 = 'C:\\Program Files (x86)', LAD = 'C:\\Users\\Nina\\AppData\\Local';
 const RACINES = [PF, PF86, LAD + '\\Programs', 'C:\\Games'];
 
 // ---------- Menu Démarrer : même règle qu'avant (nom exact, sinon le plus court qui le contient) ----------

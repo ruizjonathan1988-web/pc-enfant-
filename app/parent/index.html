@@ -191,7 +191,7 @@ async function repondreMontree(compte, i) {
   const r = await api('/api/montrer', { compte, cle: x.cle, texte });
   if (!r.ok) return toast('Ça n’a pas marché.');
   delete brouillons['m:' + k]; delete edition['m:' + k];
-  x.reponse = { texte, signe: e.signature || 'Papa', arrivee: false };
+  x.reponse = { texte, signe: e.signature || '', arrivee: false };
   toast('👀 Réponse envoyée.'); vueTableau();
 }
 async function envoyerReponse(compte, id) {

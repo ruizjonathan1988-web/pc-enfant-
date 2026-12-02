@@ -22,7 +22,7 @@ $paquet = Join-Path $env:RUNNER_TEMP 'paquet\Flocon'
 New-Item -ItemType Directory -Force -Path $paquet | Out-Null
 Copy-Item -Recurse (Join-Path $Depot 'app'), (Join-Path $Depot 'installer'), (Join-Path $Depot 'VERSION') -Destination $paquet
 $f = Join-Path $env:TEMP 'flocon-reponses.json'
-[IO.File]::WriteAllText($f, (@{ pin = '1234'; prenom = 'Brune'; compte = 'Brune'; motDePasse = 'Flocon-Essai-2026!'; jetons = '8'; max = '5'; logiciels = 'o' } | ConvertTo-Json))
+[IO.File]::WriteAllText($f, (@{ pin = '1234'; prenom = 'Nina'; compte = 'Nina'; motDePasse = 'Flocon-Essai-2026!'; jetons = '8'; max = '5'; logiciels = 'o' } | ConvertTo-Json))
 $env:FLOCON_REPONSES = $f
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $paquet 'installer\installer.ps1')
 $code = $LASTEXITCODE

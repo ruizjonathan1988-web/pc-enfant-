@@ -156,7 +156,7 @@ async function traiter(req, res) {
     if (!e) return repondre(res, 400, { erreur: 'demande' });
     const f = C.pour(e.compte); const copie = lireJson(f.montrer, null) || {};
     if (!(copie.montrees || []).some((x) => x.ref === corps.cle)) return repondre(res, 404, { erreur: 'creation' });
-    const l = MONTRER.ajouterReponse(lireJson(f.montrerReponses, []), { cle: corps.cle, texte: corps.texte, signe: corps.signe || copie.signature || 'Papa' });
+    const l = MONTRER.ajouterReponse(lireJson(f.montrerReponses, []), { cle: corps.cle, texte: corps.texte, signe: corps.signe || copie.signature || '' }); // sans signature choisie dans l'Espace parent : pas de nom inventé
     if (!l) return repondre(res, 400, { erreur: 'vide' });
     ecrireJson(f.montrerReponses, l);
     log('tableau parent : réponse à une création de ' + e.compte);
