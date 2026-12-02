@@ -296,11 +296,20 @@ Etape 'Migration d''une installation 1.4.3' {
   Vrai ($t -contains 'Flocon Session Nina') "tâches : $($t -join ', ')"
 }
 
-Etape 'Désinstallation' {
+Etape 'Désinstallation (depuis « Applications installées »)' {
+  $cle = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Flocon'
+  Vrai (Test-Path $cle) 'Flocon absent de « Applications installées »'
+  $u = Get-ItemProperty $cle
+  Vrai ($u.DisplayName -eq 'Flocon' -and $u.DisplayVersion -eq (Get-Content (Join-Path $Depot 'VERSION')).Trim()) "entrée incomplète : $($u.DisplayName) $($u.DisplayVersion)"
+  $installe = Join-Path $env:ProgramFiles 'Flocon\desinstaller.ps1'
+  Vrai (Test-Path $installe) 'la désinstallation n''est pas restée sur le PC'
+  Vrai (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Guide Flocon.pdf')) 'le guide n''est pas sur le bureau de l''adulte'
   $f = Join-Path $env:TEMP 'flocon-desinst.json'
   [IO.File]::WriteAllText($f, (@{ supprimerComptes = 'o'; supprimerReglages = 'o' } | ConvertTo-Json))
   $env:FLOCON_REPONSES = $f
-  try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Desinstallateur } finally { Remove-Item Env:FLOCON_REPONSES }
+  # Celle que lance Windows : la copie installée, qui efface son propre dossier.
+  try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installe } finally { Remove-Item Env:FLOCON_REPONSES }
+  Vrai (-not (Test-Path $cle)) 'Flocon est resté dans « Applications installées »'
   Vrai (-not (Test-Path (Join-Path $env:ProgramFiles 'Flocon'))) 'Program Files\Flocon est resté'
   Vrai (-not (Taches).Count) "tâches restantes : $((Taches) -join ', ')"
   Vrai (-not (Test-Path $Base)) 'ProgramData\Flocon est resté'
