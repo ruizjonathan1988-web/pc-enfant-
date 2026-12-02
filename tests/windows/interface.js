@@ -61,11 +61,25 @@ const clic = (sel) => page.locator(sel).first().click();
 // sur la première appli dont le nom commence par ce texte (et la cherche dans « Tout » si elle est ailleurs).
 const ouvrirMenuFlocon = async () => { if (!(await page.locator('#menu').count())) await clic('#demarrer'); await page.waitForSelector('#menu'); };
 const CATEGORIES = { 'Tout': 'tout', 'Je crée': 'creer', 'J’écris': 'ecrire', 'Mes lectures': 'lire', 'Je lis': 'lire', 'Je découvre': 'decouvrir', 'J’apprends': 'apprendre', 'Mes jeux': 'jeux', 'Je joue': 'jeux', 'Je regarde et j’écoute': 'medias', 'Mes outils': 'outils' };
-const toutesLesApplis = async () => { if (await page.locator('#menu.compact').count()) { if (!(await page.locator('#m-tous.on').count())) await clic('#m-tous'); return true; } return false; };
 const carte = (texte) => page.locator('#m-apps [data-a="tuile"]').filter({ has: page.locator('.n', { hasText: new RegExp('^' + texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }) }).first();
+// Le menu peut changer de forme entre le coup d'œil du robot et son clic : juste après un enregistrement de l'Espace
+// parent qui change le niveau, sonder() (toutes les 15 s) voit le niveau appliqué par le gardien et redessine le menu
+// ouvert ; au niveau 3 il devient compact et montre de lui-même « Toutes les applis » (menuHtml, bureau.js). Lire la
+// forme du menu puis cliquer sur la catégorie « Tout » du niveau 2 attendait donc 30 s un bouton disparu (« Plages
+// horaires »). Ici, le bouton est choisi dans le menu tel qu'il est au moment du clic : la catégorie (niveaux 1 et 2)
+// ou « Toutes les applis » (menu compact) ; rien à cliquer si « fait » est déjà là.
+async function montrerDansMenu(cat, fait) {
+  const bouton = page.locator(`#menu:not(.compact) [data-a="menuCat"][data-id="${cat}"], #menu.compact #m-tous:not(.on)`).first();
+  for (let essai = 1; ; essai++) {
+    if (fait && (await fait.count())) return;
+    await (fait ? bouton.or(fait).first() : bouton).waitFor();
+    if (fait && (await fait.count())) return;
+    try { await bouton.click({ timeout: 5000 }); return; } catch (e) { if (essai >= 3) throw e; } // redessiné pendant le clic : on regarde de nouveau
+  }
+}
 async function tuile(texte) {
   await ouvrirMenuFlocon();
-  if (!(await carte(texte).count()) && !(await toutesLesApplis())) await clic('#menu [data-a="menuCat"][data-id="tout"]');
+  await montrerDansMenu('tout', carte(texte));
   await carte(texte).click();
 }
 // « J'ai fini » : dans la barre des tâches au niveau 1, sinon dans le menu Flocon.
@@ -105,8 +119,7 @@ async function parDessiner(carte, ref) {
 async function rubrique(texte) {
   if (texte === 'Mon style') { await tuile('Personnaliser'); await page.waitForSelector('[data-a="espaceParent"]'); return; } // l'ancien « Mon style » est dans Personnaliser
   await ouvrirMenuFlocon();
-  if (await toutesLesApplis()) return;
-  await clic(`#menu [data-a="menuCat"][data-id="${CATEGORIES[texte]}"]`);
+  await montrerDansMenu(CATEGORIES[texte], page.locator('#menu.compact #m-tous.on'));
 }
 // Une erreur JavaScript de la page, avec le début de sa pile (fichier et ligne) pour la retrouver.
 function noterErreur(e) { erreursPage.push(e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')); }
