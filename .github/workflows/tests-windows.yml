@@ -13,6 +13,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Installer-Flocon.exe se compile (l'installateur à double-cliquer pour les amis)
+        shell: pwsh
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /out:Installer-Flocon.exe /win32manifest:installer\exe\Installer-Flocon.manifest /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll installer\exe\Installer-Flocon.cs
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path Installer-Flocon.exe)) { throw 'Installer-Flocon.exe ne se compile pas' }
       - name: Tests de la tirelire
         env:
           FLOCON_DEV: '1'
