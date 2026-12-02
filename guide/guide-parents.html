@@ -61,8 +61,8 @@ th{font:800 10pt 'Outfit';color:var(--bleu);background:#F3F7FD}
 td:first-child{font-weight:700;width:34mm}
 .niv td:first-child{width:26mm}
 .main{font-family:'Main',cursive;font-size:13pt;color:var(--bleu)}
-.fin{margin-top:8mm;display:flex;gap:6mm;align-items:center}
-.fin img{width:30mm;height:30mm;border-radius:50%;object-fit:cover}
+.fin{margin-top:4mm;display:flex;gap:6mm;align-items:center}
+.fin img{width:22mm;height:22mm;border-radius:50%;object-fit:cover}
 </style>
 </head>
 <body>
@@ -132,7 +132,7 @@ td:first-child{font-weight:700;width:34mm}
 </table>
 <div class="astuce">Faites d'abord un essai avec un compte « Test » : choisissez « 2. Ajouter un enfant » quand l'installation vous le propose. Vous voyez tout ce que verra votre enfant, sans toucher à son compte.</div>
 <h3>Mettre à jour</h3>
-<p>Relancez <b>Installer-Flocon.exe</b> et choisissez <b>1. Mettre à jour</b> : rien ne change pour les enfants (code, jetons, niveau, sites, jeux, tirelire). Ensuite, <b>déconnectez vraiment</b> sa session (Démarrer, son nom, Se déconnecter), et pas seulement verrouiller : la nouvelle version démarre à sa connexion suivante.</p>
+<p>Relancez <b>Installer-Flocon.exe</b> et choisissez <b>1. Mettre à jour</b> : rien ne change pour les enfants (code, jetons, niveau, sites, jeux, tirelire). Si sa session est ouverte, Flocon y revient tout seul dans la minute ; sinon, déconnectez-la (Démarrer, son nom, Se déconnecter) et la nouvelle version s'ouvrira à sa connexion suivante.</p>
 
 <h2><span class="n">3</span>La première connexion</h2>
 <p class="chapo">Fermez votre session et ouvrez la sienne, avec elle ou lui. L'atelier démarre tout seul : sept étapes, une dizaine de minutes. Tout ce qu'elle choisit change l'ordinateur en direct et se modifie plus tard dans « Mon style ».</p>
@@ -202,7 +202,7 @@ td:first-child{font-weight:700;width:34mm}
 <figure class="moyen"><img src="img/09-montrer-mot.jpg" alt=""><figcaption>« Montrer à un adulte » : la création, et un petit mot écrit à la main. Vous la voyez dans l'Espace parent et sur votre téléphone ; votre réponse arrive en petite note sur son bureau.</figcaption></figure>
 <div class="deux">
   <figure><img src="img/10-courrier-boite.jpg" alt=""><figcaption>Sa boîte aux lettres : les lettres reçues (une lettre surprise y reste) et celles qu'elle a envoyées.</figcaption></figure>
-  <figure><img src="img/11-courrier-ecrire.jpg" alt=""><figcaption>Écrire une lettre : à Papa (ou aux noms que vous choisissez), ou à qui lui a déjà écrit.</figcaption></figure>
+  <figure><img src="img/11-courrier-ecrire.jpg" alt=""><figcaption>Écrire une lettre : à Papa ou à Maman (des noms que vous changez dans l'Espace parent), ou à qui lui a déjà écrit.</figcaption></figure>
 </div>
 <div class="astuce">Répondez à ce que vous voyez, posez une question (« Il nage vers où, ton poisson ? ») : ça compte plus qu'un « bravo ». Vous signez comme vous voulez : « Papa », « Maman », « Le Père Noël »…</div>
 
@@ -260,9 +260,10 @@ td:first-child{font-weight:700;width:34mm}
 <p>Sous Windows, l'imprimante par défaut se règle compte par compte. Si celle de son compte ne sort pas de papier (« Microsoft Print to PDF », OneNote…), Flocon choisit à sa place la vraie imprimante du PC, pour son compte seulement.</p>
 
 <h2><span class="n">12</span>En cas de souci</h2>
+<div class="astuce">Le plus simple pour se faire aider : relancez <b>Installer-Flocon.exe</b> et choisissez <b>4. Préparer un rapport pour l'aide</b>. Un fichier « Rapport Flocon » apparaît sur votre bureau : versions, tâches, journaux, imprimantes, réglages. Il ne contient ni votre code parent, ni ses créations, ni ses carnets. Relisez-le si vous voulez, puis envoyez-le à la personne qui vous aide.</div>
 <table>
   <tr><th>Ce qui se passe</th><th>Ce qu'on fait</th></tr>
-  <tr><td>Après une mise à jour, rien ne change</td><td>Déconnectez vraiment sa session (Démarrer, son nom, Se déconnecter), puis rouvrez-la.</td></tr>
+  <tr><td>Après une mise à jour, rien ne change</td><td>Déconnectez sa session (Démarrer, son nom, Se déconnecter), puis rouvrez-la.</td></tr>
   <tr><td>Une tuile ne s'ouvre pas</td><td>Le journal de ses lancements dit pourquoi : <code>C:\Users\&lt;son compte&gt;\AppData\Roaming\Flocon\lancements.log</code> (dossier caché : tapez le chemin dans l'Explorateur).</td></tr>
   <tr><td>Un site affiche « pas dans la liste autorisée »</td><td>Il a changé d'adresse : ajoutez le domaine dans l'Espace parent.</td></tr>
   <tr><td>Le téléphone ne trouve pas le tableau</td><td>Le Wi-Fi doit être en réseau « Privé » dans Windows, et le téléphone sur le même Wi-Fi.</td></tr>
@@ -271,8 +272,7 @@ td:first-child{font-weight:700;width:34mm}
 </table>
 <h3>Où sont ses créations</h3>
 <p>Dans sa session : <code>Documents\Mes créations</code> (dessins, photos, films, livrets), <code>Mes histoires</code>, <code>Mes BD</code>, <code>Mes créations 3D</code>, <code>Mes textes</code>, <code>Mes exposés</code>, <code>Mes carnets</code> (courrier, ce qu'elle a montré), et <code>Images\Mes photos</code>. Pensez à les sauvegarder. La corbeille de Flocon n'efface rien : tout est rangé dans <code>AppData\Roaming\Flocon\Corbeille</code>.</p>
-<h3>Tout retirer</h3>
-<p>« Désinstaller Flocon.cmd », dans l'archive de la dernière version : les verrous et les tâches disparaissent, ses créations restent dans ses dossiers.</p>
+<p>Pour tout retirer : « Désinstaller Flocon.cmd », dans l'archive de la dernière version. Les verrous et les tâches disparaissent, ses créations restent dans ses dossiers.</p>
 <div class="fin"><img src="img/bravo.jpg" alt=""><p class="main">Bonnes séances, et n'oubliez pas : le plus beau, c'est quand l'écran se referme sur une idée à faire pour de vrai.</p></div>
 
 </body>

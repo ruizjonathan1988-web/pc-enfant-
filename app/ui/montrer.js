@@ -77,7 +77,7 @@ function montrerNotesHtml() {
     ${x.reponse.signe ? `<p class="montrer-signe">${esc(x.reponse.signe)}</p>` : ''}</div>`).join('');
 }
 
-// ---------- l'Espace parent : « Ce que Brune m'a montré » (app.js, vueVoile) ----------
+// ---------- l'Espace parent : « Ce que Nina m'a montré » (app.js, vueVoile) ----------
 function montrerApercu(x) {
   if (x.img) return `<img src="${esc(x.img)}" alt="">`;
   if (x.video) return `<video src="${esc(x.video)}" muted preload="metadata" controls></video>`;

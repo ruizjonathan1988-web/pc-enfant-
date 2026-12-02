@@ -4,7 +4,7 @@ const assert = require('assert');
 const M = require('../app/lib/montrer');
 
 const T0 = Date.parse('2026-11-30T10:00:00Z');
-const dessin = { cle: M.cle('creations', 'C:\\Users\\brune\\Documents\\Mes créations\\renard.png'), titre: 'Le renard', genre: 'Dessin', img: 'file:///C:/Users/brune/Documents/Mes%20cr%C3%A9ations/renard.png' };
+const dessin = { cle: M.cle('creations', 'C:\\Users\\nina\\Documents\\Mes créations\\renard.png'), titre: 'Le renard', genre: 'Dessin', img: 'file:///C:/Users/nina/Documents/Mes%20cr%C3%A9ations/renard.png' };
 const bd = { cle: M.cle('bd', 'bd-1.json'), titre: 'Ma BD', genre: 'BD', ic: 'bd' };
 
 // Rien n'est montré tout seul : un fichier absent ou abîmé donne une liste vide.

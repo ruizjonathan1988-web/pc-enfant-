@@ -1,5 +1,5 @@
 ﻿# Flocon : sessions Windows ouvertes, sans quser (absent de Windows Famille).
-#   sessions.ps1 liste          -> [{"id":2,"user":"Brune","active":true}, ...]
+#   sessions.ps1 liste          -> [{"id":2,"user":"Nina","active":true}, ...]
 #   sessions.ps1 deconnecter 2  -> ferme la session 2
 # Lancé par le gardien (compte SYSTEM).
 param([string]$Action = 'liste', [int]$Id = 0)

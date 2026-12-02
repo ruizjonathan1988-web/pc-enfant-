@@ -99,15 +99,15 @@ console.log('temps par jour, normalisation : ok');
   assert.strictEqual(T.appliquerParent(base, null, { pin: '1234', changements: { aidesWindows: 'true' } }).config.aidesWindows, false, 'une chaîne ne suffit pas');
   assert.strictEqual(T.appliquerParent(base, null, { pin: '1234', changements: { aidesWindows: false } }).config.aidesWindows, false);
   // Plusieurs enfants : le réglage reste propre à chacun.
-  const c2 = { version: 2, pinSel: 'abc', pinHash: base.pinHash, enfants: [{ compte: 'Brune', niveau: 1, jetonsSemaine: 8, maxParSeance: 5 }, { compte: 'Test', niveau: 1, jetonsSemaine: 34, maxParSeance: 5, tempsJour: T.TEMPS_JOUR_DEFAUT }] };
+  const c2 = { version: 2, pinSel: 'abc', pinHash: base.pinHash, enfants: [{ compte: 'Nina', niveau: 1, jetonsSemaine: 8, maxParSeance: 5 }, { compte: 'Test', niveau: 1, jetonsSemaine: 34, maxParSeance: 5, tempsJour: T.TEMPS_JOUR_DEFAUT }] };
   const v = E.vue(c2, E.trouver(c2, 'Test'));
   assert.deepStrictEqual(v.tempsJour, T.TEMPS_JOUR_DEFAUT, 'la vue de Test a son temps par jour');
   const rr = T.appliquerParent(v, null, { pin: '1234', changements: { aidesWindows: true, tempsJour: { semaine: 30 } } });
   const c3 = E.integrer(c2, 'Test', rr.config);
   assert.strictEqual(E.trouver(c3, 'Test').aidesWindows, true);
   assert.deepStrictEqual(E.trouver(c3, 'Test').tempsJour, { semaine: 30, mercredi: null, weekend: null });
-  assert.strictEqual(E.trouver(c3, 'Brune').aidesWindows, undefined, 'Brune non touchée');
-  assert.strictEqual(E.trouver(c3, 'Brune').tempsJour, undefined, 'Brune non touchée');
+  assert.strictEqual(E.trouver(c3, 'Nina').aidesWindows, undefined, 'Nina non touchée');
+  assert.strictEqual(E.trouver(c3, 'Nina').tempsJour, undefined, 'Nina non touchée');
   console.log('espace parent, temps par jour et aides : ok');
 }
 

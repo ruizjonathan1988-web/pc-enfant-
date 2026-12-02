@@ -26,8 +26,8 @@ function courrierSurBureau() {
   // Elle peut toujours écrire à ses parents ; sans adulte choisi, l'icône vient avec la première lettre.
   return parentsCourrier().length > 0 || !!(BAL.d && BAL.d.lettres.length);
 }
-// À qui elle peut toujours écrire (Espace parent) : « Papa » si rien n'a été choisi.
-function parentsCourrier() { const p = S.profil && S.profil.courrierParents; return COURRIER.nomsParents(p === undefined ? ['Papa'] : p); }
+// À qui elle peut toujours écrire (Espace parent) : « Papa » et « Maman » si rien n'a été choisi.
+function parentsCourrier() { const p = S.profil && S.profil.courrierParents; return COURRIER.nomsParents(p === undefined ? ['Papa', 'Maman'] : p); }
 
 // ---------- la notification (une seule fois) ----------
 function verifierSurprise() {
@@ -298,7 +298,7 @@ function verifierReponses() {
   }).catch(() => {});
 }
 
-// ---------- l'Espace parent : « Le courrier de Brune » ----------
+// ---------- l'Espace parent : « Le courrier de Nina » ----------
 function courrierPanneauParent() {
   const v = S.voile; if (!v || v.type !== 'parent') return '';
   if (!BAL.d) { balCharger().then(() => { if (S.voile && S.voile.type === 'parent') render(); }); return ''; }

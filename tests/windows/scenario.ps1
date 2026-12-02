@@ -75,28 +75,28 @@ Etape 'Sessions Windows sans quser (sessions.ps1)' {
   Vrai ($LASTEXITCODE -eq 1) "déconnecter une session inexistante devrait échouer proprement (code $LASTEXITCODE)"
 }
 
-Etape 'Installation neuve (Brune)' {
-  Installer @{ pin = '1234'; prenom = 'Brune'; compte = 'Brune'; motDePasse = $MotDePasse; jetons = '8'; max = '5'; logiciels = 'n' }
+Etape 'Installation neuve (Nina)' {
+  Installer @{ pin = '1234'; prenom = 'Nina'; compte = 'Nina'; motDePasse = $MotDePasse; jetons = '8'; max = '5'; logiciels = 'n' }
   Vrai (Test-Path $Exe) 'Flocon.exe absent'
   Vrai (Test-Path (Join-Path $env:ProgramFiles 'Flocon\resources\app\lib\sessions.ps1')) 'sessions.ps1 non copié'
   Verifier neuf
   $t = Taches
   Vrai ($t -contains 'Flocon Gardien') 'tâche Gardien absente'
-  Vrai ($t -contains 'Flocon Session Brune') "tâche de session absente (tâches : $($t -join ', '))"
-  Vrai ((Get-LocalUser Brune).Enabled) 'compte Brune absent'
-  Vrai (-not (Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.Name -match '\\Brune$' })) 'Brune est administratrice'
+  Vrai ($t -contains 'Flocon Session Nina') "tâche de session absente (tâches : $($t -join ', '))"
+  Vrai ((Get-LocalUser Nina).Enabled) 'compte Nina absent'
+  Vrai (-not (Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.Name -match '\\Nina$' })) 'Nina est administratrice'
 }
 
 Etape 'Le gardien tourne sous SYSTEM et tient la tirelire' {
   # On efface la tirelire neuve : c'est bien le gardien, sous SYSTEM, qui doit la réécrire.
-  $f = Join-Path $Base 'enfants\brune\etat.json'
+  $f = Join-Path $Base 'enfants\nina\etat.json'
   Remove-Item $f -ErrorAction SilentlyContinue
   Start-ScheduledTask -TaskPath '\Flocon\' -TaskName 'Flocon Gardien'
   for ($i = 0; $i -lt 40 -and -not (Test-Path $f); $i++) { Start-Sleep -Seconds 3 }
   $log = Join-Path $Base 'gardien.log'
   if (Test-Path $log) { Write-Host (Get-Content $log -Raw) }
-  Vrai (Test-Path $f) 'le gardien n''a pas écrit la tirelire de Brune en deux minutes'
-  Verifier etat Brune
+  Vrai (Test-Path $f) 'le gardien n''a pas écrit la tirelire de Nina en deux minutes'
+  Verifier etat Nina
   Vrai (-not ((Get-Content $log -Raw -ErrorAction SilentlyContinue) -match 'erreur')) 'le journal du gardien contient une erreur'
 }
 
@@ -104,7 +104,7 @@ Etape 'Tableau parent sur le téléphone (serveur, code, jetons, blocage)' {
   Vrai ((Taches) -contains 'Flocon Parent') 'tâche Flocon Parent absente'
   $r = Get-NetFirewallRule -DisplayName 'Flocon - tableau parent' -ErrorAction SilentlyContinue
   Vrai ($r -and $r.Profile -eq 'Private') 'règle de pare-feu absente ou pas limitée au réseau privé'
-  & node (Join-Path $Ici 'telephone.js') Brune 1234
+  & node (Join-Path $Ici 'telephone.js') Nina 1234
   Vrai ($LASTEXITCODE -eq 0) 'le téléphone n''a pas pu piloter Flocon'
 }
 
@@ -118,31 +118,31 @@ Etape 'Le gardien lancé à la main ne plante pas' {
   Vrai ($code -eq 0) "code $code : $out"
 }
 
-Etape 'Droits de Brune (sa boîte oui, le reste non)' {
-  $r = DroitsDe 'Brune' 'aucun'
+Etape 'Droits de Nina (sa boîte oui, le reste non)' {
+  $r = DroitsDe 'Nina' 'aucun'
   Write-Host ($r | Out-String)
-  Vrai $r.saBoite 'Brune ne peut pas écrire dans sa boîte'
-  Vrai $r.litConfig 'Brune ne peut pas lire la configuration'
-  Vrai (-not $r.config) 'Brune peut modifier la configuration'
-  Vrai (-not $r.racineBoite) 'Brune peut écrire à la racine de la boîte'
-  Vrai (-not $r.sonEtat) 'Brune peut modifier sa tirelire'
+  Vrai $r.saBoite 'Nina ne peut pas écrire dans sa boîte'
+  Vrai $r.litConfig 'Nina ne peut pas lire la configuration'
+  Vrai (-not $r.config) 'Nina peut modifier la configuration'
+  Vrai (-not $r.racineBoite) 'Nina peut écrire à la racine de la boîte'
+  Vrai (-not $r.sonEtat) 'Nina peut modifier sa tirelire'
 }
 
-Etape 'Ajout d''un enfant Test (Brune garde ses réglages)' {
+Etape 'Ajout d''un enfant Test (Nina garde ses réglages)' {
   Verifier preparerAjout
   Installer @{ choix = '2'; prenom = 'Test'; compte = 'Test'; motDePasse = $MotDePasse; jetons = '4'; max = '2'; logiciels = 'n' }
   Verifier ajout
   $t = Taches
-  Vrai (($t -contains 'Flocon Session Brune') -and ($t -contains 'Flocon Session Test')) "tâches : $($t -join ', ')"
+  Vrai (($t -contains 'Flocon Session Nina') -and ($t -contains 'Flocon Session Test')) "tâches : $($t -join ', ')"
 }
 
 Etape 'Chaque enfant n''écrit que dans sa boîte' {
-  $r = DroitsDe 'Brune' 'test'
-  Vrai $r.saBoite 'Brune ne peut plus écrire dans sa boîte'
-  Vrai (-not $r.autreBoite) 'Brune peut écrire dans la boîte de Test'
-  $r = DroitsDe 'Test' 'brune'
+  $r = DroitsDe 'Nina' 'test'
+  Vrai $r.saBoite 'Nina ne peut plus écrire dans sa boîte'
+  Vrai (-not $r.autreBoite) 'Nina peut écrire dans la boîte de Test'
+  $r = DroitsDe 'Test' 'nina'
   Vrai $r.saBoite 'Test ne peut pas écrire dans sa boîte'
-  Vrai (-not $r.autreBoite) 'Test peut écrire dans la boîte de Brune'
+  Vrai (-not $r.autreBoite) 'Test peut écrire dans la boîte de Nina'
 }
 
 Etape 'Le robot pilote l''interface de Test (atelier, séance, sites, espace parent)' {
@@ -244,7 +244,7 @@ Etape 'Mise à jour : rien ne change' {
   Verifier photo $photo
   # Cas réel du 27/11 : mise à jour pendant que Flocon tourne et que le gardien est actif (Flocon.exe verrouillé).
   Enable-ScheduledTask -TaskPath '\Flocon\' -TaskName 'Flocon Gardien' | Out-Null
-  $env:FLOCON_COMPTE = 'Brune'; $enCours = Start-Process $Exe -PassThru; Remove-Item Env:FLOCON_COMPTE
+  $env:FLOCON_COMPTE = 'Nina'; $enCours = Start-Process $Exe -PassThru; Remove-Item Env:FLOCON_COMPTE
   Start-Sleep -Seconds 8
   Vrai (-not $enCours.HasExited) 'Flocon devait tourner avant la mise à jour'
   Installer @{ choix = '1'; logiciels = 'n' }
@@ -252,6 +252,23 @@ Etape 'Mise à jour : rien ne change' {
   $etats = @(Get-ScheduledTask -TaskPath '\Flocon\' | Where-Object { $_.State -eq 'Disabled' } | ForEach-Object { $_.TaskName })
   Vrai (-not $etats.Count) "tâches restées en pause : $($etats -join ', ')"
   Verifier maj $photo
+}
+
+Etape 'Rapport pour l''aide (choix 4) : sur le bureau, sans le code parent' {
+  $bureau = [Environment]::GetFolderPath('Desktop')
+  Get-ChildItem $bureau -Filter 'Rapport Flocon*.txt' -ErrorAction SilentlyContinue | Remove-Item -Force
+  Installer @{ choix = '4' }
+  $f = @(Get-ChildItem $bureau -Filter 'Rapport Flocon*.txt')
+  Vrai ($f.Count -eq 1) 'pas de rapport sur le bureau'
+  $r = [IO.File]::ReadAllText($f[0].FullName)
+  Vrai ($r -match 'Rapport Flocon') 'en-tête absent'
+  Vrai ($r -match 'Flocon Gardien : ') 'les tâches planifiées manquent'
+  Vrai ($r -match 'Enfant « Nina »' -and $r -match 'Enfant « Test »') 'un enfant manque'
+  Vrai ($r -match 'Journal du gardien') 'le journal du gardien manque'
+  Vrai ($r -notmatch 'pinHash' -and $r -notmatch 'pinSel') 'le code parent ne doit jamais être dans le rapport'
+  Vrai (Test-Path (Join-Path $env:ProgramFiles 'Flocon\resources\app\VERSION')) 'VERSION non copiée dans Flocon'
+  Write-Host "  $($f[0].Name) : $([math]::Round($f[0].Length / 1KB)) Ko"
+  Remove-Item $f[0].FullName -Force
 }
 
 Etape 'L''interface démarre et reconnaît l''enfant' {
@@ -276,7 +293,7 @@ Etape 'Migration d''une installation 1.4.3' {
   Installer @{ choix = '1'; logiciels = 'n' }
   Verifier migration
   $t = Taches
-  Vrai ($t -contains 'Flocon Session Brune') "tâches : $($t -join ', ')"
+  Vrai ($t -contains 'Flocon Session Nina') "tâches : $($t -join ', ')"
 }
 
 Etape 'Désinstallation' {
@@ -287,7 +304,7 @@ Etape 'Désinstallation' {
   Vrai (-not (Test-Path (Join-Path $env:ProgramFiles 'Flocon'))) 'Program Files\Flocon est resté'
   Vrai (-not (Taches).Count) "tâches restantes : $((Taches) -join ', ')"
   Vrai (-not (Test-Path $Base)) 'ProgramData\Flocon est resté'
-  Vrai (-not (Get-LocalUser Brune -ErrorAction SilentlyContinue)) 'le compte Brune est resté'
+  Vrai (-not (Get-LocalUser Nina -ErrorAction SilentlyContinue)) 'le compte Nina est resté'
 }
 
 # ---------------------------------------------------------------------------------------------

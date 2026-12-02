@@ -21,7 +21,7 @@ const C = {
     assert.ok(Array.isArray(c.enfants), 'enfants est une liste (et non un objet seul)');
     assert.strictEqual(c.enfants.length, 1);
     const b = c.enfants[0];
-    assert.strictEqual(b.compte, 'Brune'); assert.ok(/^S-1-5-21-/.test(b.sid), 'SID renseigné');
+    assert.strictEqual(b.compte, 'Nina'); assert.ok(/^S-1-5-21-/.test(b.sid), 'SID renseigné');
     assert.strictEqual(b.jetonsSemaine, 8); assert.strictEqual(b.maxParSeance, 5); assert.strictEqual(b.niveau, 1);
     // Nouvelle installation : 1 h par jour en semaine, 1 h 30 le mercredi, le samedi et le dimanche.
     assert.deepStrictEqual(b.tempsJour, { semaine: 60, mercredi: 90, weekend: 90 }, 'temps par jour d’une nouvelle installation');
@@ -31,39 +31,39 @@ const C = {
     const crypto = require('crypto');
     assert.strictEqual(crypto.createHash('sha256').update(c.pinSel + ':1234').digest('hex'), c.pinHash, 'le code 1234 est le bon');
   },
-  // Prépare l'ajout : Brune passe au niveau 3 avec un seul site et un seul jeu (listes d'un élément).
+  // Prépare l'ajout : Nina passe au niveau 3 avec un seul site et un seul jeu (listes d'un élément).
   preparerAjout() {
-    const c = config(); const b = enfant(c, 'Brune');
+    const c = config(); const b = enfant(c, 'Nina');
     b.niveau = 3; b.sites = ['vikidia.org']; b.jeux = [{ id: '42', nom: 'Un jeu' }];
     ecrire(path.join(BASE, 'config.json'), c);
   },
   ajout() {
     const c = config();
     assert.strictEqual(c.enfants.length, 2, 'deux enfants');
-    const b = enfant(c, 'Brune'); const t = enfant(c, 'Test');
-    assert.ok(b && t, 'Brune et Test présents');
-    assert.strictEqual(b.niveau, 3, 'le niveau de Brune est gardé');
+    const b = enfant(c, 'Nina'); const t = enfant(c, 'Test');
+    assert.ok(b && t, 'Nina et Test présents');
+    assert.strictEqual(b.niveau, 3, 'le niveau de Nina est gardé');
     assert.deepStrictEqual(b.sites, ['vikidia.org'], 'un seul site reste une liste');
     assert.ok(Array.isArray(b.jeux) && b.jeux.length === 1 && b.jeux[0].id === '42', 'un seul jeu reste une liste');
     assert.strictEqual(t.niveau, 1); assert.strictEqual(t.jetonsSemaine, 4); assert.strictEqual(t.maxParSeance, 2);
     assert.deepStrictEqual(t.tempsJour, { semaine: 60, mercredi: 90, weekend: 90 }, 'temps par jour du nouvel enfant');
-    assert.deepStrictEqual(b.tempsJour, { semaine: 60, mercredi: 90, weekend: 90 }, 'temps par jour de Brune gardé');
+    assert.deepStrictEqual(b.tempsJour, { semaine: 60, mercredi: 90, weekend: 90 }, 'temps par jour de Nina gardé');
     assert.ok(/^S-1-5-21-/.test(t.sid));
   },
-  photo(fichier) { fs.writeFileSync(fichier, JSON.stringify({ config: config(), etat: lire(path.join(BASE, 'enfants', 'brune', 'etat.json')) })); },
+  photo(fichier) { fs.writeFileSync(fichier, JSON.stringify({ config: config(), etat: lire(path.join(BASE, 'enfants', 'nina', 'etat.json')) })); },
   // Mise à jour : ni la configuration ni la tirelire ne bougent.
   maj(fichier) {
     const avant = lire(fichier);
     assert.deepStrictEqual(config(), avant.config, 'configuration identique après mise à jour');
-    const e = lire(path.join(BASE, 'enfants', 'brune', 'etat.json'));
+    const e = lire(path.join(BASE, 'enfants', 'nina', 'etat.json'));
     assert.strictEqual(e.jetonsRestants, avant.etat.jetonsRestants, 'tirelire identique');
   },
   // Remet la machine dans l'état d'une installation 1.4.3 (un seul enfant, tirelire à la racine).
   preparerMigration() {
-    const c = config(); const b = enfant(c, 'Brune');
-    const v1 = { version: 1, enfant: { prenom: 'Brune', compte: 'Brune', sid: b.sid }, jetonsSemaine: 8, maxParSeance: 5, aDeuxMaxMinutes: 120, graceMinutes: 5, niveau: 2, pinSel: c.pinSel, pinHash: c.pinHash, sites: ['vikidia.org'], jeux: [{ id: '42', nom: 'Un jeu' }], logiciels: null };
+    const c = config(); const b = enfant(c, 'Nina');
+    const v1 = { version: 1, enfant: { prenom: 'Nina', compte: 'Nina', sid: b.sid }, jetonsSemaine: 8, maxParSeance: 5, aDeuxMaxMinutes: 120, graceMinutes: 5, niveau: 2, pinSel: c.pinSel, pinHash: c.pinHash, sites: ['vikidia.org'], jeux: [{ id: '42', nom: 'Un jeu' }], logiciels: null };
     ecrire(path.join(BASE, 'config.json'), v1);
-    const e = lire(path.join(BASE, 'enfants', 'brune', 'etat.json')); e.jetonsRestants = 3;
+    const e = lire(path.join(BASE, 'enfants', 'nina', 'etat.json')); e.jetonsRestants = 3;
     ecrire(path.join(BASE, 'etat.json'), e);
     fs.rmSync(path.join(BASE, 'enfants'), { recursive: true, force: true });
   },
@@ -75,7 +75,7 @@ const C = {
     assert.deepStrictEqual(b.sites, ['vikidia.org']); assert.strictEqual(b.jeux.length, 1);
     assert.strictEqual(b.tempsJour, undefined, 'une ancienne installation ne reçoit pas de temps par jour');
     assert.ok(!fs.existsSync(path.join(BASE, 'etat.json')), 'ancienne tirelire déplacée');
-    assert.strictEqual(lire(path.join(BASE, 'enfants', 'brune', 'etat.json')).jetonsRestants, 3, 'tirelire reprise');
+    assert.strictEqual(lire(path.join(BASE, 'enfants', 'nina', 'etat.json')).jetonsRestants, 3, 'tirelire reprise');
   },
   // L'interface a démarré pour ce compte : elle a écrit sa demande d'atelier dans sa boîte.
   interface(compte) {
