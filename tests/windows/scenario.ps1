@@ -175,7 +175,8 @@ Etape 'Verrous réels dans le registre de Test (niveaux 1 et 3)' {
     # à 1, REG.exe refuse de lire MachineGuid (c'est ce qui faisait planter Incredibox) ; à 2, il lit.
     $sys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System'
     New-Item -Path $sys -Force | Out-Null
-    $lire = { & "$env:windir\System32\REG.exe" QUERY 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography' /v MachineGuid 2>&1 | Out-String }
+    # Par cmd.exe : PowerShell 5.1 prendrait le refus attendu (à 1) pour une erreur fatale.
+    $lire = { cmd.exe /d /c "`"%windir%\System32\REG.exe`" QUERY HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography /v MachineGuid 2>&1" | Out-String }
     try {
       Set-ItemProperty -Path $sys -Name DisableRegistryTools -Value 1 -Type DWord
       $avec1 = & $lire; $code1 = $LASTEXITCODE
