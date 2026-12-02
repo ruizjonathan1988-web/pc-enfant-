@@ -294,6 +294,16 @@ Rename-Item (Join-Path $Dest 'electron.exe') 'Flocon.exe'
 Remove-Item (Join-Path $Dest 'resources\default_app.asar') -ErrorAction SilentlyContinue
 Copy-Item -Recurse -Force $SourceApp (Join-Path $Dest 'resources\app')
 Copy-Item -Force (Join-Path $Racine 'VERSION') (Join-Path $Dest 'resources\app\VERSION') -ErrorAction SilentlyContinue  # lu par le rapport (choix 4)
+# La désinstallation reste sur le PC (l'archive téléchargée par Installer-Flocon.exe est temporaire) et Flocon apparaît
+# dans « Applications installées » de Windows, avec son bouton Désinstaller.
+Copy-Item -Force (Join-Path $PSScriptRoot 'desinstaller.ps1') (Join-Path $Dest 'desinstaller.ps1')
+$cleDes = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Flocon'
+New-Item -Path $cleDes -Force | Out-Null
+$valeurs = @{ DisplayName = 'Flocon'; DisplayVersion = [string](Get-Content (Join-Path $Racine 'VERSION') -ErrorAction SilentlyContinue); Publisher = 'Flocon'
+  DisplayIcon = (Join-Path $Dest 'Flocon.exe'); InstallLocation = $Dest
+  UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Dest 'desinstaller.ps1')`"" }
+foreach ($k in $valeurs.Keys) { Set-ItemProperty -Path $cleDes -Name $k -Value $valeurs[$k] }
+Set-ItemProperty -Path $cleDes -Name NoModify -Value 1 -Type DWord; Set-ItemProperty -Path $cleDes -Name NoRepair -Value 1 -Type DWord
 Ok "Flocon installé dans $Dest"
 # Raccourci « Flocon » du menu Démarrer : au niveau 4 du permis, elle peut fermer Flocon et le rouvrir elle-même.
 $lnk = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Flocon.lnk'
@@ -438,6 +448,9 @@ foreach ($e in $enfants) {
 }
 
 $version = Get-Content (Join-Path $Racine 'VERSION') -ErrorAction SilentlyContinue
+# Le guide des parents sur le bureau de l'adulte (pas sur celui des enfants), à jour à chaque installation.
+$guide = Join-Path $Racine 'Guide Flocon.pdf'
+if (Test-Path $guide) { try { Copy-Item -Force $guide (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Guide Flocon.pdf'); Ok 'Le guide des parents est sur votre bureau : « Guide Flocon.pdf ».' } catch { } }
 if ($mode -eq 'maj') {
   Titre 'C''est à jour'
   Info "Flocon est passé en version $version. Rien n'a changé pour les enfants : réglages, tirelires et créations sont intacts."

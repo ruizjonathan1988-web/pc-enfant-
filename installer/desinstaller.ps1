@@ -1,5 +1,16 @@
 ﻿# Flocon : désinstallation. Lancé par « Désinstaller Flocon.cmd » (droits administrateur).
 $ErrorActionPreference = 'Continue'
+# Lancé depuis « Applications installées » : il faut les droits administrateur, et ne pas tourner depuis le dossier
+# qu'on efface (C:\Program Files\Flocon\desinstaller.ps1) : on se recopie dans le dossier temporaire.
+$estAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$dansFlocon = $PSCommandPath -and $PSCommandPath.StartsWith((Join-Path $env:ProgramFiles 'Flocon'), [StringComparison]::OrdinalIgnoreCase)
+if (-not $estAdmin -or $dansFlocon) {
+  $copie = Join-Path $env:TEMP 'flocon-desinstaller.ps1'
+  Copy-Item -Force $PSCommandPath $copie
+  if ($estAdmin) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $copie; exit $LASTEXITCODE }
+  Start-Process powershell.exe -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$copie`"")
+  exit 0
+}
 $Donnees = Join-Path $env:ProgramData 'Flocon'
 $Dest = Join-Path $env:ProgramFiles 'Flocon'
 $config = $null
@@ -15,6 +26,7 @@ Get-ScheduledTask -TaskPath '\Flocon\' -ErrorAction SilentlyContinue | Unregiste
 Get-NetFirewallRule -DisplayName 'Flocon - tableau parent' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
 Get-Process Flocon -ErrorAction SilentlyContinue | Stop-Process -Force
 Remove-Item -Recurse -Force $Dest -ErrorAction SilentlyContinue
+Remove-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Flocon' -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host '  [ok] Application et tâches planifiées retirées.' -ForegroundColor Green
 
 # Version 1 : un enfant (config.enfant) ; version 2 : plusieurs (config.enfants).
