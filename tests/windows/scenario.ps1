@@ -304,6 +304,7 @@ Etape 'Désinstallation (depuis « Applications installées »)' {
   $installe = Join-Path $env:ProgramFiles 'Flocon\desinstaller.ps1'
   Vrai (Test-Path $installe) 'la désinstallation n''est pas restée sur le PC'
   Vrai (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Guide Flocon.pdf')) 'le guide n''est pas sur le bureau de l''adulte'
+  Vrai (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Guide complet Flocon.pdf')) 'le guide complet n''est pas sur le bureau de l''adulte'
   $f = Join-Path $env:TEMP 'flocon-desinst.json'
   [IO.File]::WriteAllText($f, (@{ supprimerComptes = 'o'; supprimerReglages = 'o' } | ConvertTo-Json))
   $env:FLOCON_REPONSES = $f

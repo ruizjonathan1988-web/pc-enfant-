@@ -449,8 +449,11 @@ foreach ($e in $enfants) {
 
 $version = Get-Content (Join-Path $Racine 'VERSION') -ErrorAction SilentlyContinue
 # Le guide des parents sur le bureau de l'adulte (pas sur celui des enfants), à jour à chaque installation.
-$guide = Join-Path $Racine 'Guide Flocon.pdf'
-if (Test-Path $guide) { try { Copy-Item -Force $guide (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Guide Flocon.pdf'); Ok 'Le guide des parents est sur votre bureau : « Guide Flocon.pdf ».' } catch { } }
+foreach ($nomGuide in 'Guide Flocon.pdf', 'Guide complet Flocon.pdf') {
+  $guide = Join-Path $Racine $nomGuide
+  if (Test-Path $guide) { try { Copy-Item -Force $guide (Join-Path ([Environment]::GetFolderPath('Desktop')) $nomGuide) } catch { } }
+}
+Ok 'Les guides sont sur votre bureau : « Guide Flocon.pdf » pour commencer, « Guide complet Flocon.pdf » pour le détail.'
 if ($mode -eq 'maj') {
   Titre 'C''est à jour'
   Info "Flocon est passé en version $version. Rien n'a changé pour les enfants : réglages, tirelires et créations sont intacts."
