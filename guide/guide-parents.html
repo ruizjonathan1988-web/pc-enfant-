@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Flocon · Guide des parents</title>
+<!-- Source du « Guide Flocon.pdf » : node guide/fabriquer.js (Electron, printToPDF). Les images de Flocon sont de vraies
+     captures de l'application (enfant fictif « Lou ») ; les écrans de Windows ne sont pas reproduits. -->
+<style>
+@font-face{font-family:'Outfit';font-weight:700;src:url(../app/ui/fonts/outfit-latin-700-normal.woff2)}
+@font-face{font-family:'Outfit';font-weight:800;src:url(../app/ui/fonts/outfit-latin-800-normal.woff2)}
+@font-face{font-family:'Jakarta';font-weight:500;src:url(../app/ui/fonts/plus-jakarta-sans-latin-500-normal.woff2)}
+@font-face{font-family:'Jakarta';font-weight:700;src:url(../app/ui/fonts/plus-jakarta-sans-latin-700-normal.woff2)}
+@font-face{font-family:'Main';src:url(../app/ui/fonts/patrick-hand-latin-400-normal.woff2)}
+@page{size:A4;margin:16mm 16mm 18mm}
+:root{--encre:#1E2A4A;--douce:#56607A;--bleu:#1F5FA8;--ciel:#E8F3FF;--accent:#7C5CFA;--vert:#2E9B57;--trait:#DCE3EE}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font:500 10.6pt/1.55 'Jakarta',sans-serif;color:var(--encre)}
+h1,h2,h3{font-family:'Outfit',sans-serif;line-height:1.15;margin:0}
+h2{font-size:23pt;font-weight:800;margin:0 0 4mm;display:flex;align-items:baseline;gap:4mm;break-before:page}
+h2 .n{color:var(--bleu)}
+h3{font-size:13pt;font-weight:800;margin:6mm 0 2mm;color:var(--bleu);break-after:avoid}
+figure.moyen{width:84%;margin-left:auto;margin-right:auto}
+p{margin:0 0 2.6mm}
+.chapo{font-size:11.6pt;color:var(--douce);margin-bottom:5mm}
+ul{margin:0 0 3mm;padding-left:5mm}li{margin:0 0 1.2mm}
+b{font-weight:700}
+code{font:600 9.4pt ui-monospace,Consolas,monospace;background:#EEF2F8;border-radius:4px;padding:.3mm 1.4mm;word-break:break-all}
+/* couverture */
+.couv{height:263mm;border-radius:7mm;background:linear-gradient(170deg,#CFE6FF 0%,#E8F3FF 55%,#F7FBFF 100%);padding:16mm 15mm;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.couv h1{font-size:46pt;font-weight:800;color:#12204A}
+.couv .sous{font:800 15pt 'Outfit';color:var(--bleu);margin-top:2mm}
+.couv .qui{margin-top:8mm;font-size:11.5pt;max-width:120mm}
+.couv .pingo{position:absolute;right:12mm;bottom:12mm;width:62mm;height:62mm;border-radius:50%;overflow:hidden;border:2.5mm solid #fff;box-shadow:0 6mm 14mm rgba(30,60,120,.18)}
+.couv .pingo img{width:100%;height:100%;object-fit:cover}
+.couv .sommaire{margin-top:auto;columns:2;column-gap:8mm;font-size:9.6pt;max-width:112mm;padding:0;list-style:none}
+.couv .sommaire li{break-inside:avoid;margin-bottom:1.6mm}
+.couv .sommaire b{color:var(--bleu);display:inline-block;width:6mm}
+/* figures */
+figure{margin:3mm 0 4mm;break-inside:avoid}
+figure img{display:block;width:100%;border-radius:3mm;border:.3mm solid var(--trait);box-shadow:0 1.5mm 4mm rgba(20,40,80,.10)}
+figcaption{font-size:9.2pt;color:var(--douce);margin-top:1.6mm}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:5mm}
+.trois{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
+.tel{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm;align-items:start}
+.tel img{border-radius:5mm;border:1mm solid #1E2A4A}
+/* encadrés */
+.astuce,.attention,.etapes .e{border-radius:4mm;padding:3mm 4mm;margin:3mm 0;break-inside:avoid}
+.astuce{background:var(--ciel)}
+.astuce::before{content:'Astuce. ';font-weight:700;color:var(--bleu)}
+.attention{background:#FFF4E5}
+.attention::before{content:'À savoir. ';font-weight:700;color:#B5651D}
+.etapes{counter-reset:e;margin:2mm 0}
+.etapes .e{background:#F6F8FC;display:grid;grid-template-columns:8mm 1fr;gap:3mm;margin:2mm 0;padding:2.6mm 3.5mm}
+.etapes .e::before{counter-increment:e;content:counter(e);width:7mm;height:7mm;border-radius:50%;background:var(--bleu);color:#fff;font:800 10pt 'Outfit';display:flex;align-items:center;justify-content:center}
+.case{display:inline-block;margin-top:1mm;font-weight:700;color:var(--vert)}
+.case::before{content:'';display:inline-block;width:3.2mm;height:3.2mm;border:.4mm solid var(--vert);border-radius:1mm;margin-right:1.6mm;vertical-align:-.4mm}
+table{width:100%;border-collapse:collapse;margin:2mm 0 4mm;font-size:9.8pt;break-inside:avoid}
+th,td{text-align:left;vertical-align:top;padding:2mm 2.4mm;border-bottom:.3mm solid var(--trait)}
+th{font:800 10pt 'Outfit';color:var(--bleu);background:#F3F7FD}
+td:first-child{font-weight:700;width:34mm}
+.niv td:first-child{width:26mm}
+.main{font-family:'Main',cursive;font-size:13pt;color:var(--bleu)}
+.fin{margin-top:8mm;display:flex;gap:6mm;align-items:center}
+.fin img{width:30mm;height:30mm;border-radius:50%;object-fit:cover}
+</style>
+</head>
+<body>
+
+<section class="couv">
+  <h1>Flocon</h1>
+  <div class="sous">Un ordinateur qui apprend à s'en passer</div>
+  <p class="qui">Le guide des parents : installer Flocon, vivre les séances avec votre enfant, le régler depuis l'ordinateur ou votre téléphone, et lui répondre. Version 1.10, décembre 2026.</p>
+  <ol class="sommaire">
+    <li><b>1</b>Flocon en deux mots</li>
+    <li><b>2</b>Préparer et installer</li>
+    <li><b>3</b>La première connexion</li>
+    <li><b>4</b>Une séance</li>
+    <li><b>5</b>Son bureau</li>
+    <li><b>6</b>Le permis</li>
+    <li><b>7</b>Créer</li>
+    <li><b>8</b>Montrer et s'écrire</li>
+    <li><b>9</b>L'Espace parent</li>
+    <li><b>10</b>Votre téléphone</li>
+    <li><b>11</b>Une lettre surprise</li>
+    <li><b>12</b>En cas de souci</li>
+  </ol>
+  <div class="pingo"><img src="img/portrait.jpg" alt=""></div>
+</section>
+
+<h2><span class="n">1</span>Flocon en deux mots</h2>
+<p class="chapo">Flocon transforme une session Windows en espace créatif pour un enfant de 8 à 12 ans : des logiciels choisis, des sites autorisés, des carnets, un compagnon. Son temps d'écran passe par une tirelire de jetons qu'il gère lui-même.</p>
+<p>L'idée n'est pas de surveiller, mais d'apprendre : à choisir son temps, à se servir d'un ordinateur pas à pas, et à repartir vers le papier, les feutres, les Lego et la famille. Il n'y a ni score, ni badge, ni classement.</p>
+<h3>Comment ça tient</h3>
+<table>
+  <tr><th>Pièce</th><th>Son rôle</th></tr>
+  <tr><td>Son compte Windows</td><td>Un compte standard, sans droits d'administration. Chaque enfant a le sien, avec sa tirelire et ses réglages.</td></tr>
+  <tr><td>L'application Flocon</td><td>L'accueil, la tirelire, le bureau, le menu, les carnets, les outils de création. Elle s'ouvre à sa connexion et revient dans la minute si elle est fermée.</td></tr>
+  <tr><td>Le gardien</td><td>Une tâche Windows qui tourne chaque minute avec le compte système : il compte le temps, rend les jetons non commencés, ferme la session quand le temps est écoulé et applique vos réglages. Sa session ne peut pas l'arrêter.</td></tr>
+  <tr><td>Les verrous</td><td>Sur sa session seulement : Gestionnaire des tâches, invite de commandes, PowerShell, éditeur du Registre et navigateurs bloqués. Jusqu'au niveau 3 du permis, seuls les logiciels prévus se lancent.</td></tr>
+  <tr><td>Votre téléphone</td><td>Un petit tableau sur le Wi-Fi de la maison pour suivre la tirelire, la régler, lire ses lettres et lui répondre. Rien ne passe par Internet.</td></tr>
+</table>
+<div class="attention">Ce verrouillage tient pour un enfant de cet âge. Il ne résiste pas à quelqu'un qui démarre l'ordinateur sur une clé USB ou qui connaît votre mot de passe. Le vrai garde-fou, c'est le pacte que vous signez ensemble à la première connexion.</div>
+
+<h2><span class="n">2</span>Préparer et installer</h2>
+<p class="chapo">Un soir sans votre enfant : une demi-heure de préparation, une dizaine de minutes d'installation, un quart d'heure d'essai.</p>
+<h3>Avant d'installer</h3>
+<div class="etapes">
+  <div class="e"><div><b>Windows 10 (22H2) ou 11, à jour.</b> Paramètres, Windows Update, jusqu'à « Vous êtes à jour ». Mettez aussi à jour le Microsoft Store (Bibliothèque, Obtenir les mises à jour) : c'est lui qui installe les logiciels.<br><span class="case">Windows est à jour.</span></div></div>
+  <div class="e"><div><b>Votre session est protégée.</b> Votre compte doit être administrateur, avec un mot de passe ou un code que votre enfant ne connaît pas, et Windows doit afficher l'écran de connexion au démarrage. Quand vous laissez l'ordinateur, verrouillez (Windows + L).<br><span class="case">Ma session est protégée.</span></div></div>
+  <div class="e"><div><b>Un point de restauration.</b> Tapez « Créer un point de restauration » dans Démarrer, puis Créer, et nommez-le « Avant Flocon ». Il permet de tout remettre comme avant.<br><span class="case">Point créé.</span></div></div>
+  <div class="e"><div><b>Le Wi-Fi en réseau « Privé »</b>, pour le tableau du téléphone : Paramètres, Réseau et Internet, Wi-Fi, votre réseau, « Réseau privé ».<br><span class="case">Réseau privé.</span></div></div>
+</div>
+<h3>Installer</h3>
+<div class="etapes">
+  <div class="e"><div>Téléchargez <b>Installer-Flocon.exe</b> sur la page des versions : <code>github.com/ruizjonathan1988-web/pc-enfant-/releases/latest</code></div></div>
+  <div class="e"><div>Double-cliquez dessus et acceptez la demande d'administrateur. Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b> : le programme n'est pas signé, c'est normal.</div></div>
+  <div class="e"><div>Il télécharge Flocon et lance l'installation, qui pose ses questions. Comptez une dizaine de minutes, surtout des téléchargements.</div></div>
+</div>
+<h3>Les questions</h3>
+<ul>
+  <li><b>Le prénom</b> de votre enfant, puis le <b>nom du compte Windows</b> (proposé tout seul). S'il n'existe pas, le compte est créé, standard, avec un mot de passe facultatif. Tapez « Test » pour un compte d'essai.</li>
+  <li><b>Votre code parent</b>, quatre chiffres. Il sert pour le pacte, le temps « à deux » et tous les réglages. Ne le donnez pas.</li>
+  <li><b>Les jetons</b> de 15 minutes par semaine (34 proposés, soit 1 h par jour et 1 h 30 le mercredi et le week-end) et le maximum par séance (5, soit 1 h 15). Tout se change ensuite.</li>
+  <li><b>Les logiciels</b> : répondez Oui. Scratch, Tux Paint, MyPaint, Krita, LibreOffice, Audacity, Steam et Minecraft s'installent seuls.</li>
+</ul>
+<div class="astuce">Faites d'abord un essai avec un compte « Test » : choisissez « 2. Ajouter un enfant » quand l'installation vous le propose. Vous voyez tout ce que verra votre enfant, sans toucher à son compte.</div>
+<h3>Mettre à jour</h3>
+<p>Relancez <b>Installer-Flocon.exe</b> et choisissez <b>1. Mettre à jour</b> : rien ne change pour les enfants (code, jetons, niveau, sites, jeux, tirelire). Ensuite, <b>déconnectez vraiment</b> sa session (Démarrer, son nom, Se déconnecter), et pas seulement verrouiller : la nouvelle version démarre à sa connexion suivante.</p>
+
+<h2><span class="n">3</span>La première connexion</h2>
+<p class="chapo">Fermez votre session et ouvrez la sienne, avec elle ou lui. L'atelier démarre tout seul : sept étapes, une dizaine de minutes. Tout ce qu'elle choisit change l'ordinateur en direct et se modifie plus tard dans « Mon style ».</p>
+<div class="deux">
+  <figure><img src="img/01-atelier-compagnon.jpg" alt=""><figcaption>Son compagnon, parmi quatorze, en deux familles. Un nom est proposé ; elle peut l'inventer.</figcaption></figure>
+  <figure><img src="img/02-atelier-monde.jpg" alt=""><figcaption>Son monde : le fond change au moment du clic et devient celui de son bureau. Elle peut aussi mettre une de ses photos.</figcaption></figure>
+</div>
+<p>Viennent ensuite son portrait, dessiné à la souris, et ses envies, qui mettent en premier les rubriques qui lui plaisent.</p>
+<figure><img src="img/03-atelier-pacte.jpg" alt=""><figcaption>Le pacte, à lire ensemble : la tirelire expliquée avec vos réglages, trois engagements à cocher, vos deux signatures, puis votre code. L'atelier ne revient plus ensuite.</figcaption></figure>
+
+<h2><span class="n">4</span>Une séance</h2>
+<p class="chapo">Chaque séance suit le même petit rituel : on choisit son temps, on dit pourquoi on vient, on crée, on dit au revoir.</p>
+<div class="deux">
+  <figure><img src="img/04-accueil-tirelire.jpg" alt=""><figcaption>La tirelire : elle prend ses jetons (15 minutes chacun), dans la limite par séance.</figcaption></figure>
+  <figure><img src="img/05-accueil-intention.jpg" alt=""><figcaption>« Aujourd'hui, je viens pour… » : Flocon s'ouvre ensuite au bon endroit.</figcaption></figure>
+</div>
+<h3>Les règles de la tirelire</h3>
+<ul>
+  <li>Elle se remplit <b>chaque lundi</b>. Les jetons ne s'accumulent pas d'une semaine à l'autre.</li>
+  <li>Un <b>temps maximum par jour</b> complète les jetons : 1 h en semaine, 1 h 30 le mercredi, le samedi et le dimanche, réglable dans l'Espace parent.</li>
+  <li><b>« À deux avec un adulte »</b> + votre code : une séance gratuite, à faire ensemble.</li>
+  <li><b>« J'ai fini »</b> : un petit moment « de quoi es-tu fière ? », puis la session se ferme. Les jetons non commencés retournent dans la tirelire.</li>
+  <li>Quand le temps est écoulé, une alerte arrive <b>deux minutes avant</b>, puis l'écran d'au revoir, et la session se ferme.</li>
+  <li><b>La pause bricolage</b> : quand elle lance un défi de « Mes mains », l'écran se met en pause et son temps ne défile pas (45 minutes au plus). Elle revient prendre sa création en photo.</li>
+</ul>
+<div class="astuce">Des plages horaires sont possibles (par exemple 8 h – 19 h 30 en semaine, avec un bouton « Vacances scolaires »). En dehors, pas de séance, sauf « à deux ».</div>
+
+<h2><span class="n">5</span>Son bureau</h2>
+<p class="chapo">Flocon s'ouvre sur le vrai bureau Windows, avec son fond, ses icônes et son compagnon. C'est un vrai ordinateur, à sa mesure.</p>
+<figure class="moyen"><img src="img/06-bureau.jpg" alt=""><figcaption>Le bureau au niveau 2 : à gauche ses dossiers, son journal, le courrier et la corbeille ; à droite « Reprendre » (ce qu'elle a fait récemment) ; en bas la barre avec le flocon (le menu), la loupe, l'heure et son compagnon.</figcaption></figure>
+<figure class="moyen"><img src="img/07-bureau-menu.jpg" alt=""><figcaption>Le menu Flocon, par rubriques (« Je crée », « J'écris », « Je joue »…). Il trouve ses applis même mal écrites (« kolorillage », « tuxpeint ») et ne lance rien tout seul s'il ne trouve rien de sûr.</figcaption></figure>
+<p>Sur son bureau, elle peut poser jusqu'à quatre pense-bêtes. Rien n'est effacé sans elle : la croix laisse quelques secondes pour « Annuler », et ce qu'elle jette va dans la corbeille de Flocon, d'où elle peut le remettre.</p>
+
+<h2><span class="n">6</span>Le permis</h2>
+<p class="chapo">Le permis apprend l'ordinateur pas à pas. Chaque niveau ouvre de nouveaux outils et change l'ordinateur lui-même. C'est vous qui validez le passage, avec votre code : on ne gagne jamais de niveau avec du temps d'écran.</p>
+<table class="niv">
+  <tr><th>Niveau</th><th>Ce qui change</th></tr>
+  <tr><td>1 · Premiers pas</td><td>L'école de l'ordinateur : dix petits jeux (clic, double-clic, glisser, molette, clic droit, prénom, accents, effacer, Ctrl+Z, fenêtres). Une seule fenêtre, toujours en grand.</td></tr>
+  <tr><td>2 · J'explore</td><td>Ses dossiers, l'impression, la clé USB, MyPaint et l'atelier 3D. Elle déplace ses fenêtres et change leur taille.</td></tr>
+  <tr><td>3 · Je navigue</td><td>Un vrai navigateur limité aux sites autorisés, Krita, Audacity, MakeCode Arcade. Le menu compact comme le menu Démarrer, plusieurs fenêtres à la fois.</td></tr>
+  <tr><td>4 · En autonomie</td><td>Elle peut fermer Flocon ; la fin de séance est plus douce.</td></tr>
+</table>
+<figure class="moyen"><img src="img/15-permis.jpg" alt=""><figcaption>« Mon permis » : les missions de chaque niveau, avec un bouton « Montre-moi » pour le pas-à-pas. Flocon coche seul celles qu'elle fait pour de vrai sur le bureau, en ne gardant que « fait » ou « pas fait ».</figcaption></figure>
+<div class="attention">Après un changement de niveau, les règles de Windows s'appliquent à la connexion suivante : fermez et rouvrez sa session.</div>
+
+<h2><span class="n">7</span>Créer</h2>
+<p class="chapo">Les outils sont pensés comme un tremplin : les livrets, BD, coloriages et plans de montage s'impriment, les défis se font loin de l'écran, les films se montrent en famille.</p>
+<h3>Mes dossiers</h3>
+<figure class="moyen"><img src="img/08-mes-dossiers.jpg" alt=""><figcaption>« Mes dossiers », sur son bureau et dans le menu : ses dessins, BD, films, textes, histoires et créations 3D. En bas à gauche, les vrais dossiers de Windows pour ranger, renommer ou copier sur une clé.</figcaption></figure>
+<h3>Les histoires à choix</h3>
+<div class="trois">
+  <figure><img src="img/12-histoires-accueil.jpg" alt=""><figcaption>Trois portes : jouer, inventer sa première histoire, ou le mode libre.</figcaption></figure>
+  <figure><img src="img/13-histoires-jouer.jpg" alt=""><figcaption>Trois histoires prêtes pour comprendre le principe : on lit, on choisit, on cherche toutes les fins.</figcaption></figure>
+  <figure><img src="img/14-histoires-guide.jpg" alt=""><figcaption>« Ma première histoire » : dix questions une par une, avec le plan de l'histoire à côté.</figcaption></figure>
+</div>
+<h3>Et aussi</h3>
+<table>
+  <tr><td>Je crée</td><td>Mon film (stop motion avec la webcam, fond vert, musiques, sa voix), Mes beats (Incredibox), coloriages magiques, mandalas et pixel art à imprimer, atelier 3D en cubes avec un plan de montage Lego, « Mes mains » (42 défis loin de l'écran), Scratch, Tux Paint, la musique.</td></tr>
+  <tr><td>J'écris</td><td>Histoire à choix (un livre-jeu à imprimer), Ma BD, Mon cahier.</td></tr>
+  <tr><td>Mes lectures</td><td>Carnet de lecture, journal secret (avec son propre code), livres audio.</td></tr>
+  <tr><td>J'apprends</td><td>Vikidia, fiches de révision en quiz, exposés guidés en six étapes, le dictionnaire, le Grand Pourquoi.</td></tr>
+  <tr><td>Mes jeux</td><td>Minecraft et les jeux Steam que vous cochez.</td></tr>
+</table>
+
+<h2><span class="n">8</span>Montrer et s'écrire</h2>
+<p class="chapo">Sous chacune de ses créations, un bouton « Montrer à… » : la création vous arrive, avec un petit mot si elle veut. Et sa boîte aux lettres lui permet de vous écrire, à vous ou au Père Noël.</p>
+<figure class="moyen"><img src="img/09-montrer-mot.jpg" alt=""><figcaption>« Montrer à un adulte » : la création, et un petit mot écrit à la main. Vous la voyez dans l'Espace parent et sur votre téléphone ; votre réponse arrive en petite note sur son bureau.</figcaption></figure>
+<div class="deux">
+  <figure><img src="img/10-courrier-boite.jpg" alt=""><figcaption>Sa boîte aux lettres : les lettres reçues (une lettre surprise y reste) et celles qu'elle a envoyées.</figcaption></figure>
+  <figure><img src="img/11-courrier-ecrire.jpg" alt=""><figcaption>Écrire une lettre : à Papa (ou aux noms que vous choisissez), ou à qui lui a déjà écrit.</figcaption></figure>
+</div>
+<div class="astuce">Répondez à ce que vous voyez, posez une question (« Il nage vers où, ton poisson ? ») : ça compte plus qu'un « bravo ». Vous signez comme vous voulez : « Papa », « Maman », « Le Père Noël »…</div>
+
+<h2><span class="n">9</span>L'Espace parent</h2>
+<p class="chapo">Dans sa session : « Mon style », puis « Espace parent » et votre code. Le gardien applique vos changements dans la minute, et seulement si le code est bon.</p>
+<div class="deux">
+  <figure><img src="img/16-code-parent.jpg" alt=""><figcaption>Votre code, à taper sans qu'elle le voie.</figcaption></figure>
+  <figure><img src="img/17-espace-parent.jpg" alt=""><figcaption>En haut : ce qu'elle vous a montré, son courrier, les jetons.</figcaption></figure>
+</div>
+<h3>Ce que vous y réglez</h3>
+<ul>
+  <li><b>Les jetons</b> par semaine et par séance, des jetons en plus, le <b>temps par jour</b>, terminer une séance en cours.</li>
+  <li><b>Les plages horaires</b> et le bouton « Vacances scolaires ».</li>
+  <li><b>Le niveau du permis</b>, ses <b>jeux Steam</b>, des <b>sites</b> à autoriser, des <b>programmes</b> à bloquer.</li>
+  <li><b>Les aides de Windows</b> pour lire et voir (Narrateur, Loupe, sous-titres).</li>
+  <li><b>Le courrier</b> : à qui elle peut écrire (« Papa, Maman »), et vos réponses à ses lettres.</li>
+  <li><b>Refaire l'atelier</b> de première connexion, <b>changer votre code</b>.</li>
+</ul>
+<div class="deux">
+  <figure><img src="img/18-espace-parent-suite.jpg" alt=""><figcaption>Le permis, l'adresse de votre téléphone, les aides de Windows.</figcaption></figure>
+  <figure><img src="img/19-espace-parent-courrier.jpg" alt=""><figcaption>Plus bas : refaire l'atelier, changer le code, Enregistrer.</figcaption></figure>
+</div>
+<div class="attention">Par transparence, quand vous ouvrez l'Espace parent, votre enfant le voit à sa séance suivante par une petite phrase sur son bureau (« Papa a regardé tes créations hier. »), une fois par jour au plus, sans le détail de ce que vous avez regardé.</div>
+
+<h2><span class="n">10</span>Votre téléphone</h2>
+<p class="chapo">Sur le Wi-Fi de la maison, votre téléphone ouvre un petit tableau : la tirelire, les réglages rapides, ce qu'elle vous a montré et ses lettres. Vous lui répondez <b>même quand sa session est fermée</b> ; elle reçoit votre réponse à sa prochaine ouverture.</p>
+<div class="tel">
+  <figure><img src="img/20-tel-code.jpg" alt=""><figcaption>Le même code parent. Après cinq essais ratés, le tableau se bloque un quart d'heure.</figcaption></figure>
+  <figure><img src="img/21-tel-tableau.jpg" alt=""><figcaption>Jetons restants, temps de la semaine, séances ; +1 jeton, niveau, horaires.</figcaption></figure>
+  <figure><img src="img/22-tel-montrer.jpg" alt=""><figcaption>« Ce que Lou vous a montré » : la vignette, son mot, votre réponse.</figcaption></figure>
+</div>
+<div class="deux" style="grid-template-columns:1fr 2fr;align-items:start">
+  <figure class="tel" style="display:block"><img src="img/23-tel-courrier.jpg" alt=""><figcaption>Le courrier : sa lettre, votre réponse, votre signature.</figcaption></figure>
+  <div>
+    <h3 style="margin-top:0">Pour l'ouvrir</h3>
+    <div class="etapes">
+      <div class="e"><div>Dans l'Espace parent, notez l'adresse affichée sous « Sur votre téléphone », du type <code>http://192.168.1.20:4747</code>.</div></div>
+      <div class="e"><div>Ouvrez-la sur votre téléphone, connecté au Wi-Fi de la maison, et ajoutez-la à l'écran d'accueil.</div></div>
+      <div class="e"><div>Tapez votre code parent.</div></div>
+    </div>
+    <p>Votre réponse à une création devient une petite note sur son bureau ; votre réponse à une lettre arrive dans sa boîte, annoncée par « Nouveau courrier ! ». Le tableau affiche « Envoyée : elle la verra en ouvrant sa session », puis « Sur son bureau » une fois reçue.</p>
+    <div class="attention">Le tableau ne marche que sur le Wi-Fi de la maison, et quand l'ordinateur est allumé. Une lettre écrite pendant qu'il est éteint arrive au rallumage.</div>
+  </div>
+</div>
+
+<h2><span class="n">11</span>Une lettre surprise</h2>
+<p class="chapo">Vous pouvez lui faire arriver un courrier : du Père Noël, de la petite souris… Une notification arrive une fois sur son bureau, la lettre s'ouvre dans « Courrier », avec une pièce jointe bloquée qui ne se débloque qu'en imprimant.</p>
+<div class="etapes">
+  <div class="e"><div>Depuis votre compte administrateur, créez le dossier <code>C:\ProgramData\Flocon\surprise\&lt;son prénom&gt;\</code> (ou <code>surprise\tous\</code> pour tous les enfants).</div></div>
+  <div class="e"><div>Déposez-y <code>surprise.json</code> (dates de début et de fin, expéditeur, objet, texte de la lettre, messages) et, si vous voulez, <code>video.mp4</code> et <code>son.mp3</code>. Copiez le fichier avec l'Explorateur, ne le modifiez pas avec PowerShell : les accents seraient abîmés.</div></div>
+  <div class="e"><div>Vérifiez l'imprimante. Si elle n'imprime pas, la pièce jointe reste bloquée ; avec <code>"libererSansImprimante": true</code>, elle se débloque même sans imprimante (posez alors vous-même la lettre imprimée).</div></div>
+</div>
+<p>La lettre reste ensuite dans sa boîte aux lettres, et elle peut y répondre. Vous lisez sa réponse dans l'Espace parent ou sur votre téléphone, et vous répondez en signant « Le Père Noël ». Rien n'est noté ni envoyé ailleurs.</p>
+<h3>L'imprimante</h3>
+<p>Sous Windows, l'imprimante par défaut se règle compte par compte. Si celle de son compte ne sort pas de papier (« Microsoft Print to PDF », OneNote…), Flocon choisit à sa place la vraie imprimante du PC, pour son compte seulement.</p>
+
+<h2><span class="n">12</span>En cas de souci</h2>
+<table>
+  <tr><th>Ce qui se passe</th><th>Ce qu'on fait</th></tr>
+  <tr><td>Après une mise à jour, rien ne change</td><td>Déconnectez vraiment sa session (Démarrer, son nom, Se déconnecter), puis rouvrez-la.</td></tr>
+  <tr><td>Une tuile ne s'ouvre pas</td><td>Le journal de ses lancements dit pourquoi : <code>C:\Users\&lt;son compte&gt;\AppData\Roaming\Flocon\lancements.log</code> (dossier caché : tapez le chemin dans l'Explorateur).</td></tr>
+  <tr><td>Un site affiche « pas dans la liste autorisée »</td><td>Il a changé d'adresse : ajoutez le domaine dans l'Espace parent.</td></tr>
+  <tr><td>Le téléphone ne trouve pas le tableau</td><td>Le Wi-Fi doit être en réseau « Privé » dans Windows, et le téléphone sur le même Wi-Fi.</td></tr>
+  <tr><td>La lettre surprise reste bloquée</td><td>Vérifiez l'imprimante, ou ajoutez <code>"libererSansImprimante": true</code>.</td></tr>
+  <tr><td>Le temps ou les jetons semblent faux</td><td>Journal du gardien : <code>C:\ProgramData\Flocon\gardien.log</code>.</td></tr>
+</table>
+<h3>Où sont ses créations</h3>
+<p>Dans sa session : <code>Documents\Mes créations</code> (dessins, photos, films, livrets), <code>Mes histoires</code>, <code>Mes BD</code>, <code>Mes créations 3D</code>, <code>Mes textes</code>, <code>Mes exposés</code>, <code>Mes carnets</code> (courrier, ce qu'elle a montré), et <code>Images\Mes photos</code>. Pensez à les sauvegarder. La corbeille de Flocon n'efface rien : tout est rangé dans <code>AppData\Roaming\Flocon\Corbeille</code>.</p>
+<h3>Tout retirer</h3>
+<p>« Désinstaller Flocon.cmd », dans l'archive de la dernière version : les verrous et les tâches disparaissent, ses créations restent dans ses dossiers.</p>
+<div class="fin"><img src="img/bravo.jpg" alt=""><p class="main">Bonnes séances, et n'oubliez pas : le plus beau, c'est quand l'écran se referme sur une idée à faire pour de vrai.</p></div>
+
+</body>
+</html>
