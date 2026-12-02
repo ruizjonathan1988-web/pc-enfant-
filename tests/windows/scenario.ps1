@@ -176,7 +176,7 @@ Etape 'Verrous réels dans le registre de Test (niveaux 1 et 3)' {
     $sys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System'
     New-Item -Path $sys -Force | Out-Null
     # Par cmd.exe : PowerShell 5.1 prendrait le refus attendu (à 1) pour une erreur fatale.
-    $lire = { cmd.exe /d /c "`"%windir%\System32\REG.exe`" QUERY HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography /v MachineGuid 2>&1" | Out-String }
+    $lire = { cmd.exe /d /c "%windir%\System32\REG.exe QUERY HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography /v MachineGuid 2>&1" | Out-String }
     try {
       Set-ItemProperty -Path $sys -Name DisableRegistryTools -Value 1 -Type DWord
       $avec1 = & $lire; $code1 = $LASTEXITCODE
