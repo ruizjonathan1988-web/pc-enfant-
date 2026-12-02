@@ -64,7 +64,7 @@ function reg(args) { try { execFileSync('reg', args, { windowsHide: true, stdio:
 // Programmes interdits sur sa session (lancés depuis Windows : menu Démarrer, bureau, explorateur).
 // Le Microsoft Store n'y est pas : sur Windows Famille rien ne l'interdit vraiment à un seul compte
 // (la stratégie RemoveWindowsStore ne vaut qu'en Entreprise et Éducation), et Stop Motion Studio s'installe par lui.
-const INTERDITS_BASE = ['powershell.exe', 'pwsh.exe', 'powershell_ise.exe', 'wt.exe', 'cmd.exe', 'regedit.exe', 'taskmgr.exe', 'mmc.exe', 'chrome.exe', 'firefox.exe', 'brave.exe', 'opera.exe'];
+const INTERDITS_BASE = ['powershell.exe', 'pwsh.exe', 'powershell_ise.exe', 'wt.exe', 'cmd.exe', 'regedit.exe', 'regedt32.exe', 'reg.exe', 'taskmgr.exe', 'mmc.exe', 'chrome.exe', 'firefox.exe', 'brave.exe', 'opera.exe'];
 // Minecraft.Windows.exe (Bedrock) n'y est plus : le lanceur l'ouvre, et le temps est compté par la séance de toute façon.
 function listeInterdits(config) {
   const niveau = (config && config.niveau) || 1;
@@ -101,10 +101,9 @@ function verrous(sid, config) {
   const base = 'HKU\\' + sid;
   const cles = [
     [base + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'DisableTaskMgr', '1'],
-    // 2 et pas 1 : l'éditeur du Registre reste interdit (regedit est aussi dans DisallowRun), mais un programme
-    // peut encore LIRE le Registre en arrière-plan. Avec 1, REG.exe refuse même une lecture, et Incredibox
-    // (« Mes beats ») plante au démarrage : il lit HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid avec REG.exe.
-    [base + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'DisableRegistryTools', '2'],
+    // Plus de DisableRegistryTools (voir plus bas) : même à 2, il empêche REG.exe de LIRE le Registre, et Incredibox
+    // (« Mes beats ») plante au démarrage en lisant MachineGuid. regedit.exe, regedt32.exe et reg.exe restent
+    // interdits depuis Windows (DisallowRun, et la liste blanche jusqu'au niveau 3), cmd et Win+R aussi.
     [base + '\\Software\\Policies\\Microsoft\\Windows\\System', 'DisableCMD', '1'],
     [base + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer', 'DisallowRun', '1']
   ];
@@ -116,6 +115,7 @@ function verrous(sid, config) {
   try {
     execFileSync('reg', ['query', base], { windowsHide: true, stdio: 'ignore' });
   } catch (e) { return; } // ruche non chargée : l'enfant n'est pas connectée
+  reg(['delete', base + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', '/v', 'DisableRegistryTools', '/f']); // posé par les versions avant 1.10
   for (const [cle, nom, val] of cles) {
     try { execFileSync('reg', ['add', cle, '/v', nom, '/t', 'REG_DWORD', '/d', val, '/f'], { windowsHide: true, stdio: 'ignore' }); } catch (e) { log('reg ' + nom + ' : ' + e.message); }
   }
