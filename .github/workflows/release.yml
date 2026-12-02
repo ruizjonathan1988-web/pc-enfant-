@@ -28,3 +28,21 @@ jobs:
           V="v$(tr -d '[:space:]' < VERSION)"
           if gh release view "$V" >/dev/null 2>&1; then gh release upload "$V" Flocon-installation.zip --clobber
           else gh release create "$V" Flocon-installation.zip --target "$GITHUB_SHA" --title "Flocon $V" --notes "Installation : voir le README."; fi
+  # L'installateur à double-cliquer (pour installer Flocon chez des amis) : compilé sur Windows, joint à la release.
+  exe:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fabriquer Installer-Flocon.exe
+        shell: pwsh
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /out:Installer-Flocon.exe /win32manifest:installer\exe\Installer-Flocon.manifest /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll installer\exe\Installer-Flocon.cs
+          if ($LASTEXITCODE -ne 0) { throw 'compilation ratée' }
+      - name: Joindre à la release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $V = 'v' + (Get-Content VERSION -Raw).Trim()
+          gh release upload $V Installer-Flocon.exe --clobber

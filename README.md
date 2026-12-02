@@ -10,6 +10,8 @@ Dans PowerShell, sur l'ordinateur familial :
 irm https://raw.githubusercontent.com/ruizjonathan1988-web/pc-enfant-/main/en-ligne.ps1 | iex
 ```
 
+Le plus simple, pour installer Flocon chez des amis : téléchargez **`Installer-Flocon.exe`** dans la dernière release (https://github.com/ruizjonathan1988-web/pc-enfant-/releases/latest) et double-cliquez dessus. Windows demande les droits administrateur (et peut afficher « Windows a protégé votre ordinateur » : « Informations complémentaires », puis « Exécuter quand même », car le programme n'est pas signé). Il télécharge Flocon, lance l'installation, qui pose ses questions et crée le compte de l'enfant.
+
 Ou téléchargez `Flocon-installation.zip` dans la dernière release, extrayez-le et double-cliquez sur `Installer Flocon.cmd`. La notice complète est dans `LISEZMOI.html`.
 
 ## Contenu
