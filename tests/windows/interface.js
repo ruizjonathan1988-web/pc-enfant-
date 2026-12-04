@@ -1096,7 +1096,9 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     await clic('[data-a="hJouer"]'); await page.waitForSelector('.choix-jeu button.bloque');
     await clic('.choix-jeu button >> nth=0'); await page.waitForSelector('.trouve-jeu'); await page.waitForSelector('.sac-jeu:has-text("la clé")');
     await clic('.choix-jeu button >> nth=0'); await page.waitForSelector('.fin-jeu');
-    await clic('[data-a="hEcrire"]'); await clic('[data-a="hImprimer"]'); await pause(4000);
+    await clic('[data-a="hEcrire"]'); await clic('[data-a="hImprimer"]');
+    // Le livret s'écrit en quelques secondes, plus sur une machine lente : on attend le fichier lui-même (20 s au plus).
+    for (let t = 0; t < 40 && !creationsAvec(/^La clé du phare\.pdf$/).length; t++) await pause(500);
     assert.ok(creationsAvec(/^La clé du phare\.pdf$/).length, 'livret PDF avec objets');
     assert.ok(creationsAvec(/^Histoire La clé du phare.*\.jpg$/).length, 'photo du dessin de la page');
     const h = fs.readdirSync(docs('Mes histoires')).filter((f) => f.endsWith('.json')).map((f) => lire(path.join(docs('Mes histoires'), f))).find((x) => x.titre === 'La clé du phare');
