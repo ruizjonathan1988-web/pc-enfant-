@@ -185,7 +185,18 @@ Etape 'Verrous réels dans le registre de Test (niveaux 1 et 3)' {
     $sans = & $lire; $code0 = $LASTEXITCODE
     Write-Host "  REG.exe avec le verrou à 2 : code $code2 ; sans verrou : code $code0"
     Vrai ($code0 -eq 0 -and $sans -match 'MachineGuid') "sans le verrou, REG.exe doit pouvoir lire MachineGuid : $sans"
-    Vrai ((Get-ItemProperty "Registry::HKEY_USERS\$sid\Software\Policies\Microsoft\Windows\System").DisableCMD -eq 1) 'invite de commandes non bloquée'
+    Vrai ((Get-ItemProperty "Registry::HKEY_USERS\$sid\Software\Policies\Microsoft\Windows\System").DisableCMD -eq 2) 'invite de commandes non bloquée (attendu : 2, interdite à l''enfant, permise aux programmes)'
+    # La preuve, avec l'appel exact d'Incredibox (Node, execSync, qui passe par cmd.exe), sur le compte du robot :
+    # avec DisableCMD à 1 il échoue (c'est ce qui faisait planter « Mes beats »), à 2 il lit MachineGuid.
+    $cmdPol = 'HKCU:\Software\Policies\Microsoft\Windows\System'
+    New-Item -Path $cmdPol -Force | Out-Null
+    $js = "try{process.stdout.write(require('child_process').execSync('%windir%\\System32\\REG.exe QUERY HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography /v MachineGuid',{encoding:'utf8',stdio:['ignore','pipe','pipe']}).includes('MachineGuid')?'LU':'RIEN')}catch(e){process.stdout.write('ECHEC')}"
+    try {
+      Set-ItemProperty -Path $cmdPol -Name DisableCMD -Value 1 -Type DWord; $avec1 = (& node -e $js) -join ''
+      Set-ItemProperty -Path $cmdPol -Name DisableCMD -Value 2 -Type DWord; $avec2 = (& node -e $js) -join ''
+    } finally { Remove-ItemProperty -Path $cmdPol -Name DisableCMD -ErrorAction SilentlyContinue }
+    Write-Host "  L'appel d'Incredibox avec DisableCMD à 1 : $avec1 ; à 2 : $avec2"
+    Vrai ($avec2 -eq 'LU') "à 2, un programme Node doit pouvoir lire MachineGuid : $avec2"
     Vrai ((Get-ItemProperty "$pol\Explorer").DisallowRun -eq 1) 'liste d''interdits inactive'
     $dr = & $liste "$pol\Explorer\DisallowRun"
     foreach ($x in 'chrome.exe', 'firefox.exe', 'msedge.exe', 'powershell.exe', 'cmd.exe', 'regedit.exe', 'regedt32.exe', 'reg.exe') { Vrai ($dr -contains $x) "$x non bloqué au niveau 1" }
