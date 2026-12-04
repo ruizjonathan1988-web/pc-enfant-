@@ -984,7 +984,8 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     await clic('.noeud:has-text("Appeler maman")'); await page.fill('[data-in="hTexte"]', 'La porte a disparu.'); await clic('[data-a="hFin"][data-f="drole"]');
     await page.waitForSelector('.bien');
     await clic('[data-a="hJouer"]'); await clic('.choix-jeu button >> nth=0'); await page.waitForSelector('.fin-jeu');
-    await clic('[data-a="hEcrire"]'); await clic('[data-a="hImprimer"]'); await pause(4000);
+    await clic('[data-a="hEcrire"]'); await clic('[data-a="hImprimer"]');
+    for (let t = 0; t < 40 && !creationsAvec(/^Le grenier secret\.pdf$/).length; t++) await pause(500);
     assert.ok(creationsAvec(/^Le grenier secret\.pdf$/).length, 'livret PDF dans Mes créations');
     const h = lire(path.join(docs('Mes histoires'), fs.readdirSync(docs('Mes histoires')).find((f) => f.endsWith('.json'))));
     assert.strictEqual(h.pages.length, 3); assert.strictEqual(h.pages.filter((x) => x.fin).length, 2);
