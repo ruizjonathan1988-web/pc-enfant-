@@ -104,7 +104,10 @@ function verrous(sid, config) {
     // Plus de DisableRegistryTools (voir plus bas) : même à 2, il empêche REG.exe de LIRE le Registre, et Incredibox
     // (« Mes beats ») plante au démarrage en lisant MachineGuid. regedit.exe, regedt32.exe et reg.exe restent
     // interdits depuis Windows (DisallowRun, et la liste blanche jusqu'au niveau 3), cmd et Win+R aussi.
-    [base + '\\Software\\Policies\\Microsoft\\Windows\\System', 'DisableCMD', '1'],
+    // 2 et pas 1 : l'invite de commandes reste interdite à l'enfant, mais un programme peut s'en servir en arrière-plan.
+    // Les programmes faits avec Node/Electron passent par cmd.exe pour lancer une commande (execSync) : avec 1,
+    // Incredibox (« Mes beats ») plante au démarrage en lisant MachineGuid. cmd.exe reste aussi dans DisallowRun.
+    [base + '\\Software\\Policies\\Microsoft\\Windows\\System', 'DisableCMD', '2'],
     [base + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer', 'DisallowRun', '1']
   ];
   const interdits = listeInterdits(config);
