@@ -7,6 +7,8 @@
       Seulement si l'impression a réussi : la vidéo descend et disparaît par le bas, la barre passe à 100 %,
       et le message de fin reste affiché. Sinon : le message d'échec, et le bouton reste là.
    Fermée sans imprimer : un raccourci « Courrier » reste sur le bureau jusqu'à la date de fin.
+   Avec "liberation": false (surprise.json) : pas de jeu. La pièce jointe se charge jusqu'à 100 % et s'ouvre (photo
+   ou vidéo) ; le bouton Imprimer reste facultatif (la lettre, avec la photo dessous).
    Aucune note, aucun score, rien n'est envoyé : l'état tient dans son profil, sur le PC. */
 /* global S, D, F, A, SAISIES, COURRIER, esc, render, ouvrirEntree, sauverProfil, entete, prenom, toast, sauverPlusTard */
 
@@ -75,6 +77,7 @@ function vueCourrier() {
   return vueBoite();
 }
 function vueSurprise(s) {
+  if (!s.liberation) return vueLettreSimple(s);
   const v = S.vue; const x = suiviSurprise();
   if (x.imprimee && !v.phase) { v.phase = 'libere'; v.pc = 100; v.n = s.buee.length; }
   if (!v.phase) v.phase = 'charge';
@@ -110,6 +113,33 @@ function vueSurprise(s) {
   </div>`;
 }
 
+// Une lettre sans jeu de libération : la pièce jointe se charge jusqu'à 100 %, puis la photo (ou la vidéo) s'affiche.
+function vueLettreSimple(s) {
+  const v = S.vue; const x = suiviSurprise();
+  if (!v.phase) v.phase = x.ouverte ? 'ouverte' : 'charge';
+  const ouverte = v.phase !== 'charge';
+  const pc = ouverte ? 100 : Math.min(99, v.pc || 0);
+  const contenu = !ouverte ? '<div class="pj-attente"></div>'
+    : s.image ? `<div class="pj-photo"><img src="${esc(s.image)}" alt="${esc(s.pieceJointe)}"></div>`
+    : s.video ? '<div class="pj-photo"><div id="courrier-video-place"></div></div>' : '';
+  const imprime = v.imprime || x.imprimee;
+  const bouton = !ouverte ? '' : imprime ? '<button class="btn imprimer-courrier fait" disabled>🖨 Impression lancée</button>'
+    : `<button class="btn imprimer-courrier" data-a="courrierImprimer" ${v.phase === 'impression' ? 'disabled' : ''}>🖨 ${v.phase === 'impression' ? 'Impression…' : esc(s.boutonImprimer)}</button>`;
+  return `<div class="section courrier">
+    <div class="feuille-courrier">
+      <div class="entete-lettre"><b>De :</b> ${esc(s.expediteur)}${s.destinataires ? ` · <b>À :</b> ${esc(s.destinataires)}` : ''}<br><b>Objet :</b> ${esc(s.objet)}</div>
+      <div class="lettre-manuscrite">${s.lettre.map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}${s.signature.length ? `<p class="signature">${s.signature.map(esc).join('<br>')}</p>` : ''}${s.ps ? `<p class="ps">${esc(s.ps)}</p>` : ''}</div>
+    </div>
+    <div class="piece-jointe" id="courrier-pj">
+      <div class="pj-tete"><b>📎 Pièce jointe : ${esc(s.pieceJointe)}</b><span class="muet pj-etat">${ouverte ? 'téléchargée' : 'chargement…'}</span>
+        <span class="pj-barre ${ouverte ? 'ok' : ''}"><i style="width:${pc}%"></i></span><b class="pj-pc">${pc} %</b></div>
+      ${contenu}
+      ${v.echec ? `<p class="pj-echec" role="alert">${esc(s.messageEchec)}</p>${v.raison ? `<p class="muet" style="margin:0;text-align:center;font-size:12px">Pour l’adulte : ${esc(v.raison)}</p>` : ''}` : ''}
+      <div class="rang" style="justify-content:center">${bouton}${ouverte ? `<button class="btn doux" data-a="balRepondre" data-id="${esc('surprise:' + s.id)}">✏️ Répondre</button><button class="btn doux" data-a="balListe">📬 Ma boîte aux lettres</button>` : ''}</div>
+    </div>
+  </div>`;
+}
+
 // Après chaque rendu : la vidéo (un seul élément, déplacé, pour ne pas la relancer à chaque clic) et les animations.
 function courrierApresRendu() {
   const v = S.vue; const s = surprise();
@@ -130,17 +160,22 @@ function courrierApresRendu() {
   }
   COUR.phase = v.phase;
   // Les cris : seulement tant qu'ils sont coincés et que la fenêtre est au premier plan.
-  if (v.phase === 'bloquee' || v.phase === 'impression') crier(s); else taire();
+  if (s.liberation && (v.phase === 'bloquee' || v.phase === 'impression')) crier(s); else taire();
   if (v.phase === 'charge' && !COUR.charge) {
     COUR.charge = setInterval(() => {
       if (!S.vue || S.vue.ref !== 'courrier') return arreterCourrier();
       S.vue.pc = Math.min(99, (S.vue.pc || 0) + 3);
       const b = document.querySelector('#courrier-pj .pj-barre i'); const t = document.querySelector('#courrier-pj .pj-pc');
       if (b) b.style.width = S.vue.pc + '%'; if (t) t.textContent = S.vue.pc + ' %';
-      if (S.vue.pc >= 99) { clearInterval(COUR.charge); COUR.charge = null; S.vue.phase = 'bloquee'; render(); }
+      if (S.vue.pc >= 99) {
+        clearInterval(COUR.charge); COUR.charge = null;
+        if (s.liberation) S.vue.phase = 'bloquee';
+        else { S.vue.phase = 'ouverte'; S.vue.pc = 100; const x = suiviSurprise(); if (!x.ouverte) { x.ouverte = new Date().toISOString(); sauverProfil(); } }
+        render();
+      }
     }, 70);
   }
-  if ((v.phase === 'bloquee' || v.phase === 'impression') && (v.n || 0) < s.buee.length && !COUR.ecrit) {
+  if (s.liberation && (v.phase === 'bloquee' || v.phase === 'impression') && (v.n || 0) < s.buee.length && !COUR.ecrit) {
     COUR.ecrit = setTimeout(function lettre() {
       COUR.ecrit = null;
       if (!S.vue || S.vue.ref !== 'courrier') return;
@@ -182,11 +217,17 @@ function arreterCourrier() {
 }
 
 async function imprimerCourrier() {
-  const v = S.vue; if (!v || v.phase === 'impression' || v.phase === 'libere') return;
+  const v = S.vue; if (!v || v.phase === 'impression' || v.phase === 'libere' || v.phase === 'charge') return;
   v.phase = 'impression'; v.echec = false; render();
   let r = null;
   try { r = await F.imprimerSurprise(); } catch (e) { r = { ok: false }; }
   if (!S.vue || S.vue.ref !== 'courrier') return;
+  if (!surprise().liberation) {
+    // Lettre simple : rien ne bouge, la lettre (et la photo) part sur papier, ou un message dit pourquoi pas.
+    if (r && r.ok) { S.vue.imprime = true; S.vue.phase = 'ouverte'; const x = suiviSurprise(); x.imprimee = new Date().toISOString(); sauverProfil(); }
+    else { S.vue.phase = 'ouverte'; S.vue.echec = true; S.vue.raison = (r && r.raison) || ''; }
+    render(); return;
+  }
   if (r && r.ok) {
     // Les personnages « sortent par l'imprimante » : la vidéo descend et disparaît par le bas, puis le message reste.
     S.vue.phase = 'sortie'; render();

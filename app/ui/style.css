@@ -1129,6 +1129,10 @@ body.menu-flocon #site{visibility:hidden}
 .pj-barre i{display:block;height:100%;background:#C8102E;border-radius:99px;transition:width .1s linear}
 .pj-barre.ok i{background:#2E9B57;transition:width .8s ease,background .4s}
 .pj-pc{min-width:48px;text-align:right}
+/* Lettre sans jeu de libération : la pièce jointe (photo ou vidéo) s'affiche simplement, en entier. */
+.pj-photo{border-radius:12px;overflow:hidden;background:#F4EEE8;display:flex;justify-content:center;animation:pj-apparait .5s ease-out}
+@keyframes pj-apparait{from{opacity:0;transform:scale(.97)}}
+.pj-photo img,.pj-photo video{display:block;max-width:100%;max-height:clamp(260px,60vh,560px);object-fit:contain}
 .pj-attente{height:220px;border-radius:12px;background:repeating-linear-gradient(-45deg,#ECE6E0 0 22px,#F7F3EF 22px 44px);background-size:200% 100%;animation:pj-rayures 1.2s linear infinite}
 @keyframes pj-rayures{to{background-position:62px 0}}
 .vitre{--h:clamp(260px,56vh,520px);--l:calc(var(--h) * 720 / 700);position:relative;height:var(--h);border-radius:12px;overflow:hidden;

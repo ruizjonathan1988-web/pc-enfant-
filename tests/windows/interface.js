@@ -2118,6 +2118,30 @@ async function attendreFenetre(ok, quoi) { let f; for (let i = 0; i < 60; i++) {
     await lancer(); await page.waitForSelector('.bureau-flocon'); await pause(4000);
     assert.strictEqual(await page.locator('#reparation').count(), 0, 'une seule fois');
   });
+  await etape('Lettre surprise sans libération : la photo jointe s’ouvre à 100 %, l’impression est facultative', async () => {
+    deposer(jour(-1), jour(1), 1, { id: 'robot-simple', liberation: false, objet: 'On est en grève !', pieceJointe: 'notre pancarte' });
+    fs.rmSync(path.join(SURPRISE, 'video.mp4'), { force: true });
+    fs.copyFileSync(path.join(__dirname, '..', '..', 'app', 'ui', 'img', 'bureau', 'icones', 'dessiner.webp'), path.join(SURPRISE, 'image.webp'));
+    await lancer(); await page.waitForSelector('.bureau-flocon');
+    await page.waitForSelector('#notif-surprise.montree', { timeout: 15000 }); await clic('#notif-surprise');
+    await page.waitForSelector(fen('interne:courrier') + ' .lettre-manuscrite:has-text("Chère Testine")');
+    await page.waitForSelector('#courrier-pj .pj-photo img', { timeout: 15000 });
+    assert.strictEqual((await page.textContent('#courrier-pj .pj-pc')).trim(), '100 %', 'la pièce jointe va jusqu’au bout');
+    assert.ok(await page.locator('#courrier-pj .pj-photo img').evaluate((i) => i.complete && i.naturalWidth > 0), 'la photo se charge vraiment');
+    assert.strictEqual(await page.locator('.vitre, .vitre-buee, .vitre-fin').count(), 0, 'ni vitre, ni buée, ni « libérés »');
+    assert.strictEqual(await page.locator('.pj-echec').count(), 0);
+    await appli.evaluate(() => { global.__floconImpression = 'echec'; });
+    await clic('[data-a="courrierImprimer"]');
+    await page.waitForSelector('.pj-echec', { timeout: 10000 });
+    assert.strictEqual(await page.locator('#courrier-pj .pj-photo img').count(), 1, 'un échec ne change rien à la photo');
+    await appli.evaluate(() => { global.__floconImpression = 'ok'; global.__floconDerniereImpression = ''; });
+    await clic('[data-a="courrierImprimer"]');
+    await page.waitForSelector('.imprimer-courrier.fait', { timeout: 10000 });
+    const html = await appli.evaluate(() => global.__floconDerniereImpression || '');
+    assert.ok(/<img src="data:image\/webp;base64,/.test(html) && /Chère Testine/.test(html), 'la lettre part avec la photo dessous');
+    assert.strictEqual(await page.locator('.vitre-fin').count(), 0, 'pas de message de libération');
+    await clic(fen('interne:courrier') + ' [data-a="fermerOutil"]');
+  });
   fs.rmSync(path.join(BASE, 'surprise'), { recursive: true, force: true });
   if (filmEnCours) filmEnCours();
   await etape('Espace parent : refaire l’atelier', async () => {

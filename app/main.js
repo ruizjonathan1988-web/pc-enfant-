@@ -530,7 +530,7 @@ function surpriseLue() {
 function surprisePublique() {
   try {
     const s = surpriseLue(); if (!s) return null;
-    return Object.assign({}, s, { video: s.video ? versUrl(s.video) : null, son: s.son ? versUrl(s.son) : null, actif: SURPRISE.active(s, new Date()), aujourdhui: SURPRISE.jourLocal() });
+    return Object.assign({}, s, { video: s.video ? versUrl(s.video) : null, son: s.son ? versUrl(s.son) : null, image: s.image ? versUrl(s.image) : null, actif: SURPRISE.active(s, new Date()), aujourdhui: SURPRISE.jourLocal() });
   } catch (e) { return null; }
 }
 // Imprimer la lettre : directement sur l'imprimante par défaut, sans la fenêtre de Windows (c'est le jeu : la lettre
@@ -541,11 +541,15 @@ poser('imprimerSurprise', async () => {
   const s = surpriseLue(); if (!s) return { ok: false, raison: 'pas de lettre' };
   const r = await imprimerLettre(s);
   // Option du parent : la lettre est déjà prête à côté de l'imprimante, la surprise ne dépend pas de la machine.
-  if (!r.ok && s.libererSansImprimante) return { ok: true, sansImpression: true, raison: r.raison };
+  if (!r.ok && s.liberation && s.libererSansImprimante) return { ok: true, sansImpression: true, raison: r.raison };
   return r;
 });
 async function imprimerLettre(s) {
-  const html = SURPRISE.lettreA4(s, 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, 'ui', 'fonts', 'playwrite-fr-trad.woff2')).toString('base64'));
+  let image = null;
+  if (!s.liberation && s.image) {
+    try { const ext = path.extname(s.image).toLowerCase(); image = 'data:image/' + (ext === '.png' ? 'png' : ext === '.webp' ? 'webp' : 'jpeg') + ';base64,' + fs.readFileSync(s.image).toString('base64'); } catch (e) { image = null; }
+  }
+  const html = SURPRISE.lettreA4(s, 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, 'ui', 'fonts', 'playwrite-fr-trad.woff2')).toString('base64'), image);
   if (process.env.FLOCON_CAMERA_FACTICE === '1') {
     global.__floconDerniereImpression = html;
     await new Promise((r) => setTimeout(r, 400));
