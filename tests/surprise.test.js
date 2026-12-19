@@ -38,6 +38,9 @@ const base = {
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 99999 })).attente, 600, 'au plus 10 minutes');
   assert.strictEqual(S.normaliser(Object.assign({}, base, { attente: 'n’importe quoi' })).attente, 1);
   assert.strictEqual(sans.reparation, null, 'pas de réparation par défaut');
+  assert.strictEqual(sans.liberation, true, 'par défaut, le jeu des personnages coincés');
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { liberation: false })).liberation, false, 'lettre simple');
+  assert.strictEqual(S.normaliser(Object.assign({}, base, { liberation: 'non' })).liberation, true, 'seulement false coupe le jeu');
   const rep = S.normaliser(Object.assign({}, base, { reparation: { id: 'accents', titre: 'Mise à jour', texte: 'Je remets les lettres.', fin: 'Réparé !' } })).reparation;
   assert.deepStrictEqual(rep, { id: 'accents', titre: 'Mise à jour', texte: 'Je remets les lettres.', fin: 'Réparé !' });
   assert.strictEqual(S.normaliser(Object.assign({}, base, { reparation: { titre: 'sans id' } })).reparation, null, 'une réparation a besoin d’un id');
@@ -109,3 +112,22 @@ const base = {
   assert.strictEqual(S.choisirImprimante(pc, 'introuvable').name, 'HP6FCD96 (HP ENVY 4500 series)', 'nom inconnu : on retombe sur le choix automatique');
   console.log('imprimantes : ok');
 }
+
+// Lettre simple (liberation: false) : la photo du dossier est trouvée, et imprimée sous la lettre (jamais avec le jeu).
+{
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'flocon-surprise-simple-'));
+  fs.mkdirSync(path.join(d, 'Zoé'));
+  fs.writeFileSync(path.join(d, 'Zoé', 'surprise.json'), JSON.stringify(Object.assign({}, base, { liberation: false })));
+  const lire = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+  assert.strictEqual(S.charger(d, 'Zoé', 'zoe', lire).image, null, 'pas de photo déposée');
+  fs.writeFileSync(path.join(d, 'Zoé', 'image.png'), 'x');
+  const s = S.charger(d, 'Zoé', 'zoe', lire);
+  assert.ok(s.image && s.image.endsWith('image.png'), 'la photo est trouvée');
+  assert.strictEqual(s.liberation, false);
+  const img = 'data:image/png;base64,AAAA';
+  assert.ok(S.lettreA4(s, 'data:font/woff2;base64,', img).includes('<img src="' + img), 'photo imprimée sous la lettre');
+  assert.ok(!S.lettreA4(S.normaliser(base), 'data:font/woff2;base64,', img).includes('<img'), 'jamais avec le jeu de libération');
+  assert.ok(!S.lettreA4(s, 'data:font/woff2;base64,', 'file:///C:/x.png').includes('<img'), 'seulement une image en data URL');
+  fs.rmSync(d, { recursive: true, force: true });
+}
+console.log('surprise (lettre simple) : ok');
