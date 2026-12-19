@@ -154,7 +154,12 @@ function courrierApresRendu() {
   const pj = document.getElementById('courrier-pj');
   const zone = pj && defilant(pj);
   if (zone) {
-    if (COUR.phase !== v.phase && v.phase !== 'charge') pj.scrollIntoView({ block: 'start' });
+    if (COUR.phase !== v.phase && v.phase !== 'charge') {
+      const amener = () => { pj.scrollIntoView({ block: 'start' }); if (S.vue) S.vue.defil = zone.scrollTop; };
+      amener();
+      // La photo jointe n'a pas encore sa hauteur : on recommence quand elle est chargée.
+      const img = pj.querySelector('.pj-photo img'); if (img && !img.complete) img.addEventListener('load', amener, { once: true });
+    }
     else if (typeof v.defil === 'number') zone.scrollTop = v.defil;
     zone.onscroll = () => { if (S.vue && S.vue.ref === 'courrier') S.vue.defil = zone.scrollTop; };
   }
